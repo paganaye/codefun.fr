@@ -100,9 +100,9 @@ export function buildMapSourceView(
       const decorId = map.decorAt(group.x, group.y, group.floor)
       const decorName = decorId ? (decorNameOf?.(decorId) ?? decorId) : ''
       const decorSuffix = decorName ? ` with ${decorName}` : ''
-      const npcLine = group.npc ? `\n// PNJ ${group.npc.char ?? group.npc.npc ?? ''}` : ''
+      const npcLine = group.npc ? `\n// NPC ${group.npc.char ?? group.npc.npc ?? ''}` : ''
       sections.push(
-        `/// Case ${group.x},${group.y} - ${label}${decorSuffix}${npcLine}\n${functions.join('\n\n')}`,
+        `/// Cell ${group.x},${group.y} - ${label}${decorSuffix}${npcLine}\n${functions.join('\n\n')}`,
       )
     }
   }

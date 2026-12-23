@@ -2538,7 +2538,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     applyZoomScale(next)
   }
   nameplates = new Nameplates(gameLabelsHost)
-  nameplates.setName('local', localPlayerName || 'Voyageur')
+  nameplates.setName('local', localPlayerName || t('Traveller', 'common.traveller'))
   void loadMapNpcs()
   const dialogue = new Dialogue(uiHost, uiTheme, () => ideOpen)
   let activeScriptDialog: DynamicDialog | null = null
@@ -6321,7 +6321,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     },
     setPlayerName(name: string): void {
       localPlayerName = name.trim().slice(0, 40)
-      nameplates?.setName('local', localPlayerName || 'Moi')
+      nameplates?.setName('local', localPlayerName || 'Me')
     },
     setSelectedTile(tile: Cell | null): void {
       selectTile(tile)

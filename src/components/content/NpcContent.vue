@@ -96,7 +96,7 @@ function onEngage(event: Event): void {
         type="text"
         maxlength="40"
         :value="action ?? ''"
-        placeholder="parler, attaquer..."
+        placeholder="talk, attack..."
         @change="onAction"
       />
     </div>

@@ -1,17 +1,17 @@
 {
-  "revision": 2,
+  "revision": 3,
   "content": {
     "format": "codefun-i18n@1",
     "language": "en",
     "sourceLanguage": "en",
     "strings": {
       "game.gameData.resumed": "Session resumed in another window",
+      "common.traveller": "Traveller",
       "game.restart.confirm": "Start over?\\nThe save will be erased.",
       "common.yes": "Yes",
       "common.no": "No",
       "game.restart.failed": "Restart impossible.\\nThe save failed.",
       "common.none": "None",
-      "common.traveller": "Traveller",
       "game.equipment.costume": "Costume",
       "game.equipment.hat": "Hat",
       "game.equipment.cape": "Cape",
@@ -22,7 +22,7 @@
       "game.welcome.title": "Welcome to",
       "game.welcome.author": "This game was made by",
       "game.welcome.continue": "Continue",
-      "clé": "texte",
+      "key": "text",
       "chat.placeholder": "Message…  (/help for commands)",
       "chat.system": "System",
       "chat.private": "private",

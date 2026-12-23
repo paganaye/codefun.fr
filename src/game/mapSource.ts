@@ -29,7 +29,7 @@ export function parseMapSource(
   height: number,
   reserved?: RootNames,
 ): MapSourceResult {
-  const extracted = extractRootVars(source, 'carte')
+  const extracted = extractRootVars(source, 'map')
   if (extracted.error) return { error: extracted.error }
   const collision = rootCollision(extracted.declarations, reserved, { game: 'game', player: 'player' })
   if (collision) return { error: collision }
