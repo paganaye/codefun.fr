@@ -345,6 +345,9 @@ function previewLayersForTool(
   if (tool === 'roof') {
     return { ground: true, surface: true, decor: true, wallInt: true, wallExt: true, roof: true }
   }
+  if (tool === 'erase' || tool === 'info') {
+    return { ground: true, surface: true, decor: true, wallInt: true, wallExt: true, roof: true }
+  }
   return null
 }
 watch(
