@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { io, type Socket } from 'socket.io-client'
 import { bootDone } from '@/boot'
+import { setAppTitle } from '@/pageTitle'
 
 type Resource = 'json' | 'file' | 'list'
 type Method = 'GET' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD'
@@ -291,6 +292,7 @@ async function send(): Promise<void> {
 }
 
 onMounted(() => {
+  setAppTitle('DeltaStore')
   bootDone()
   defaultsFor(choiceKey.value)
   connectNotifications()

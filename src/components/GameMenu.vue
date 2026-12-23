@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import type { SaveListItem, GameMeta, GameVersion } from '@/game/api'
 import { GameData } from '@/game/gameData'
 import { bootDone, bootProgress, traceBootPhase } from '@/boot'
+import { appEnvironmentName, setAppTitle } from '@/pageTitle'
 
 const DEFAULT_GAME_ID = 'g2'
 const loading = ref(true)
@@ -24,21 +25,8 @@ const loadingVersions = ref(false)
 const joinUrl = ref('')
 type GameMenuTab = 'code' | 'play'
 const activeTab = ref<GameMenuTab>('play')
-const hostname = window.location.hostname
-const environmentName = computed(() => {
-  if (hostname === 'test.codefun.fr') return 'Codefun Test'
-  if (hostname === 'codefun.fr' || hostname === 'www.codefun.fr') return 'Codefun'
-  if (
-    hostname === 'localhost' ||
-    hostname === '127.0.0.1' ||
-    hostname === '::1' ||
-    hostname === '[::1]'
-  ) {
-    return 'Codefun Local'
-  }
-  return 'Codefun'
-})
-const welcomeTitle = computed(() => `Welcome to ${environmentName.value}`)
+const environmentName = appEnvironmentName()
+const welcomeTitle = computed(() => `Welcome to ${environmentName}`)
 
 const sortedSaves = computed(() =>
   [...saves.value].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))),
@@ -214,7 +202,7 @@ async function launchGame(gameIdToLaunch: string): Promise<void> {
 }
 
 onMounted(() => {
-  document.title = environmentName.value
+  setAppTitle()
   const gameIdToLaunch = directGameId()
   if (gameIdToLaunch) {
     void launchGame(gameIdToLaunch)

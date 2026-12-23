@@ -31,6 +31,7 @@ import { clearCharacterAssetCache } from '@/game/render/three/characterFrames'
 import type { VarValue } from '@/game/variables'
 import type { ItemStack } from '@/game/items'
 import type { ScriptTestRequest } from '@/components/scriptEditor'
+import { idePageTitle, setAppTitle } from '@/pageTitle'
 import {
   currentRoute,
   navigate,
@@ -237,6 +238,18 @@ let stopEditorDocumentSubscription: (() => void) | null = null
 const editorRevision = ref(0)
 const gameData = shallowRef<GameData | null>(null)
 provideGameData(gameData)
+const pageGameName = computed(() => gameData.value?.manifest?.name?.trim() || gameId.value)
+const pageTitle = computed(() => {
+  if (ideOpen.value) {
+    const route: IdeRoute = ideRoute.value ?? { screen: 'workspace' }
+    const mapName = route.screen === 'map'
+      ? codeMaps.value.find((entry) => entry.id === route.mapId)?.name ?? ''
+      : ''
+    return idePageTitle(route, pageGameName.value, mapName)
+  }
+  return `Play - ${pageGameName.value}`
+})
+watch(pageTitle, (title) => setAppTitle(title), { immediate: true })
 let unmounting = false
 let saveTimer: ReturnType<typeof setTimeout> | undefined
 let globalSaveTimer: ReturnType<typeof setTimeout> | undefined
