@@ -1,0 +1,10 @@
+{
+  "revision": 1,
+  "binary": true,
+  "content": {
+    "format": "codefun-char-layer@1",
+    "geometry": "pipoya",
+    "front": "ears002-01.png",
+    "back": "ears002-01.back.png"
+  }
+}

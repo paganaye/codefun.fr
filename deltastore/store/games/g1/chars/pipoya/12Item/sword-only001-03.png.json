@@ -1,0 +1,10 @@
+{
+  "revision": 1,
+  "binary": true,
+  "content": {
+    "format": "codefun-char-layer@1",
+    "geometry": "pipoya",
+    "front": "sword-only001-03.png",
+    "back": "sword-only001-03.back.png"
+  }
+}

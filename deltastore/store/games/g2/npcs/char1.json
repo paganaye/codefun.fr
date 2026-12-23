@@ -1,0 +1,25 @@
+{
+  "revision": 2,
+  "content": {
+    "format": "codefun-npc@1",
+    "id": "char1",
+    "kind": "char",
+    "name": "The Elder",
+    "appearance": {
+      "set": "oldman",
+      "layers": {
+        "00Skin": "old-man-base001-01.png",
+        "01Costume": "man-clothes001-general.png",
+        "02Eye": "man-eyes002.png",
+        "03Hair": "man-hair003-01.json",
+        "09Beard": "beard001-01.png",
+        "13Shadow": "shadow1.png"
+      }
+    },
+    "hostile": false,
+    "colors": {
+      "background": "#efeceb",
+      "border": "#8b6660"
+    }
+  }
+}

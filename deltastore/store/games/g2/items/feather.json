@@ -1,0 +1,12 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "feather",
+    "name": "Gull Feather",
+    "desc": "Found on the beach. No one claims it.",
+    "category": "material",
+    "price": 1,
+    "sellPrice": 1
+  }
+}

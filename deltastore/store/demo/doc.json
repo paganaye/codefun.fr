@@ -1,0 +1,16 @@
+{
+  "revision": 4,
+  "content": {
+    "format": "deltastore@1",
+    "counter": 2,
+    "cells": {
+      "1,6,0": {
+        "ground": "grass_01"
+      },
+      "5,7,0": {
+        "ground": "grass_01",
+        "decor": "rock_03"
+      }
+    }
+  }
+}

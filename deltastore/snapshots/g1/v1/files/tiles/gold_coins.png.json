@@ -1,0 +1,32 @@
+{
+  "revision": 3,
+  "binary": true,
+  "content": {
+    "format": "codefun-tile@1",
+    "id": "gold_coins",
+    "name": "Gold Coins",
+    "kind": "decor",
+    "footprint": [
+      1,
+      1
+    ],
+    "collision": false,
+    "w": 32,
+    "h": 32,
+    "anim": 1,
+    "variants": 1,
+    "orientation": "horizontal",
+    "tags": [
+      "outdoor"
+    ],
+    "tileCenter": {
+      "x": 16,
+      "y": 16
+    },
+    "mapUsages": [
+      {
+        "type": "decor"
+      }
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "shovel",
+    "name": "Shovel",
+    "desc": "Press Enter to equip. Digs the grass in front of you.",
+    "category": "tool",
+    "price": 30,
+    "equipSlots": [
+      "hand"
+    ],
+    "tool": true
+  }
+}

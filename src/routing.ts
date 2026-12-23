@@ -1,0 +1,200 @@
+import { ref } from 'vue'
+
+export interface SaveIdent {
+  gameId: string
+  playerId: string
+  saveNumber: number
+  saveId: string
+}
+
+export const IDE_LIST_SCREENS = [
+  'maps',
+  'characters',
+  'mobs',
+  'items',
+  'images',
+  'music',
+  'effects',
+  'playground',
+] as const
+
+export type IdeListScreen = (typeof IDE_LIST_SCREENS)[number]
+
+/** The IDE is now a single tab workspace. */
+export type IdeRoute =
+  | { screen: 'workspace' }
+  | { screen: 'list'; list: IdeListScreen }
+  | { screen: 'map'; mapId: string }
+
+export type AppRoute =
+  | { kind: 'menu' }
+  | { kind: 'deltastore' }
+  | { kind: 'game'; ident: SaveIdent; ide: IdeRoute | null; version?: number }
+
+export const currentRoute = ref<AppRoute>({ kind: 'menu' })
+
+const SAVE_ID = /^g(\d+)_p(\d+)_g(\d+)$/
+const GAME_SEGMENT = /^g(\d+)$/
+const PLAYER_SEGMENT = /^p(\d+)$/
+const SAVE_SEGMENT = /^s(\d+)$/
+const SHORT_SEGMENT = /^\d+$/
+
+export function parseSaveId(id: string): SaveIdent | null {
+  const match = SAVE_ID.exec(id)
+  if (!match || !match[1] || !match[2] || !match[3]) return null
+  return {
+    gameId: `g${match[1]}`,
+    playerId: `p${match[2]}`,
+    saveNumber: Number(match[3]),
+    saveId: id,
+  }
+}
+
+export function saveBasePath(ident: SaveIdent): string {
+  const game = ident.gameId.replace(/^g/, '')
+  const player = ident.playerId.replace(/^p/, '')
+  return `/g${game}/p${player}/s${ident.saveNumber}`
+}
+
+function decodeSegment(value: string): string {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
+export function buildIdePath(ide: IdeRoute): string {
+  switch (ide.screen) {
+    case 'workspace':
+      return '/ide'
+    case 'list':
+      return `/ide/${ide.list}`
+    case 'map':
+      return `/ide/maps/${encodeURIComponent(ide.mapId)}`
+  }
+}
+
+export function buildAppUrl(route: AppRoute): string {
+  if (route.kind === 'menu') return '/'
+  if (route.kind === 'deltastore') return '/deltastore'
+  const base = saveBasePath(route.ident)
+  const path = route.ide ? `${base}${buildIdePath(route.ide)}` : base
+  return route.version && route.version > 0 ? `${path}?version=${route.version}` : path
+}
+
+function parseIdeRoute(rest: string[]): IdeRoute | null {
+  if (rest.length === 0) return { screen: 'workspace' }
+  const [first, second] = rest
+  if (!first) return null
+  if (first === 'maps') {
+    if (rest.length === 1) return { screen: 'list', list: 'maps' }
+    if (rest.length === 2 && second) return { screen: 'map', mapId: second }
+    return null
+  }
+  if (rest.length === 1 && IDE_LIST_SCREENS.includes(first as IdeListScreen)) {
+    return { screen: 'list', list: first as IdeListScreen }
+  }
+  return null
+}
+
+function parseLocation(pathname: string, search = ''): { route: AppRoute; canonicalUrl: string | null } {
+  const parts = pathname.split('/').filter(Boolean).map(decodeSegment)
+  const rawVersion = new URLSearchParams(search).get('version')
+  const version = rawVersion && /^\d+$/.test(rawVersion) && Number(rawVersion) > 0
+    ? Number(rawVersion)
+    : undefined
+  if (parts.length === 1 && parts[0] === 'deltastore') {
+    return { route: { kind: 'deltastore' }, canonicalUrl: null }
+  }
+  if (parts.length < 3) return { route: { kind: 'menu' }, canonicalUrl: null }
+
+  let ident: SaveIdent | null = null
+  if (GAME_SEGMENT.test(parts[0]!) && PLAYER_SEGMENT.test(parts[1]!) && SAVE_SEGMENT.test(parts[2]!)) {
+    const game = GAME_SEGMENT.exec(parts[0]!)?.[1]
+    const player = PLAYER_SEGMENT.exec(parts[1]!)?.[1]
+    const save = SAVE_SEGMENT.exec(parts[2]!)?.[1]
+    if (game && player && save) {
+      ident = {
+        gameId: `g${game}`,
+        playerId: `p${player}`,
+        saveNumber: Number(save),
+        saveId: `g${game}_p${player}_g${save}`,
+      }
+    }
+  } else if (parts.slice(0, 3).every((part) => SHORT_SEGMENT.test(part))) {
+    const [game, player, save] = parts
+    if (game && player && save) {
+      ident = {
+        gameId: `g${Number(game)}`,
+        playerId: `p${Number(player)}`,
+        saveNumber: Number(save),
+        saveId: `g${Number(game)}_p${Number(player)}_g${Number(save)}`,
+      }
+    }
+  }
+
+  if (!ident) return { route: { kind: 'menu' }, canonicalUrl: null }
+
+  const remainder = parts.slice(3)
+  let ide: IdeRoute | null = null
+  if (remainder.length > 0) {
+    if (remainder[0] !== 'ide') return { route: { kind: 'menu' }, canonicalUrl: null }
+    const parsed = parseIdeRoute(remainder.slice(1))
+    if (!parsed) return { route: { kind: 'menu' }, canonicalUrl: null }
+    ide = parsed
+  }
+
+  const route: AppRoute = { kind: 'game', ident, ide, ...(version === undefined ? {} : { version }) }
+  const canonicalUrl = buildAppUrl(route)
+  const currentUrl = `${pathname}${search}`
+  return {
+    route,
+    canonicalUrl: canonicalUrl !== currentUrl ? canonicalUrl : null,
+  }
+}
+
+function syncFromLocation(): void {
+  const parsed = parseLocation(window.location.pathname, window.location.search)
+  if (parsed.canonicalUrl) {
+    const current = window.location.pathname
+    if (parsed.canonicalUrl !== current) {
+      window.history.replaceState(
+        window.history.state,
+        '',
+        `${parsed.canonicalUrl}${window.location.hash}`,
+      )
+    }
+  }
+  currentRoute.value = parsed.route
+}
+
+let initialized = false
+
+export function initRouter(): void {
+  if (initialized) return
+  initialized = true
+  syncFromLocation()
+  window.addEventListener('popstate', syncFromLocation)
+}
+
+export function navigate(route: AppRoute, options: { replace?: boolean } = {}): void {
+  const url = buildAppUrl(route)
+  const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
+  if (url !== current) {
+    if (options.replace) window.history.replaceState(window.history.state, '', url)
+    else window.history.pushState(window.history.state, '', url)
+  }
+  currentRoute.value = route
+}
+
+export function ideViewKey(route: IdeRoute): string {
+  switch (route.screen) {
+    case 'workspace':
+      return 'workspace'
+    case 'list':
+      return `list:${route.list}`
+    case 'map':
+      return `map:${route.mapId}`
+  }
+}

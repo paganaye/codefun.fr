@@ -1,0 +1,10 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "wheel_tooth",
+    "name": "Wheel Tooth",
+    "desc": "A solid wooden cog cut for the Workshops great wheel.",
+    "category": "quest"
+  }
+}

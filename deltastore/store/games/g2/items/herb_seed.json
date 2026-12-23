@@ -1,0 +1,23 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "herb_seed",
+    "name": "Herb Seed",
+    "desc": "A tiny seed for aromatic grass.",
+    "icon": "herb",
+    "category": "material",
+    "tags": [
+      "seed"
+    ],
+    "price": 3,
+    "sellPrice": 1,
+    "custom": {
+      "growSeconds": 12,
+      "yield": "herb",
+      "plantStage": "sprout",
+      "plantDecor": "herb",
+      "plantVariant": 0
+    }
+  }
+}

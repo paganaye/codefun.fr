@@ -1,0 +1,16 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-effect@1",
+    "id": "explosion",
+    "name": "Explosion (JS)",
+    "kind": "js",
+    "duration": 0.8,
+    "preset": "explosion",
+    "cameraShake": {
+      "duration": 0.45,
+      "amplitude": 0.07479982508547127,
+      "frequency": 24
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "revision": 1,
+  "binary": true,
+  "content": {
+    "format": "codefun-char-layer@1",
+    "geometry": "pipoya",
+    "front": "handgun001-01.png",
+    "back": "handgun001-01.back.png"
+  }
+}

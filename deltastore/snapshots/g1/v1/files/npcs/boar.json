@@ -1,0 +1,35 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-npc@1",
+    "id": "boar",
+    "kind": "npc",
+    "name": "Boar",
+    "appearance": {
+      "set": "nekonin",
+      "layers": {
+        "00Skin": "base001.png",
+        "01Costume": "clothes001-brave.png",
+        "02Eye": "eyes001-01.png",
+        "11Tail": "tail001.png",
+        "13Shadow": "shadow1.png"
+      }
+    },
+    "private": true,
+    "hostile": true,
+    "action": "attack",
+    "engage": 3,
+    "attack": 2,
+    "gold": 10,
+    "weight": 25,
+    "bag": [
+      {
+        "id": "potion",
+        "qty": 1
+      }
+    ],
+    "interact": [
+      "fight(auto)"
+    ]
+  }
+}

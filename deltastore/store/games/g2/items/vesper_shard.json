@@ -1,0 +1,11 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "vesper_shard",
+    "name": "Shard of Vesper",
+    "desc": "A warm, glowing fragment taken from the repaired great wheel.",
+    "category": "quest",
+    "tool": false
+  }
+}

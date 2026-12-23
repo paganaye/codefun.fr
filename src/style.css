@@ -1,0 +1,528 @@
+:root {
+  color-scheme: dark;
+
+  /* Couleurs de sélection communes aux outils : deux teintes qui alternent pour
+     rester visibles sur un fond clair, sombre, bleu ou jaune. */
+  --selection-line-a: var(--ed-accent);
+  --selection-line-b: #8fd3ff;
+  --selection-line-width: 2px;
+}
+
+@keyframes selection-line-color {
+  0%,
+  100% {
+    outline-color: var(--selection-line-a);
+    border-color: var(--selection-line-a);
+  }
+
+  50% {
+    outline-color: var(--selection-line-b);
+    border-color: var(--selection-line-b);
+  }
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ed-bg);
+}
+
+body {
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* Boutons communs de l'IDE : une seule base, quelques variantes. */
+.ui-button {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 11px;
+  border: 1px solid var(--ed-border-accent);
+  border-radius: 5px;
+  background: var(--ed-button-bg);
+  color: var(--ed-text);
+  font-size: calc(12px * var(--editor-text-scale, 1)); font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ui-button:hover {
+  border-color: var(--ed-accent);
+  color: var(--ed-accent);
+}
+
+/* Boutons de barre d'outils : meme base pour tous les controles. */
+.ui-bar-button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ed-text-muted);
+  font-size: calc(12px * var(--editor-text-scale, 1));
+  font-family: system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.ui-bar-button:hover:not(:disabled) {
+  border-color: var(--ed-accent);
+  color: var(--ed-accent);
+  background: var(--ed-surface-4);
+}
+
+.ui-bar-button--active {
+  border-color: var(--ed-accent);
+  background: var(--ed-surface-4);
+  color: var(--ed-accent);
+}
+
+.ui-bar-button--semi-active {
+  border-color: var(--ed-border-accent);
+}
+
+.ui-bar-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ui-bar-button svg {
+  width: var(--editor-icon-size, 20px);
+  height: var(--editor-icon-size, 20px);
+  flex: 0 0 var(--editor-icon-size, 20px);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ui-bar-label {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: calc(10px * var(--editor-text-scale, 1));
+  line-height: 1.05;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-editor-bar-labels='false'] .ui-bar-label {
+  display: none;
+}
+
+html[data-editor-bar-labels='false'] .ui-bar-button--labeled {
+  min-width: 44px;
+  padding: 0 8px;
+}
+
+html[data-editor-bar-labels='true'] .ui-bar-button--labeled {
+  min-height: 52px;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 7px;
+}
+
+.ui-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ui-button--primary {
+  color: var(--ed-accent);
+  font-weight: 600;
+}
+
+.ui-button--danger {
+  border-color: #a54a5c;
+  background: #4b1824;
+  color: var(--ed-danger-soft);
+}
+
+.ui-button--danger:hover {
+  border-color: var(--ed-danger);
+  color: #ffd0d8;
+}
+
+.ui-button svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Fermeture / suppression : simple croix rouge, sans bordure. */
+.ui-close {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ed-danger-strong);
+  font-size: calc(20px * var(--editor-text-scale, 1)); line-height: 1; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  cursor: pointer;
+}
+
+.ui-close:hover {
+  background: #2a1014;
+  color: #ffb0b8;
+}
+
+.ui-close--row {
+  width: 28px;
+  height: 28px;
+  flex-basis: 28px;
+  font-size: calc(17px * var(--editor-text-scale, 1));
+}
+
+/* Fermeture d'un panneau ou d'un dialogue : neutre, jamais rouge. */
+.ui-dialog-close {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--ed-border-control);
+  border-radius: 4px;
+  background: var(--ed-surface-3);
+  color: var(--ed-text);
+  font-size: calc(18px * var(--editor-text-scale, 1)); line-height: 1; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  cursor: pointer;
+}
+
+.ui-dialog-close:hover {
+  border-color: var(--ed-accent);
+  color: var(--ed-accent-soft);
+}
+
+/* Barres de filtre et listes cliquables communes a l'IDE. */
+.ui-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ui-filter-search-field {
+  position: relative;
+  display: flex;
+  min-width: min(280px, 100%);
+  flex: 1;
+  align-items: center;
+}
+
+.ui-filter-search {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 48px 6px 8px;
+  border: 1px solid var(--ed-border);
+  border-radius: 4px;
+  background: var(--ed-surface-0);
+  color: var(--ed-text);
+  font: inherit;
+}
+
+.ui-filter-search::placeholder {
+  color: var(--ed-text-faint);
+}
+
+.ui-filter-search:focus {
+  border-color: var(--ed-border-accent);
+  outline: none;
+}
+
+.ui-filter-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ui-filter-button {
+  padding: 4px 8px;
+  border: 1px solid var(--ed-border);
+  border-radius: 3px;
+  background: var(--ed-surface-0);
+  color: var(--ed-text-muted);
+  font: inherit;
+  font-size: calc(11px * var(--editor-text-scale, 1));
+  cursor: pointer;
+}
+
+.ui-filter-button:hover,
+.ui-filter-button--active {
+  border-color: var(--ed-border-accent);
+  background: var(--ed-surface-3);
+  color: var(--ed-text);
+}
+
+.ui-filter-count {
+  position: absolute;
+  right: 8px;
+  color: var(--ed-text-muted);
+  font-size: calc(11px * var(--editor-text-scale, 1));
+  pointer-events: none;
+}
+
+.ui-list-grid {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: var(--editor-layout-gap, 6px);
+}
+
+@media (min-width: 560px) {
+  .ui-list-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 900px) {
+  .ui-list-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.ui-list-card {
+  min-width: 0;
+  border: 1px solid var(--ed-border);
+  border-radius: 5px;
+  background: var(--ed-surface-1);
+  color: var(--ed-text);
+}
+
+.ui-list-card--interactive {
+  cursor: pointer;
+}
+
+.ui-list-card--interactive:hover,
+.ui-list-card--interactive:focus-visible {
+  border-color: var(--ed-accent);
+  background: var(--ed-surface-3);
+  outline: none;
+}
+
+.ui-list-card--selected {
+  border-color: var(--ed-border-accent);
+  background: var(--ed-surface-4);
+}
+
+.effect-preview-button {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.ui-list-card:hover .effect-preview-button,
+.ui-list-card:focus-within .effect-preview-button {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.ui-list-create {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  padding: var(--editor-layout-card-padding, 8px 10px);
+  border: 1px dashed var(--ed-border-accent);
+  border-radius: 5px;
+  background: var(--ed-surface-1);
+  color: var(--ed-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ui-list-create:hover,
+.ui-list-create:focus-visible {
+  border-color: var(--ed-accent);
+  background: var(--ed-surface-3);
+  outline: none;
+}
+
+.ui-list-create-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  border: 1px solid var(--ed-border-control);
+  border-radius: 5px;
+  background: var(--ed-button-bg);
+  color: var(--ed-accent);
+  font-size: calc(20px * var(--editor-text-scale, 1));
+  line-height: 1;
+}
+
+.ui-list-create-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ui-list-create-text strong {
+  color: var(--ed-accent);
+  font-size: calc(13px * var(--editor-text-scale, 1));
+}
+
+.ui-list-create-text small {
+  color: var(--ed-text-muted);
+  font-size: calc(10px * var(--editor-text-scale, 1));
+}
+
+.ui-section-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--editor-accent, var(--ed-accent));
+  font-size: calc(11px * var(--editor-text-scale, 1)); font-family: system-ui, sans-serif;
+  letter-spacing: 0.06em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ui-list-empty {
+  margin: 0;
+  color: var(--editor-text-dim, var(--ed-text-faint));
+  font-size: calc(11px * var(--editor-text-scale, 1));
+}
+
+/* Preferences de l'editeur. */
+:root {
+  color-scheme: dark;
+  --ed-bg: #05050a;
+  --ed-bg-deep: #070b18;
+  --ed-surface-0: #080d24;
+  --ed-surface-1: #0b1026;
+  --ed-surface-2: #0d1430;
+  --ed-surface-3: #101a44;
+  --ed-surface-4: #17224a;
+  --ed-button-bg: #1b2a5e;
+  --ed-border-soft: #1c2850;
+  --ed-border: #26335f;
+  --ed-border-control: #314071;
+  --ed-border-accent: #3a5ac0;
+  --ed-border-active: #40578f;
+  --ed-text: #e8eeff;
+  --ed-text-soft: #cdd8ff;
+  --ed-text-muted: #9fb0e0;
+  --ed-text-faint: #7e96de;
+  --ed-link: #8fa8ff;
+  --ed-accent: #f5d76e;
+  --ed-accent-soft: #fff6ce;
+  --ed-danger: #ff9a9a;
+  --ed-danger-soft: #ffb9c7;
+  --ed-danger-strong: #ff7b86;
+  --ed-danger-bg: #3a1d2a;
+  --ed-danger-border: #7a2b2b;
+  --ed-success: #8fd3a5;
+  --ed-menu-glow: #17244f;
+  --editor-icon-size: 20px;
+  --editor-list-icon-box: 45px;
+  --editor-text-scale: 1;
+  --editor-layout-gap: 6px;
+  --editor-layout-page-padding: 8px;
+  --editor-layout-card-padding: 8px 10px;
+}
+
+html[data-editor-theme='light'] {
+  color-scheme: light;
+  --ed-bg: #eef1f8;
+  --ed-bg-deep: #e4e9f5;
+  --ed-surface-0: #ffffff;
+  --ed-surface-1: #ffffff;
+  --ed-surface-2: #f5f7fc;
+  --ed-surface-3: #e8edf9;
+  --ed-surface-4: #dbe4fb;
+  --ed-button-bg: #dbe4fb;
+  --ed-border-soft: #dde3f0;
+  --ed-border: #c5cfe4;
+  --ed-border-control: #b2bfdb;
+  --ed-border-accent: #8ea3df;
+  --ed-border-active: #738ad3;
+  --ed-text: #18213a;
+  --ed-text-soft: #34405f;
+  --ed-text-muted: #53648f;
+  --ed-text-faint: #6d7ca6;
+  --ed-link: #365fc9;
+  --ed-accent: #8a5a00;
+  --ed-accent-soft: #6e4b10;
+  --ed-danger: #c03542;
+  --ed-danger-soft: #b12436;
+  --ed-danger-strong: #a51d2b;
+  --ed-danger-bg: #fbe4e7;
+  --ed-danger-border: #d79aa3;
+  --ed-success: #237a4b;
+  --ed-menu-glow: #dfe6ff;
+}
+
+html[data-editor-icon-size='small'] {
+  --editor-icon-size: 16px;
+  --editor-list-icon-box: 36px;
+}
+
+html[data-editor-icon-size='large'] {
+  --editor-icon-size: 24px;
+  --editor-list-icon-box: 54px;
+}
+
+html[data-editor-text-size='small'] {
+  --editor-text-scale: 0.9;
+}
+
+html[data-editor-text-size='large'] {
+  --editor-text-scale: 1.12;
+}
+
+html[data-editor-layout='dense'] {
+  --editor-layout-gap: 4px;
+  --editor-layout-page-padding: 4px;
+  --editor-layout-card-padding: 6px 8px;
+}
+
+html[data-editor-layout='airy'] {
+  --editor-layout-gap: 12px;
+  --editor-layout-page-padding: 14px;
+  --editor-layout-card-padding: 10px 12px;
+}
+
+html[data-editor-bar-labels='true'] .game-script-screen-bar {
+  width: 74px;
+}
+
+html[data-editor-bar-labels='true'] .map-title-mode-button {
+  height: auto;
+  min-height: 40px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 8px;
+}
+
+html[data-editor-bar-labels='false'] .map-title-mode-button {
+  min-width: 44px;
+  padding: 0 10px;
+}

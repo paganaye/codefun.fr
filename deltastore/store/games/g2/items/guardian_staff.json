@@ -1,0 +1,13 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "guardian_staff",
+    "name": "Wooden Staff",
+    "desc": "A simple wooden staff given by the Elder. Good for walking.",
+    "category": "equipment",
+    "equipSlots": [
+      "hand"
+    ]
+  }
+}

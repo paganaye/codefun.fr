@@ -1,0 +1,14 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "scrap_metal",
+    "name": "Scrap Metal",
+    "desc": "A piece of metal salvaged by Brune. Useful for machines.",
+    "category": "material",
+    "tags": [
+      "metal"
+    ],
+    "price": 20
+  }
+}

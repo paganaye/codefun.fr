@@ -1,0 +1,39 @@
+{
+  "revision": 2,
+  "binary": true,
+  "content": {
+    "format": "codefun-tile@1",
+    "id": "sword_murale",
+    "name": "Wall Sword",
+    "source": {
+      "file": "pipoya/tiles/[P]2x1Wall-Decorations.png",
+      "position": "case 0,0"
+    },
+    "kind": "decor",
+    "footprint": [
+      1,
+      1
+    ],
+    "collision": {
+      "x1": 0,
+      "y1": 0,
+      "x2": 64,
+      "y2": 32
+    },
+    "w": 64,
+    "h": 32,
+    "anim": 1,
+    "variants": 2,
+    "role": "wall-deco",
+    "orientation": "vertical",
+    "tileCenter": {
+      "x": 16,
+      "y": 16
+    },
+    "mapUsages": [
+      {
+        "type": "decor"
+      }
+    ]
+  }
+}

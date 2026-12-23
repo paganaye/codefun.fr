@@ -1,0 +1,13 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "sign_01_item",
+    "name": "Sign item",
+    "desc": "",
+    "icon": "sign_01",
+    "category": "material",
+    "tags": [],
+    "price": 0
+  }
+}

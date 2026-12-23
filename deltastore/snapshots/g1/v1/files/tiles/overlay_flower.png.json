@@ -1,0 +1,37 @@
+{
+  "revision": 2,
+  "binary": true,
+  "content": {
+    "format": "codefun-tile@1",
+    "id": "overlay_flower",
+    "name": "Flowers",
+    "source": {
+      "file": "pipoya/tiles/[A]Flower_pipo.png",
+      "position": "case 0,0"
+    },
+    "kind": "ground",
+    "footprint": [
+      1,
+      1
+    ],
+    "layer": "surface",
+    "autotile": "blob47",
+    "collision": false,
+    "w": 32,
+    "h": 32,
+    "anim": 1,
+    "variants": 47,
+    "walkSound": "dirt",
+    "orientation": "horizontal",
+    "walkCost": 1,
+    "tileCenter": {
+      "x": 16,
+      "y": 16
+    },
+    "mapUsages": [
+      {
+        "type": "ground"
+      }
+    ]
+  }
+}

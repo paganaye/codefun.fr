@@ -1,0 +1,13 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "key",
+    "name": "Rusty Key",
+    "desc": "Opens a door, somewhere. Maybe.",
+    "category": "quest",
+    "tags": [
+      "key"
+    ]
+  }
+}

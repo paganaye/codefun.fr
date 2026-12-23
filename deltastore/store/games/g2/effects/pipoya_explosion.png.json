@@ -1,0 +1,22 @@
+{
+  "revision": 1,
+  "binary": true,
+  "content": {
+    "format": "codefun-effect@1",
+    "id": "pipoya_explosion",
+    "name": "Explosion Pipoya",
+    "kind": "image",
+    "duration": 1,
+    "frames": 5,
+    "fps": 5,
+    "loop": false,
+    "frameWidth": 192,
+    "frameHeight": 192,
+    "sound": "explosion_sound",
+    "cameraShake": {
+      "duration": 0.55,
+      "ampbedude": 0.045,
+      "frequency": 22
+    }
+  }
+}

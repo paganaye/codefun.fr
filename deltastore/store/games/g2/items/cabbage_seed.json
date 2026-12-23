@@ -1,0 +1,23 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "cabbage_seed",
+    "name": "Cabbage Seed",
+    "desc": "A small seed for growing a cabbage.",
+    "icon": "herb",
+    "category": "material",
+    "tags": [
+      "seed"
+    ],
+    "price": 4,
+    "sellPrice": 1,
+    "custom": {
+      "growSeconds": 25,
+      "yield": "cabbage",
+      "plantStage": "sprout",
+      "plantDecor": "cabbage",
+      "plantVariant": 0
+    }
+  }
+}

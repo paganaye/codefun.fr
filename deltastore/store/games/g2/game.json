@@ -1,0 +1,245 @@
+{
+  "revision": 228,
+  "content": {
+    "format": "codefun-game@1",
+    "language": "en",
+    "id": "g2",
+    "name": "Green Island",
+    "author": "Pascal",
+    "ownerUid": "8bd09317-0eeb-4323-8d39-6a0431ee97fe",
+    "visibility": "public",
+    "createdAt": "2026-12-02T14:14:35.494Z",
+    "updatedAt": "2026-12-23T18:53:58.769Z",
+    "version": 5109,
+    "mapChanges": "personal",
+    "defaultMap": "m1",
+    "gamevars": {
+      "level_commandsmarker_1": {
+        "x": 8,
+        "y": 4,
+        "floor": 0,
+        "map": "m1"
+      },
+      "uiTheme": {
+        "windowBackgroulogsnd": "linear-gradient(180deg, rgba(78,104,190,.96) 0%, rgba(32,48,118,.97) 34%, rgba(14,24,68,.98) 72%, rgba(7,13,42,.99) 100%)",
+        "windowBorder": "1px solid #f4f7ff",
+        "windowShadow": "inset 0 0 0 1px #7e9bff, inset 0 0 0 2px rgba(7,12,36,.9), inset 0 1px 0 rgba(255,255,255,.25), 2px 2px 0 rgba(0,0,0,.55)",
+        "windowRadius": "3px",
+        "dialogBackground": "linear-gradient(180deg, rgba(78,104,190,.96) 0%, rgba(32,48,118,.97) 34%, rgba(14,24,68,.98) 72%, rgba(7,13,42,.99) 100%)",
+        "dialogBorder": "1px solid #f4f7ff",
+        "dialogShadow": "inset 0 0 0 1px #7e9bff, inset 0 0 0 2px rgba(7,12,36,.9), inset 0 1px 0 rgba(255,255,255,.25), 2px 2px 0 rgba(0,0,0,.55)",
+        "titleBackground": "#1b2b68",
+        "titleBorder": "2px solid #e8eeff",
+        "sectionBackground": "#0b1030",
+        "buttonBackground": "#243b86",
+        "buttonBorder": "2px solid #e8eeff",
+        "buttonShadow": "2px 2px 0 rgba(5,5,10,.5)",
+        "text": "#f4f4ff",
+        "textSoft": "#b8c6f0",
+        "accent": "#f5d76e"
+      }
+    },
+    "playervars": {
+      "name": "",
+      "mira_greeted": false,
+      "mira_explained_flowers": false,
+      "mira_quest_done": false,
+      "completed_levels": [],
+      "vesper_quest_started": false,
+      "vesper_quest_done": false,
+      "life": 100,
+      "mana": 100,
+      "gold": 120,
+      "diamonds": 0,
+      "attack": 8,
+      "magicAttack": 0,
+      "defense": 0
+    },
+    "script": [
+      "function test() {",
+      "  say(\"hi1\")",
+      "  say(\"hi2\")",
+      "  say(\"hi3\")",
+      "  say(\"hi4\")",
+      "  say(\"hi5\")",
+      "}",
+      "function mark_level_complete(n) {",
+      "  complete(n)",
+      "  const marker = tile(level_marker_1.x + (n - 1) * 2, level_marker_1.y, level_marker_1.floor, \"m1\")",
+      "  setDecor(marker, \"gold_coins\")",
+      "}",
+      "function aa() {",
+      "  log(\"hi1\")",
+      "  log(\"hi2\")",
+      "  log(\"hi3\")",
+      "}"
+    ],
+    "maps": [
+      {
+        "id": "m1",
+        "name": "Green Island",
+        "file": "maps/m1.json",
+        "maxPlayers": 10
+      },
+      {
+        "id": "m2",
+        "name": "Flower Glade",
+        "file": "maps/m2.json"
+      },
+      {
+        "id": "m3",
+        "name": "Vesper Workshops",
+        "file": "maps/m3.json"
+      },
+      {
+        "id": "m4",
+        "name": "Glass Heights",
+        "file": "maps/m4.json"
+      },
+      {
+        "id": "m5",
+        "name": "Clock Ruins",
+        "file": "maps/m5.json"
+      },
+      {
+        "id": "m6",
+        "name": "Misty Marsh",
+        "file": "maps/m6.json"
+      }
+    ],
+    "gameConsts": {
+      "useLife": true,
+      "lifeMax": 100,
+      "useMana": true,
+      "manaMax": 100,
+      "useGold": true,
+      "useDiamonds": true,
+      "useCombat": true,
+      "useShop": true
+    },
+    "nextMap": 9,
+    "libraries": [
+      {
+        "name": "g1",
+        "as": "g1"
+      }
+    ],
+    "customVars": {
+      "item": [
+        {
+          "name": "category",
+          "type": "choice",
+          "choices": [
+            "consumable",
+            "equipment",
+            "other"
+          ]
+        },
+        {
+          "name": "tags",
+          "type": "choice",
+          "multiple": true,
+          "choices": [
+            "fishable",
+            "cookable",
+            "edible",
+            "quest"
+          ]
+        }
+      ],
+      "character": [
+        {
+          "name": "category",
+          "type": "choice",
+          "choices": []
+        },
+        {
+          "name": "tags",
+          "type": "choice",
+          "multiple": true,
+          "choices": []
+        }
+      ],
+      "mob": [
+        {
+          "name": "category",
+          "type": "choice",
+          "choices": [
+            "enemy",
+            "boss",
+            "person"
+          ]
+        },
+        {
+          "name": "tags",
+          "type": "choice",
+          "multiple": true,
+          "choices": []
+        }
+      ],
+      "map": [
+        {
+          "name": "category",
+          "type": "choice",
+          "choices": []
+        },
+        {
+          "name": "tags",
+          "type": "choice",
+          "multiple": true,
+          "choices": []
+        }
+      ],
+      "tile": [
+        {
+          "name": "category",
+          "type": "choice",
+          "choices": []
+        },
+        {
+          "name": "tags",
+          "type": "choice",
+          "multiple": true,
+          "choices": [
+            "fishable",
+            "harvestable",
+            "hazard"
+          ]
+        }
+      ],
+      "image": [
+        {
+          "name": "category",
+          "type": "choice",
+          "choices": []
+        },
+        {
+          "name": "tags",
+          "type": "choice",
+          "multiple": true,
+          "choices": [
+            "indoor",
+            "outdoor"
+          ]
+        }
+      ],
+      "sound": [
+        {
+          "name": "category",
+          "type": "choice",
+          "choices": []
+        },
+        {
+          "name": "tags",
+          "type": "choice",
+          "multiple": true,
+          "choices": []
+        },
+        {
+          "name": "variable1",
+          "type": "string"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,82 @@
+.toolbar-overflow {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--toolbar-overflow-gap, 4px);
+  min-width: 0;
+}
+
+.toolbar-overflow-strip {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--toolbar-overflow-gap, 4px);
+  min-width: 0;
+}
+
+.toolbar-overflow-slot {
+  display: contents;
+}
+
+.toolbar-overflow-button {
+  display: inline-flex;
+  width: 38px;
+  height: 32px;
+  flex: 0 0 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 0;
+  border: 1px solid var(--ed-border-control);
+  border-radius: 4px;
+  background: var(--ed-surface-3);
+  color: var(--ed-text-muted);
+  font-size: calc(10px * var(--editor-text-scale, 1)); line-height: 1; font-family: system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.toolbar-overflow-button:hover,
+.toolbar-overflow-button:focus-visible {
+  border-color: var(--ed-border-accent);
+  background: var(--ed-button-bg);
+  color: var(--ed-accent);
+  outline: none;
+}
+
+.toolbar-overflow-chevron {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.toolbar-overflow-menu {
+  position: fixed;
+  z-index: 2201;
+  display: flex;
+  min-width: 180px;
+  max-width: 360px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--ed-border-accent);
+  border-radius: 5px;
+  background: var(--ed-surface-3);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+}
+
+.toolbar-overflow-menu-item {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.toolbar-overflow-menu-item > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}

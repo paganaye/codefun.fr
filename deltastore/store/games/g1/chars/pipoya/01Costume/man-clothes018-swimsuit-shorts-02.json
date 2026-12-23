@@ -1,0 +1,13 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-char-alias@1",
+    "source": "man-clothes018-swimsuit-shorts-01.png",
+    "geometry": "pipoya",
+    "colormap": {
+      "0,102,102,255": "167,167,169,255",
+      "0,131,131,255": "217,217,221,255",
+      "0,161,161,255": "255,255,255,255"
+    }
+  }
+}

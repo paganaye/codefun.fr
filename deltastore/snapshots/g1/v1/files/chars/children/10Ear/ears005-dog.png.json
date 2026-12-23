@@ -1,0 +1,10 @@
+{
+  "revision": 1,
+  "binary": true,
+  "content": {
+    "format": "codefun-char-layer@1",
+    "geometry": "children",
+    "front": "ears005-dog.png",
+    "back": "ears005-dog.back.png"
+  }
+}

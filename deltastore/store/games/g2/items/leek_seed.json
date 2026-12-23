@@ -1,0 +1,23 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "leek_seed",
+    "name": "Leek Seed",
+    "desc": "A tiny black seed for growing a leek.",
+    "icon": "herb",
+    "category": "material",
+    "tags": [
+      "seed"
+    ],
+    "price": 3,
+    "sellPrice": 1,
+    "custom": {
+      "growSeconds": 20,
+      "yield": "leek",
+      "plantStage": "sprout",
+      "plantDecor": "leek",
+      "plantVariant": 0
+    }
+  }
+}

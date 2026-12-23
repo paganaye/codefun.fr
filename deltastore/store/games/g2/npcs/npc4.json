@@ -1,0 +1,26 @@
+{
+  "revision": 2,
+  "content": {
+    "format": "codefun-npc@1",
+    "id": "npc4",
+    "kind": "npc",
+    "name": "NPC 4",
+    "appearance": {
+      "set": "oldman",
+      "layers": {
+        "00Skin": "skeleton-old-man-base001-03.json",
+        "01Costume": "man-clothes001-general.png",
+        "02Eye": "man-eyes003.png",
+        "03Hair": "man-hair001-02.json",
+        "13Shadow": "shadow1.png",
+        "07Cloak": "cloak001-01.png",
+        "09Beard": "beard001-01.png",
+        "10Ear": "ears001-03.json"
+      }
+    },
+    "colors": {
+      "background": "#eee6f4",
+      "border": "#aa5fdd"
+    }
+  }
+}

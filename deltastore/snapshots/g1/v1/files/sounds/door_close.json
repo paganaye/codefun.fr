@@ -1,0 +1,36 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-audio@1",
+    "id": "door_close",
+    "name": "Door Close",
+    "kind": "sound",
+    "volume": 0.7,
+    "loop": false,
+    "license": "MIT",
+    "source": {
+      "type": "zzfx",
+      "params": [
+        1.5,
+        0.05,
+        90,
+        0.01,
+        0.2,
+        0.4,
+        0,
+        0.7,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  }
+}

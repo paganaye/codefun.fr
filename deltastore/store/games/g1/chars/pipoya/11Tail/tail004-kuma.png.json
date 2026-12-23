@@ -1,0 +1,10 @@
+{
+  "revision": 1,
+  "binary": true,
+  "content": {
+    "format": "codefun-char-layer@1",
+    "geometry": "pipoya",
+    "front": "tail004-kuma.png",
+    "back": "tail004-kuma.back.png"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "flower_01_item",
+    "name": "Flowers",
+    "desc": "",
+    "icon": "flower_01",
+    "category": "equipment",
+    "tags": [],
+    "price": 0
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "revision": 1,
+  "binary": true,
+  "content": {
+    "format": "codefun-audio@1",
+    "id": "stepdirt_5",
+    "name": "Dirt Step 5",
+    "kind": "sound",
+    "volume": 0.45,
+    "loop": false,
+    "license": "GPL-2.0-or-later OR GPL-3.0-or-later",
+    "source": {
+      "type": "file",
+      "file": "stepdirt_5.wav"
+    }
+  }
+}

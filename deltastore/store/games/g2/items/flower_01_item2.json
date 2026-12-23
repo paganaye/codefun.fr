@@ -1,0 +1,13 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "flower_01_item2",
+    "name": "Queen Flowers",
+    "desc": "",
+    "icon": "flower_01",
+    "category": "quest",
+    "tags": [],
+    "price": 0
+  }
+}

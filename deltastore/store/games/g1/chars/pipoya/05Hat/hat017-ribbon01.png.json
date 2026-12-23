@@ -1,0 +1,10 @@
+{
+  "revision": 1,
+  "binary": true,
+  "content": {
+    "format": "codefun-char-layer@1",
+    "geometry": "pipoya",
+    "front": "hat017-ribbon01.png",
+    "back": "hat017-ribbon01.back.png"
+  }
+}

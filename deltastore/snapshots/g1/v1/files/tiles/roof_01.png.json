@@ -1,0 +1,38 @@
+{
+  "revision": 2,
+  "binary": true,
+  "content": {
+    "format": "codefun-tile@1",
+    "id": "roof_01",
+    "name": "Wooden Roof",
+    "source": {
+      "file": "pipoya/tiles/map1218_09.png",
+      "position": "case 0,5"
+    },
+    "kind": "decor",
+    "footprint": [
+      1,
+      1
+    ],
+    "layer": "structure",
+    "collision": false,
+    "w": 32,
+    "h": 32,
+    "anim": 1,
+    "variants": 13,
+    "role": "roof",
+    "orientation": "horizontal",
+    "tags": [],
+    "mapUsage": true,
+    "mapUsages": [
+      {
+        "type": "decor"
+      }
+    ],
+    "dither": "bayer2",
+    "tileCenter": {
+      "x": 16,
+      "y": 16
+    }
+  }
+}

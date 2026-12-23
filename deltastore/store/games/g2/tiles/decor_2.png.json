@@ -1,0 +1,27 @@
+{
+  "revision": 1,
+  "binary": true,
+  "content": {
+    "format": "codefun-tile@1",
+    "id": "decor_2",
+    "name": "Decoration",
+    "kind": "decor",
+    "collision": false,
+    "orientation": "vertical",
+    "mapUsages": [],
+    "mapUsage": false,
+    "tileCenter": {
+      "x": 16,
+      "y": 16
+    },
+    "footprint": [
+      1,
+      1
+    ],
+    "w": 32,
+    "h": 32,
+    "anim": 1,
+    "variants": 1,
+    "dither": "truecolor"
+  }
+}

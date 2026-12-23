@@ -1,0 +1,17 @@
+{
+  "revision": 1,
+  "binary": true,
+  "content": {
+    "format": "codefun-audio@1",
+    "id": "bensound_onceagain",
+    "name": "Onceagain",
+    "kind": "music",
+    "volume": 0.35,
+    "loop": true,
+    "license": "LicenseRef-Bensound",
+    "source": {
+      "type": "file",
+      "file": "bensound_onceagain.mp3"
+    }
+  }
+}

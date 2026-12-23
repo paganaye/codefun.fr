@@ -1,0 +1,19 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "strawberry",
+    "name": "Strawberry",
+    "desc": "A fresh strawberry from the field.",
+    "icon": "herb",
+    "category": "material",
+    "tags": [
+      "fruit",
+      "ingredient"
+    ],
+    "price": 2,
+    "sellPrice": 1,
+    "edible": true,
+    "cookable": true
+  }
+}

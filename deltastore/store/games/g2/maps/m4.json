@@ -1,0 +1,1668 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-map@5",
+    "game": "g2",
+    "id": "m4",
+    "version": 182,
+    "name": "Glass Heights",
+    "size": {
+      "x": 16,
+      "y": 16
+    },
+    "spawn": {
+      "x": 8,
+      "y": 3,
+      "floor": 0
+    },
+    "cells": {
+      "0,0,0": {
+        "ground": "grass_01"
+      },
+      "1,0,0": {
+        "ground": "grass_01"
+      },
+      "2,0,0": {
+        "ground": "grass_01"
+      },
+      "3,0,0": {
+        "ground": "grass_01"
+      },
+      "4,0,0": {
+        "ground": "grass_01"
+      },
+      "5,0,0": {
+        "ground": "grass_01"
+      },
+      "6,0,0": {
+        "ground": "grass_01"
+      },
+      "7,0,0": {
+        "ground": "grass_01"
+      },
+      "8,0,0": {
+        "ground": "grass_01"
+      },
+      "9,0,0": {
+        "ground": "grass_01"
+      },
+      "10,0,0": {
+        "ground": "grass_01"
+      },
+      "11,0,0": {
+        "ground": "grass_01"
+      },
+      "12,0,0": {
+        "ground": "grass_01"
+      },
+      "13,0,0": {
+        "ground": "grass_01"
+      },
+      "14,0,0": {
+        "ground": "grass_01"
+      },
+      "15,0,0": {
+        "ground": "grass_01"
+      },
+      "0,1,0": {
+        "ground": "grass_01"
+      },
+      "1,1,0": {
+        "ground": "grass_01"
+      },
+      "2,1,0": {
+        "ground": "grass_01"
+      },
+      "3,1,0": {
+        "ground": "grass_01"
+      },
+      "4,1,0": {
+        "ground": "grass_01"
+      },
+      "5,1,0": {
+        "ground": "grass_01"
+      },
+      "6,1,0": {
+        "ground": "grass_01"
+      },
+      "7,1,0": {
+        "ground": "grass_01"
+      },
+      "8,1,0": {
+        "ground": "grass_01",
+        "surface": "path_01",
+        "decor": "ground_hole",
+        "scripts": {
+          "interact": [
+            "if (ask(\"Return to Green Island?\")) {",
+            "  teleport(12, 14, { floor: 0, map: \"m1\" })",
+            "}"
+          ]
+        }
+      },
+      "9,1,0": {
+        "ground": "sand_01",
+        "wallN": "wall_08",
+        "decor": "tree_01",
+        "npc": {
+          "char": "char4"
+        }
+      },
+      "10,1,0": {
+        "ground": "grass_01"
+      },
+      "11,1,0": {
+        "ground": "grass_01"
+      },
+      "12,1,0": {
+        "ground": "grass_01"
+      },
+      "13,1,0": {
+        "ground": "grass_01"
+      },
+      "14,1,0": {
+        "ground": "grass_01"
+      },
+      "15,1,0": {
+        "ground": "grass_01"
+      },
+      "0,2,0": {
+        "ground": "grass_01"
+      },
+      "1,2,0": {
+        "ground": "grass_01"
+      },
+      "2,2,0": {
+        "ground": "grass_01"
+      },
+      "3,2,0": {
+        "ground": "grass_01"
+      },
+      "4,2,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@21",
+        "wallS": "wall_01",
+        "wallN": "wall_01",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        },
+        "indoor": true
+      },
+      "5,2,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@22",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "6,2,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@22",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "7,2,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@22",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "8,2,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@22",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "9,2,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@22",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "10,2,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@22",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "11,2,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@22",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "12,2,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@22",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "13,2,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@23",
+        "wallS": "wall_01@2",
+        "wallN": "wall_01@2",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "14,2,0": {
+        "ground": "grass_01"
+      },
+      "15,2,0": {
+        "ground": "grass_01"
+      },
+      "0,3,0": {
+        "ground": "grass_01"
+      },
+      "1,3,0": {
+        "ground": "grass_01"
+      },
+      "2,3,0": {
+        "ground": "grass_01"
+      },
+      "3,3,0": {
+        "ground": "grass_01",
+        "decor": "tree_01@2"
+      },
+      "4,3,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@13",
+        "wallS": "wall_01",
+        "wallN": "wall_01",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "5,3,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "6,3,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "scripts": {
+          "interact": [
+            "message(\"The balls return to their starting positions.\")",
+            "resetNpcHome(\"ball\")"
+          ]
+        },
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "7,3,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "8,3,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_09",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "9,3,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "10,3,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "11,3,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "12,3,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "13,3,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@15",
+        "wallS": "wall_01@2",
+        "wallN": "wall_01@2",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "14,3,0": {
+        "ground": "grass_01"
+      },
+      "15,3,0": {
+        "ground": "grass_01"
+      },
+      "0,4,0": {
+        "ground": "grass_01"
+      },
+      "1,4,0": {
+        "ground": "grass_01"
+      },
+      "2,4,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@1",
+        "wallS": "wall_08",
+        "wallN": "wall_08",
+        "decor": "tree_01",
+        "roof": "roof_07",
+        "sides": {
+          "e": true,
+          "w": true
+        },
+        "dz": 0
+      },
+      "3,4,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@2",
+        "wallS": "wall_08@1",
+        "wallN": "wall_08@1",
+        "decor": "tree_01",
+        "roof": "roof_07",
+        "sides": {
+          "e": true,
+          "w": true
+        },
+        "dz": 0
+      },
+      "4,4,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@43",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "5,4,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "6,4,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "7,4,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "8,4,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "9,4,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07",
+        "sides": {
+          "e": true,
+          "w": true
+        },
+        "dz": 0
+      },
+      "10,4,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "11,4,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "12,4,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "13,4,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@15",
+        "wallS": "wall_01@2",
+        "wallN": "wall_01@2",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "14,4,0": {
+        "ground": "grass_01"
+      },
+      "15,4,0": {
+        "ground": "grass_01"
+      },
+      "0,5,0": {
+        "ground": "grass_01"
+      },
+      "1,5,0": {
+        "ground": "grass_01"
+      },
+      "2,5,0": {
+        "ground": "grass_01"
+      },
+      "3,5,0": {
+        "ground": "grass_01"
+      },
+      "4,5,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@13",
+        "wallS": "wall_01",
+        "wallN": "wall_01",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "5,5,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "6,5,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "7,5,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_08@1",
+        "wallN": "wall_08@1",
+        "decor": "tree_01",
+        "roof": "roof_07",
+        "sides": {
+          "e": true,
+          "w": true
+        },
+        "dz": 0
+      },
+      "8,5,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_08@1",
+        "wallN": "wall_08@1",
+        "decor": "tree_01",
+        "roof": "roof_07",
+        "sides": {
+          "e": true,
+          "w": true
+        },
+        "dz": 0
+      },
+      "9,5,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_08@1",
+        "wallN": "wall_08@1",
+        "decor": "tree_01",
+        "roof": "roof_07",
+        "sides": {
+          "e": true,
+          "w": true
+        },
+        "dz": 0
+      },
+      "10,5,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07",
+        "sides": {
+          "e": true,
+          "w": true
+        },
+        "dz": 0
+      },
+      "11,5,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "12,5,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "13,5,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@15",
+        "wallS": "wall_01@2",
+        "wallN": "wall_01@2",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "14,5,0": {
+        "ground": "grass_01"
+      },
+      "15,5,0": {
+        "ground": "grass_01"
+      },
+      "0,6,0": {
+        "ground": "grass_01"
+      },
+      "1,6,0": {
+        "ground": "grass_01"
+      },
+      "2,6,0": {
+        "ground": "grass_01"
+      },
+      "3,6,0": {
+        "ground": "grass_01"
+      },
+      "4,6,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@13",
+        "wallS": "wall_01",
+        "wallN": "wall_01",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "5,6,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "6,6,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07",
+        "sides": {
+          "e": true,
+          "w": true
+        },
+        "dz": 0
+      },
+      "7,6,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07",
+        "sides": {
+          "e": true,
+          "w": true
+        },
+        "dz": 0
+      },
+      "8,6,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07",
+        "sides": {
+          "e": true,
+          "w": true
+        },
+        "dz": 0
+      },
+      "9,6,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "10,6,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "11,6,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "12,6,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "13,6,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@15",
+        "wallS": "wall_01@2",
+        "wallN": "wall_01@2",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "14,6,0": {
+        "ground": "grass_01"
+      },
+      "15,6,0": {
+        "ground": "grass_01"
+      },
+      "0,7,0": {
+        "ground": "grass_01"
+      },
+      "1,7,0": {
+        "ground": "grass_01"
+      },
+      "2,7,0": {
+        "ground": "grass_01"
+      },
+      "3,7,0": {
+        "ground": "grass_01",
+        "decor": "tree_01"
+      },
+      "4,7,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@13",
+        "wallS": "wall_01",
+        "wallN": "wall_01",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "5,7,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "6,7,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "7,7,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07",
+        "sides": {
+          "e": true,
+          "w": true
+        },
+        "dz": 0
+      },
+      "8,7,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07",
+        "sides": {
+          "e": true,
+          "w": true
+        },
+        "dz": 0
+      },
+      "9,7,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_08@1",
+        "wallN": "wall_08@1",
+        "decor": "tree_01",
+        "roof": "roof_07",
+        "sides": {
+          "e": true,
+          "w": true
+        },
+        "dz": 0
+      },
+      "10,7,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "11,7,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "12,7,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "13,7,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@15",
+        "wallS": "wall_01@2",
+        "wallN": "wall_01@2",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "14,7,0": {
+        "ground": "grass_01"
+      },
+      "15,7,0": {
+        "ground": "grass_01"
+      },
+      "0,8,0": {
+        "ground": "grass_01"
+      },
+      "1,8,0": {
+        "ground": "grass_01"
+      },
+      "2,8,0": {
+        "ground": "grass_01"
+      },
+      "3,8,0": {
+        "ground": "grass_01"
+      },
+      "4,8,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@13",
+        "wallS": "wall_01",
+        "wallN": "wall_01",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "5,8,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "6,8,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "7,8,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "8,8,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "9,8,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "10,8,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "11,8,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "12,8,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "13,8,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@15",
+        "wallS": "wall_01@2",
+        "wallN": "wall_01@2",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "14,8,0": {
+        "ground": "grass_01"
+      },
+      "15,8,0": {
+        "ground": "grass_01"
+      },
+      "0,9,0": {
+        "ground": "grass_01"
+      },
+      "1,9,0": {
+        "ground": "grass_01"
+      },
+      "2,9,0": {
+        "ground": "grass_01"
+      },
+      "3,9,0": {
+        "ground": "grass_01"
+      },
+      "4,9,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@13",
+        "wallS": "wall_01",
+        "wallN": "wall_01",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "5,9,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "6,9,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "7,9,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "8,9,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "scripts": {
+          "walk": [
+            "message(\"You reached the chest!\")"
+          ]
+        },
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "9,9,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "10,9,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "11,9,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "12,9,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@14",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "13,9,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@15",
+        "wallS": "wall_01@2",
+        "wallN": "wall_01@2",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "14,9,0": {
+        "ground": "grass_01"
+      },
+      "15,9,0": {
+        "ground": "grass_01"
+      },
+      "0,10,0": {
+        "ground": "grass_01"
+      },
+      "1,10,0": {
+        "ground": "grass_01"
+      },
+      "2,10,0": {
+        "ground": "grass_01"
+      },
+      "3,10,0": {
+        "ground": "grass_01"
+      },
+      "4,10,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@5",
+        "wallS": "wall_01",
+        "wallN": "wall_01",
+        "decor": "tree_01",
+        "roof": "roof_07",
+        "sides": {
+          "e": true,
+          "w": true
+        },
+        "indoor": true,
+        "dz": 0
+      },
+      "5,10,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@6",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07",
+        "sides": {
+          "e": true,
+          "w": true
+        },
+        "dz": 0
+      },
+      "6,10,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@6",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07",
+        "sides": {
+          "e": true,
+          "w": true
+        },
+        "dz": 0
+      },
+      "7,10,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@6",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "8,10,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@6",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "9,10,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@6",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "10,10,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@6",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "11,10,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@6",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "12,10,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@6",
+        "wallS": "wall_01@1",
+        "wallN": "wall_01@1",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "13,10,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water2@7",
+        "wallS": "wall_01@2",
+        "wallN": "wall_01@2",
+        "decor": "tree_01",
+        "roof": "roof_07@1",
+        "sides": {
+          "e": true,
+          "w": true
+        }
+      },
+      "14,10,0": {
+        "ground": "grass_01"
+      },
+      "15,10,0": {
+        "ground": "grass_01"
+      },
+      "0,11,0": {
+        "ground": "grass_01"
+      },
+      "1,11,0": {
+        "ground": "grass_01"
+      },
+      "2,11,0": {
+        "ground": "grass_01"
+      },
+      "3,11,0": {
+        "ground": "grass_01"
+      },
+      "4,11,0": {
+        "ground": "grass_01"
+      },
+      "5,11,0": {
+        "ground": "grass_01"
+      },
+      "6,11,0": {
+        "ground": "grass_01"
+      },
+      "7,11,0": {
+        "ground": "grass_01"
+      },
+      "8,11,0": {
+        "ground": "grass_01"
+      },
+      "9,11,0": {
+        "ground": "grass_01"
+      },
+      "10,11,0": {
+        "ground": "grass_01"
+      },
+      "11,11,0": {
+        "ground": "grass_01"
+      },
+      "12,11,0": {
+        "ground": "grass_01"
+      },
+      "13,11,0": {
+        "ground": "grass_01"
+      },
+      "14,11,0": {
+        "ground": "grass_01"
+      },
+      "15,11,0": {
+        "ground": "grass_01"
+      },
+      "0,12,0": {
+        "ground": "grass_01"
+      },
+      "1,12,0": {
+        "ground": "grass_01"
+      },
+      "2,12,0": {
+        "ground": "grass_01"
+      },
+      "3,12,0": {
+        "ground": "grass_01"
+      },
+      "4,12,0": {
+        "ground": "grass_01"
+      },
+      "5,12,0": {
+        "ground": "grass_01"
+      },
+      "6,12,0": {
+        "ground": "grass_01"
+      },
+      "7,12,0": {
+        "ground": "grass_01"
+      },
+      "8,12,0": {
+        "ground": "grass_01"
+      },
+      "9,12,0": {
+        "ground": "grass_01"
+      },
+      "10,12,0": {
+        "ground": "grass_01"
+      },
+      "11,12,0": {
+        "ground": "grass_01"
+      },
+      "12,12,0": {
+        "ground": "grass_01"
+      },
+      "13,12,0": {
+        "ground": "grass_01"
+      },
+      "14,12,0": {
+        "ground": "grass_01"
+      },
+      "15,12,0": {
+        "ground": "grass_01"
+      },
+      "0,13,0": {
+        "ground": "grass_01"
+      },
+      "1,13,0": {
+        "ground": "grass_01"
+      },
+      "2,13,0": {
+        "ground": "grass_01"
+      },
+      "3,13,0": {
+        "ground": "grass_01"
+      },
+      "4,13,0": {
+        "ground": "grass_01"
+      },
+      "5,13,0": {
+        "ground": "grass_01"
+      },
+      "6,13,0": {
+        "ground": "grass_01"
+      },
+      "7,13,0": {
+        "ground": "grass_01"
+      },
+      "8,13,0": {
+        "ground": "grass_01"
+      },
+      "9,13,0": {
+        "ground": "grass_01"
+      },
+      "10,13,0": {
+        "ground": "grass_01"
+      },
+      "11,13,0": {
+        "ground": "grass_01"
+      },
+      "12,13,0": {
+        "ground": "grass_01"
+      },
+      "13,13,0": {
+        "ground": "grass_01"
+      },
+      "14,13,0": {
+        "ground": "grass_01"
+      },
+      "15,13,0": {
+        "ground": "grass_01"
+      },
+      "0,14,0": {
+        "ground": "grass_01"
+      },
+      "1,14,0": {
+        "ground": "grass_01"
+      },
+      "2,14,0": {
+        "ground": "grass_01"
+      },
+      "3,14,0": {
+        "ground": "grass_01"
+      },
+      "4,14,0": {
+        "ground": "grass_01"
+      },
+      "5,14,0": {
+        "ground": "grass_01"
+      },
+      "6,14,0": {
+        "ground": "grass_01"
+      },
+      "7,14,0": {
+        "ground": "grass_01"
+      },
+      "8,14,0": {
+        "ground": "grass_01"
+      },
+      "9,14,0": {
+        "ground": "grass_01"
+      },
+      "10,14,0": {
+        "ground": "grass_01"
+      },
+      "11,14,0": {
+        "ground": "grass_01"
+      },
+      "12,14,0": {
+        "ground": "grass_01"
+      },
+      "13,14,0": {
+        "ground": "grass_01"
+      },
+      "14,14,0": {
+        "ground": "grass_01"
+      },
+      "15,14,0": {
+        "ground": "grass_01"
+      },
+      "0,15,0": {
+        "ground": "grass_01"
+      },
+      "1,15,0": {
+        "ground": "grass_01"
+      },
+      "2,15,0": {
+        "ground": "grass_01"
+      },
+      "3,15,0": {
+        "ground": "grass_01"
+      },
+      "4,15,0": {
+        "ground": "grass_01"
+      },
+      "5,15,0": {
+        "ground": "grass_01"
+      },
+      "6,15,0": {
+        "ground": "grass_01"
+      },
+      "7,15,0": {
+        "ground": "grass_01"
+      },
+      "8,15,0": {
+        "ground": "grass_01"
+      },
+      "9,15,0": {
+        "ground": "grass_01"
+      },
+      "10,15,0": {
+        "ground": "grass_01"
+      },
+      "11,15,0": {
+        "ground": "grass_01"
+      },
+      "12,15,0": {
+        "ground": "grass_01"
+      },
+      "13,15,0": {
+        "ground": "grass_01"
+      },
+      "14,15,0": {
+        "ground": "grass_01"
+      },
+      "15,15,0": {
+        "ground": "grass_01"
+      }
+    },
+    "tile_aliases": {
+      "8,1": "Return",
+      "8,3": "Glass Heights",
+      "8,9": "Adventure"
+    },
+    "mapvars": {},
+    "script": []
+  }
+}

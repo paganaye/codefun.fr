@@ -1,0 +1,23 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "strawberry_seed",
+    "name": "Strawberry Seed",
+    "desc": "A small seed that grows into a strawberry plant.",
+    "icon": "herb",
+    "category": "material",
+    "tags": [
+      "seed"
+    ],
+    "price": 4,
+    "sellPrice": 1,
+    "custom": {
+      "growSeconds": 15,
+      "yield": "strawberry",
+      "plantStage": "sprout",
+      "plantDecor": "strawberry_plant",
+      "plantVariant": 0
+    }
+  }
+}

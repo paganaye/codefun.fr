@@ -1,0 +1,19 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "pumpkin",
+    "name": "Pumpkin",
+    "desc": "A round orange pumpkin, firm and sweet.",
+    "icon": "pumpkin",
+    "category": "material",
+    "tags": [
+      "vegetable",
+      "ingredient"
+    ],
+    "price": 6,
+    "sellPrice": 3,
+    "edible": true,
+    "cookable": true
+  }
+}

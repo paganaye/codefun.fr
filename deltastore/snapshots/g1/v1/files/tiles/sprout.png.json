@@ -1,0 +1,38 @@
+{
+  "revision": 3,
+  "binary": true,
+  "content": {
+    "format": "codefun-tile@1",
+    "id": "sprout",
+    "name": "Sapling",
+    "source": {
+      "file": "pipoya/tiles/[P]1x1Floor-Walkable-Decorations.png",
+      "position": "case 1,2"
+    },
+    "kind": "decor",
+    "footprint": [
+      1,
+      1
+    ],
+    "collision": false,
+    "w": 32,
+    "h": 32,
+    "anim": 1,
+    "variants": 1,
+    "tags": [
+      "outdoor",
+      "plant",
+      "stage"
+    ],
+    "orientation": "horizontal",
+    "tileCenter": {
+      "x": 16,
+      "y": 16
+    },
+    "mapUsages": [
+      {
+        "type": "decor"
+      }
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "moonflower",
+    "name": "Moon Flower",
+    "desc": "A small blue flower that opens only in soft light.",
+    "category": "material",
+    "tags": [
+      "flower",
+      "ingredient"
+    ],
+    "sellPrice": 4
+  }
+}

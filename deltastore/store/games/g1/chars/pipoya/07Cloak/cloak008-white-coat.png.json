@@ -1,0 +1,10 @@
+{
+  "revision": 1,
+  "binary": true,
+  "content": {
+    "format": "codefun-char-layer@1",
+    "geometry": "pipoya",
+    "front": "cloak008-white-coat.png",
+    "back": "cloak008-white-coat.back.png"
+  }
+}

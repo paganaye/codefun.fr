@@ -1,0 +1,26 @@
+{
+  "revision": 2,
+  "content": {
+    "format": "codefun-npc@1",
+    "id": "char2",
+    "kind": "char",
+    "name": "Mira",
+    "appearance": {
+      "set": "pipoya",
+      "layers": {
+        "00Skin": "female001-01.png",
+        "01Costume": "woman-clothes001-general.png",
+        "02Eye": "woman-eyes001.png",
+        "03Hair": "woman-hair001-01.png",
+        "13Shadow": "shadow1.png"
+      }
+    },
+    "attack": 1,
+    "magicAttack": 1,
+    "defense": 1,
+    "colors": {
+      "background": "#efeceb",
+      "border": "#8b6660"
+    }
+  }
+}

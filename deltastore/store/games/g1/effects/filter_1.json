@@ -1,0 +1,26 @@
+{
+  "revision": 16,
+  "content": {
+    "format": "codefun-effect@1",
+    "id": "filter_1",
+    "name": "purple rain",
+    "kind": "filter",
+    "duration": 0,
+    "ops": [
+      {
+        "type": "adjust",
+        "hue": -78,
+        "contrast": -34,
+        "luminance": -28
+      },
+      {
+        "type": "dither",
+        "mode": "nearest"
+      }
+    ],
+    "preview": {
+      "asset": "table_02",
+      "variant": 3
+    }
+  }
+}

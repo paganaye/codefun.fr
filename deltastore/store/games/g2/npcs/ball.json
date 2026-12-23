@@ -1,0 +1,20 @@
+{
+  "revision": 2,
+  "content": {
+    "format": "codefun-npc@1",
+    "id": "ball",
+    "kind": "npc",
+    "name": "Ball",
+    "appearance": {
+      "set": "ball",
+      "layers": {
+        "00Skin": "ball.png"
+      }
+    },
+    "pushable": true,
+    "colors": {
+      "background": "#efedeb",
+      "border": "#8a6c54"
+    }
+  }
+}

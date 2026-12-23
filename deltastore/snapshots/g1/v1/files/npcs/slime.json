@@ -1,0 +1,25 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-npc@1",
+    "id": "slime",
+    "kind": "npc",
+    "name": "Slime",
+    "appearance": {
+      "set": "ball",
+      "layers": {
+        "00Skin": "ball.png"
+      }
+    },
+    "private": true,
+    "hostile": true,
+    "action": "attack",
+    "engage": 2,
+    "attack": 1,
+    "gold": 2,
+    "weight": 5,
+    "interact": [
+      "fight(auto)"
+    ]
+  }
+}

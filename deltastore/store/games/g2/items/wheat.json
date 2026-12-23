@@ -1,0 +1,17 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "wheat",
+    "name": "Sack of Wheat",
+    "desc": "A sack of wheat ready to be sold or cooked.",
+    "icon": "wheat",
+    "category": "material",
+    "tags": [
+      "ingredient"
+    ],
+    "price": 5,
+    "sellPrice": 2,
+    "cookable": true
+  }
+}

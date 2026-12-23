@@ -1,0 +1,13 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-char-alias@1",
+    "source": "makeup003-blindfold-01.png",
+    "geometry": "nekonin",
+    "colormap": {
+      "74,0,0,255": "41,41,41,255",
+      "151,30,42,255": "59,59,59,255",
+      "229,58,82,255": "79,79,79,255"
+    }
+  }
+}

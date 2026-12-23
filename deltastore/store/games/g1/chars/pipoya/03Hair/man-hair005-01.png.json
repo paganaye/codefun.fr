@@ -1,0 +1,10 @@
+{
+  "revision": 1,
+  "binary": true,
+  "content": {
+    "format": "codefun-char-layer@1",
+    "geometry": "pipoya",
+    "front": "man-hair005-01.png",
+    "back": "man-hair005-01.back.png"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "revision": 4,
+  "binary": true,
+  "content": {
+    "format": "codefun-tile@1",
+    "id": "furniture_02",
+    "name": "Metal Shelf",
+    "source": {
+      "file": "pipoya/tiles/[P]1x1Obstakeys.png",
+      "position": "case 5,4"
+    },
+    "kind": "decor",
+    "footprint": [
+      1,
+      1
+    ],
+    "collision": {
+      "x1": 0,
+      "y1": 0,
+      "x2": 32,
+      "y2": 32
+    },
+    "w": 32,
+    "h": 32,
+    "anim": 1,
+    "variants": 1,
+    "orientation": "vertical",
+    "tags": [
+      "indoor"
+    ],
+    "tileCenter": {
+      "x": 16,
+      "y": 16
+    },
+    "mapUsages": [
+      {
+        "type": "decor"
+      }
+    ],
+    "colors": {
+      "background": "#efeceb",
+      "border": "#7e6158"
+    }
+  }
+}

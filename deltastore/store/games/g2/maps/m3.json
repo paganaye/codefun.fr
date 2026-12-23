@@ -1,0 +1,822 @@
+{
+  "revision": 13,
+  "content": {
+    "format": "codefun-map@5",
+    "game": "g2",
+    "id": "m3",
+    "version": 116,
+    "name": "Vesper Workshops",
+    "size": {
+      "x": 16,
+      "y": 12
+    },
+    "spawn": {
+      "x": 8,
+      "y": 3,
+      "floor": 0
+    },
+    "cells": {
+      "0,0,0": {
+        "ground": "grass_01"
+      },
+      "1,0,0": {
+        "ground": "grass_01"
+      },
+      "2,0,0": {
+        "ground": "grass_01"
+      },
+      "3,0,0": {
+        "ground": "grass_01"
+      },
+      "4,0,0": {
+        "ground": "grass_01"
+      },
+      "5,0,0": {
+        "ground": "grass_01"
+      },
+      "6,0,0": {
+        "ground": "grass_01"
+      },
+      "7,0,0": {
+        "ground": "grass_01"
+      },
+      "8,0,0": {
+        "ground": "grass_01"
+      },
+      "9,0,0": {
+        "ground": "grass_01"
+      },
+      "10,0,0": {
+        "ground": "grass_01"
+      },
+      "11,0,0": {
+        "ground": "grass_01"
+      },
+      "12,0,0": {
+        "ground": "grass_01"
+      },
+      "13,0,0": {
+        "ground": "grass_01"
+      },
+      "14,0,0": {
+        "ground": "grass_01"
+      },
+      "15,0,0": {
+        "ground": "grass_01"
+      },
+      "0,1,0": {
+        "ground": "grass_01"
+      },
+      "1,1,0": {
+        "ground": "grass_01"
+      },
+      "2,1,0": {
+        "ground": "grass_01"
+      },
+      "3,1,0": {
+        "ground": "grass_01"
+      },
+      "4,1,0": {
+        "ground": "grass_01"
+      },
+      "5,1,0": {
+        "ground": "grass_01"
+      },
+      "6,1,0": {
+        "ground": "grass_01"
+      },
+      "7,1,0": {
+        "ground": "grass_01"
+      },
+      "8,1,0": {
+        "ground": "grass_01",
+        "surface": "path_01@14",
+        "decor": "ground_hole",
+        "scripts": {
+          "interact": [
+            "if (ask(\"Return to Green Island?\")) {",
+            "  teleport(10, 14, { floor: 0, map: \"m1\" })",
+            "}"
+          ]
+        }
+      },
+      "9,1,0": {
+        "ground": "grass_01"
+      },
+      "10,1,0": {
+        "ground": "grass_01"
+      },
+      "11,1,0": {
+        "ground": "grass_01"
+      },
+      "12,1,0": {
+        "ground": "grass_01"
+      },
+      "13,1,0": {
+        "ground": "grass_01"
+      },
+      "14,1,0": {
+        "ground": "grass_01"
+      },
+      "15,1,0": {
+        "ground": "grass_01"
+      },
+      "0,2,0": {
+        "ground": "grass_01"
+      },
+      "1,2,0": {
+        "ground": "grass_01"
+      },
+      "2,2,0": {
+        "ground": "grass_01"
+      },
+      "3,2,0": {
+        "ground": "grass_01"
+      },
+      "4,2,0": {
+        "ground": "grass_01"
+      },
+      "5,2,0": {
+        "ground": "grass_01"
+      },
+      "6,2,0": {
+        "ground": "grass_01"
+      },
+      "7,2,0": {
+        "ground": "grass_01"
+      },
+      "8,2,0": {
+        "ground": "grass_01",
+        "surface": "path_01@14"
+      },
+      "9,2,0": {
+        "ground": "grass_01"
+      },
+      "10,2,0": {
+        "ground": "grass_01"
+      },
+      "11,2,0": {
+        "ground": "grass_01"
+      },
+      "12,2,0": {
+        "ground": "grass_01"
+      },
+      "13,2,0": {
+        "ground": "grass_01"
+      },
+      "14,2,0": {
+        "ground": "grass_01"
+      },
+      "15,2,0": {
+        "ground": "grass_01"
+      },
+      "0,3,0": {
+        "ground": "grass_01"
+      },
+      "1,3,0": {
+        "ground": "grass_01"
+      },
+      "2,3,0": {
+        "ground": "grass_01"
+      },
+      "3,3,0": {
+        "ground": "grass_01",
+        "decor": "tree_01@2"
+      },
+      "4,3,0": {
+        "ground": "grass_01"
+      },
+      "5,3,0": {
+        "ground": "grass_01",
+        "decor": "log_01",
+        "scripts": {
+          "interact": [
+            "take_marked_log(tile)"
+          ]
+        }
+      },
+      "6,3,0": {
+        "ground": "grass_01",
+        "scripts": {
+          "interact": [
+            "take_marked_log(tile.offset(-1, 0))"
+          ]
+        }
+      },
+      "7,3,0": {
+        "ground": "grass_01"
+      },
+      "8,3,0": {
+        "ground": "grass_01",
+        "surface": "path_01@14"
+      },
+      "9,3,0": {
+        "ground": "grass_01"
+      },
+      "10,3,0": {
+        "ground": "grass_01"
+      },
+      "11,3,0": {
+        "ground": "grass_01"
+      },
+      "12,3,0": {
+        "ground": "grass_01",
+        "decor": "tree_01"
+      },
+      "13,3,0": {
+        "ground": "grass_01"
+      },
+      "14,3,0": {
+        "ground": "grass_01"
+      },
+      "15,3,0": {
+        "ground": "grass_01"
+      },
+      "0,4,0": {
+        "ground": "grass_01"
+      },
+      "1,4,0": {
+        "ground": "grass_01"
+      },
+      "2,4,0": {
+        "ground": "grass_01"
+      },
+      "3,4,0": {
+        "ground": "grass_01"
+      },
+      "4,4,0": {
+        "ground": "grass_01"
+      },
+      "5,4,0": {
+        "ground": "grass_01"
+      },
+      "6,4,0": {
+        "ground": "grass_01"
+      },
+      "7,4,0": {
+        "ground": "grass_01"
+      },
+      "8,4,0": {
+        "ground": "grass_01",
+        "surface": "path_01@14"
+      },
+      "9,4,0": {
+        "ground": "grass_01"
+      },
+      "10,4,0": {
+        "ground": "grass_01"
+      },
+      "11,4,0": {
+        "ground": "grass_01"
+      },
+      "12,4,0": {
+        "ground": "grass_01"
+      },
+      "13,4,0": {
+        "ground": "grass_01"
+      },
+      "14,4,0": {
+        "ground": "grass_01",
+        "scripts": {
+          "walk": [
+            "// TODO"
+          ]
+        }
+      },
+      "15,4,0": {
+        "ground": "grass_01"
+      },
+      "0,5,0": {
+        "ground": "grass_01"
+      },
+      "1,5,0": {
+        "ground": "grass_01"
+      },
+      "2,5,0": {
+        "ground": "grass_01"
+      },
+      "3,5,0": {
+        "ground": "grass_01"
+      },
+      "4,5,0": {
+        "ground": "grass_01"
+      },
+      "5,5,0": {
+        "ground": "grass_01",
+        "decor": "flowers"
+      },
+      "6,5,0": {
+        "ground": "grass_01"
+      },
+      "7,5,0": {
+        "ground": "grass_01",
+        "npc": {
+          "char": "char3",
+          "interact": [
+            "if (vesper_quest_done) {",
+            "  message(\"Vesper: The great wheel turns again. The workshops are alive!\")",
+            "  message(\"Vesper: Thank you again. Keep this shard, it will lead you further.\")",
+            "} else if (!vesper_quest_started) {",
+            "  message(\"Vesper: Welcome to Vesper Workshops. Here we make everything the world lacks.\")",
+            "  message(\"Vesper: The great wheel that drives the machines has stopped. I need three pieces of wood and two pieces of scrap.\")",
+            "  if (ask(\"Vesper: Will you help me repair the great wheel?\")) {",
+            "    vesper_quest_started = true",
+            "    message(\"Vesper: Brune collects scrap. She sells it to the workshop. For wood, look for the marked logs around the square.\")",
+            "  } else {",
+            "    message(\"Vesper: Come back when you feel like lending a hand.\")",
+            "  }",
+            "} else if (has(\"wood\", 3) && has(\"scrap_metal\", 2)) {",
+            "  take(\"wood\", 3)",
+            "  take(\"scrap_metal\", 2)",
+            "  give(\"wheel_tooth\", { qty: 3, message: \"Vesper assembles three wheel teeth.\" })",
+            "  vesper_quest_done = true",
+            "  player.gold = player.gold + 80",
+            "  give(\"vesper_shard\", { message: \"You receive the Shard of Vesper.\" })",
+            "  complete(2)",
+            "  mark_level_complete(2)",
+            "  message(\"Vesper: Perfect! The teeth fit together and the great wheel turns again.\")",
+            "  message(\"Vesper: Take these 80 gold coins and this shard. The workshop will remember you.\")",
+            "} else {",
+            "  message(\"Vesper: I need three pieces of wood and two pieces of scrap. Brune sells scrap, and the marked logs provide wood.\")",
+            "}"
+          ]
+        }
+      },
+      "8,5,0": {
+        "ground": "grass_01",
+        "surface": "path_01@14"
+      },
+      "9,5,0": {
+        "ground": "grass_01"
+      },
+      "10,5,0": {
+        "ground": "grass_01",
+        "decor": "flowers",
+        "npc": {
+          "char": "char4",
+          "interact": [
+            "var talkLines = []",
+            "talkLines.push(\"Brune: I collect anything lying around and resell what is still useful.\")",
+            "talkLines.push(\"Brune: A piece of scrap is 20 gold.\")",
+            "openShop({ title: \"Brune\", buyIds: [\"scrap_metal\"], sellIds: [], talkLines: talkLines, buyMessage: \"You buy a piece of scrap metal.\", sellMessage: \"You sell the items.\" })"
+          ]
+        }
+      },
+      "11,5,0": {
+        "ground": "grass_01"
+      },
+      "12,5,0": {
+        "ground": "grass_01"
+      },
+      "13,5,0": {
+        "ground": "grass_01"
+      },
+      "14,5,0": {
+        "ground": "grass_01"
+      },
+      "15,5,0": {
+        "ground": "grass_01"
+      },
+      "0,6,0": {
+        "ground": "grass_01"
+      },
+      "1,6,0": {
+        "ground": "grass_01"
+      },
+      "2,6,0": {
+        "ground": "grass_01@1"
+      },
+      "3,6,0": {
+        "ground": "grass_01"
+      },
+      "4,6,0": {
+        "ground": "grass_01"
+      },
+      "5,6,0": {
+        "ground": "grass_01"
+      },
+      "6,6,0": {
+        "ground": "grass_01"
+      },
+      "7,6,0": {
+        "ground": "grass_01"
+      },
+      "8,6,0": {
+        "ground": "grass_01",
+        "surface": "path_01@14"
+      },
+      "9,6,0": {
+        "ground": "grass_01"
+      },
+      "10,6,0": {
+        "ground": "grass_01"
+      },
+      "11,6,0": {
+        "ground": "grass_01"
+      },
+      "12,6,0": {
+        "ground": "grass_01"
+      },
+      "13,6,0": {
+        "ground": "grass_01"
+      },
+      "14,6,0": {
+        "ground": "grass_01"
+      },
+      "15,6,0": {
+        "ground": "grass_01"
+      },
+      "0,7,0": {
+        "ground": "grass_01"
+      },
+      "1,7,0": {
+        "ground": "grass_01"
+      },
+      "2,7,0": {
+        "ground": "grass_01"
+      },
+      "3,7,0": {
+        "ground": "grass_01",
+        "decor": "tree_01"
+      },
+      "4,7,0": {
+        "ground": "grass_01",
+        "decor": "log_01",
+        "scripts": {
+          "interact": [
+            "take_marked_log(tile)"
+          ]
+        }
+      },
+      "5,7,0": {
+        "ground": "grass_01",
+        "scripts": {
+          "interact": [
+            "take_marked_log(tile.offset(-1, 0))"
+          ]
+        }
+      },
+      "6,7,0": {
+        "ground": "grass_01"
+      },
+      "7,7,0": {
+        "ground": "grass_01"
+      },
+      "8,7,0": {
+        "ground": "grass_01",
+        "surface": "path_01@14"
+      },
+      "9,7,0": {
+        "ground": "grass_01"
+      },
+      "10,7,0": {
+        "ground": "grass_01"
+      },
+      "11,7,0": {
+        "ground": "grass_01",
+        "npc": {
+          "id": "npc8",
+          "npc": "npc1",
+          "interact": [
+            "fight(auto)"
+          ],
+          "movement": [
+            "walk(0, -1)",
+            "while (true) {",
+            "  walk(0, -1)",
+            "  wait(5)",
+            "  walk(0, 1)",
+            "  wait(1)",
+            "}"
+          ]
+        }
+      },
+      "12,7,0": {
+        "ground": "grass_01"
+      },
+      "13,7,0": {
+        "ground": "grass_01"
+      },
+      "14,7,0": {
+        "ground": "grass_01"
+      },
+      "15,7,0": {
+        "ground": "grass_01"
+      },
+      "0,8,0": {
+        "ground": "grass_01"
+      },
+      "1,8,0": {
+        "ground": "grass_01"
+      },
+      "2,8,0": {
+        "ground": "grass_01"
+      },
+      "3,8,0": {
+        "ground": "grass_01"
+      },
+      "4,8,0": {
+        "ground": "grass_01"
+      },
+      "5,8,0": {
+        "ground": "grass_01"
+      },
+      "6,8,0": {
+        "ground": "grass_01"
+      },
+      "7,8,0": {
+        "ground": "grass_01"
+      },
+      "8,8,0": {
+        "ground": "grass_01",
+        "surface": "path_01@14"
+      },
+      "9,8,0": {
+        "ground": "grass_01"
+      },
+      "10,8,0": {
+        "ground": "grass_01",
+        "npc": {
+          "id": "npc7",
+          "npc": "npc1",
+          "interact": [
+            "fight(auto)"
+          ],
+          "movement": [
+            "walk(-1, 0)",
+            "while (true) {",
+            "  walk(-1, 0)",
+            "  wait(5)",
+            "  walk(1, 0)",
+            "  wait(1)",
+            "}"
+          ]
+        }
+      },
+      "11,8,0": {
+        "ground": "grass_01"
+      },
+      "12,8,0": {
+        "ground": "grass_01",
+        "npc": {
+          "id": "npc5",
+          "npc": "npc1",
+          "interact": [
+            "fight(auto)"
+          ],
+          "movement": [
+            "walk(1, 0)",
+            "while (true) {",
+            "  walk(1, 0)",
+            "  wait(5)",
+            "  walk(-1, 0)",
+            "  wait(1)",
+            "}"
+          ]
+        }
+      },
+      "13,8,0": {
+        "ground": "grass_01"
+      },
+      "14,8,0": {
+        "ground": "grass_01"
+      },
+      "15,8,0": {
+        "ground": "grass_01"
+      },
+      "0,9,0": {
+        "ground": "grass_01"
+      },
+      "1,9,0": {
+        "ground": "grass_01"
+      },
+      "2,9,0": {
+        "ground": "grass_01"
+      },
+      "3,9,0": {
+        "ground": "grass_01"
+      },
+      "4,9,0": {
+        "ground": "grass_01"
+      },
+      "5,9,0": {
+        "ground": "grass_01"
+      },
+      "6,9,0": {
+        "ground": "grass_01"
+      },
+      "7,9,0": {
+        "ground": "grass_01"
+      },
+      "8,9,0": {
+        "ground": "grass_01",
+        "surface": "path_01@14",
+        "decor": "wooden_door",
+        "scripts": {
+          "interact": [
+            "if (vesper_quest_done) {",
+            "  message(\"The great wheel turns again. Vesper Workshops are saved.\")",
+            "} else {",
+            "  message(\"The workshops await their craftspeople.\", \"The great wheel is still motionless.\")",
+            "}"
+          ]
+        }
+      },
+      "9,9,0": {
+        "ground": "grass_01"
+      },
+      "10,9,0": {
+        "ground": "grass_01"
+      },
+      "11,9,0": {
+        "ground": "grass_01",
+        "npc": {
+          "id": "npc6",
+          "npc": "npc1",
+          "interact": [
+            "fight(auto)"
+          ],
+          "movement": [
+            "walk(0, 1)",
+            "while (true) {",
+            "  walk(0, 1)",
+            "  wait(5)",
+            "  walk(0, -1)",
+            "  wait(1)",
+            "}"
+          ],
+          "vars": {
+            "vars": {
+              "gold": 1000
+            }
+          }
+        },
+        "alias": "small_boar_tile"
+      },
+      "12,9,0": {
+        "ground": "grass_01"
+      },
+      "13,9,0": {
+        "ground": "grass_01"
+      },
+      "14,9,0": {
+        "ground": "grass_01"
+      },
+      "15,9,0": {
+        "ground": "grass_01"
+      },
+      "0,10,0": {
+        "ground": "grass_01"
+      },
+      "1,10,0": {
+        "ground": "grass_01"
+      },
+      "2,10,0": {
+        "ground": "grass_01"
+      },
+      "3,10,0": {
+        "ground": "grass_01"
+      },
+      "4,10,0": {
+        "ground": "grass_01"
+      },
+      "5,10,0": {
+        "ground": "grass_01"
+      },
+      "6,10,0": {
+        "ground": "grass_01"
+      },
+      "7,10,0": {
+        "ground": "grass_01"
+      },
+      "8,10,0": {
+        "ground": "grass_01"
+      },
+      "9,10,0": {
+        "ground": "grass_01"
+      },
+      "10,10,0": {
+        "ground": "grass_01"
+      },
+      "11,10,0": {
+        "ground": "grass_01"
+      },
+      "12,10,0": {
+        "ground": "grass_01",
+        "decor": "wooden_cross",
+        "scripts": {
+          "interact": [
+            "for (const id of [\"npc8\", \"npc7\", \"npc5\", \"npc6\"]) {",
+            "  resetNpcHome(id)",
+            "}",
+            "notice(\"The Boars rise again.\")"
+          ]
+        }
+      },
+      "13,10,0": {
+        "ground": "grass_01"
+      },
+      "14,10,0": {
+        "ground": "grass_01"
+      },
+      "15,10,0": {
+        "ground": "grass_01"
+      },
+      "0,11,0": {
+        "ground": "grass_01"
+      },
+      "1,11,0": {
+        "ground": "grass_01"
+      },
+      "2,11,0": {
+        "ground": "grass_01"
+      },
+      "3,11,0": {
+        "ground": "grass_01"
+      },
+      "4,11,0": {
+        "ground": "grass_01"
+      },
+      "5,11,0": {
+        "ground": "grass_01"
+      },
+      "6,11,0": {
+        "ground": "grass_01"
+      },
+      "7,11,0": {
+        "ground": "grass_01"
+      },
+      "8,11,0": {
+        "ground": "grass_01"
+      },
+      "9,11,0": {
+        "ground": "grass_01"
+      },
+      "10,11,0": {
+        "ground": "grass_01"
+      },
+      "11,11,0": {
+        "ground": "grass_01"
+      },
+      "12,11,0": {
+        "ground": "grass_01"
+      },
+      "13,11,0": {
+        "ground": "grass_01"
+      },
+      "14,11,0": {
+        "ground": "grass_01"
+      },
+      "15,11,0": {
+        "ground": "grass_01"
+      }
+    },
+    "tile_aliases": {
+      "8,1": "Return",
+      "8,3": "Vesper Workshops",
+      "8,9": "Adventure"
+    },
+    "mapvars": {},
+    "script": [
+      "function testMap() {",
+      "  say(\"hi\")",
+      "  say(\"hi\")",
+      "  say(\"hi\")",
+      "  say(\"hi\")",
+      "  say(\"hi\")",
+      "  say(\"hi\")",
+      "  say(\"hi\")",
+      "}",
+      "function take_marked_log(tile) {",
+      "  // hi",
+      "  if (!vesper_quest_started) {",
+      "    message(\"A marked log. Vesper might know what to do with it.\")",
+      "  } else if (!tile.data.wood_taken) {",
+      "    give(\"wood\", { message: \"You pick up a piece of workshop wood.\" })",
+      "    tile.data.wood_taken = true",
+      "    tile.decor = null",
+      "    message(\"A good piece of wood, solid and dry.\")",
+      "  } else {",
+      "    message(\"Only sawdust remains here.\")",
+      "  }",
+      "}"
+    ],
+    "namedTiles": {
+      "adventure": {
+        "x": 8,
+        "y": 9,
+        "floor": 0
+      },
+      "vesper_workshops": {
+        "x": 8,
+        "y": 3,
+        "floor": 0
+      },
+      "back": {
+        "x": 8,
+        "y": 1,
+        "floor": 0
+      }
+    }
+  }
+}

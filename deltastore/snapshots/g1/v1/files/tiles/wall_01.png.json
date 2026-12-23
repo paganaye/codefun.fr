@@ -1,0 +1,35 @@
+{
+  "revision": 2,
+  "binary": true,
+  "content": {
+    "format": "codefun-tile@1",
+    "id": "wall_01",
+    "name": "Plank Wall",
+    "source": {
+      "file": "pipoya/tiles/[P]Walls-2.png",
+      "position": "case 0,0"
+    },
+    "kind": "decor",
+    "footprint": [
+      1,
+      1
+    ],
+    "layer": "structure",
+    "anim": 1,
+    "variants": 4,
+    "collision": false,
+    "w": 32,
+    "h": 64,
+    "role": "wall",
+    "orientation": "vertical",
+    "tileCenter": {
+      "x": 16,
+      "y": 16
+    },
+    "mapUsages": [
+      {
+        "type": "decor"
+      }
+    ]
+  }
+}

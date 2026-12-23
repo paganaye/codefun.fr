@@ -1,0 +1,20 @@
+{
+  "revision": 27,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "floor_brick_item",
+    "name": "Brick item",
+    "desc": "",
+    "icon": "diamond",
+    "category": "consumable",
+    "tags": [
+      "cookable",
+      "fishable",
+      "edible"
+    ],
+    "price": 0,
+    "custom": {
+      "custom1": ""
+    }
+  }
+}

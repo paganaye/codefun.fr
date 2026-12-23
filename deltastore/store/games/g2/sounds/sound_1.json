@@ -1,0 +1,38 @@
+{
+  "revision": 2,
+  "content": {
+    "format": "codefun-audio@1",
+    "id": "sound_1",
+    "name": "Sound1",
+    "kind": "sound",
+    "source": {
+      "type": "zzfx",
+      "params": [
+        1,
+        0.05,
+        220,
+        0,
+        0,
+        0.1,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ]
+    },
+    "volume": 1,
+    "loop": false,
+    "license": "ZzFX"
+  }
+}

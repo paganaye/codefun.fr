@@ -1,0 +1,10 @@
+{
+  "revision": 1,
+  "binary": true,
+  "content": {
+    "format": "codefun-char-layer@1",
+    "geometry": "nekonin",
+    "front": "key001.png",
+    "back": "key001.back.png"
+  }
+}

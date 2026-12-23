@@ -1,0 +1,10 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "map",
+    "name": "Island Map",
+    "desc": "A rough parchment. The whole island fits on one page.",
+    "category": "quest"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "revision": 1,
+  "binary": true,
+  "content": {
+    "format": "codefun-char-layer@1",
+    "geometry": "nekonin",
+    "front": "hat006-watermelon-01.png"
+  }
+}

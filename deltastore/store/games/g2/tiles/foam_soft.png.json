@@ -1,0 +1,37 @@
+{
+  "revision": 4,
+  "binary": true,
+  "content": {
+    "format": "codefun-tile@1",
+    "id": "foam_soft",
+    "name": "Soft Foam",
+    "kind": "decor",
+    "role": "effect",
+    "footprint": [
+      1,
+      1
+    ],
+    "collision": false,
+    "w": 32,
+    "h": 8,
+    "anim": 2,
+    "variants": 1,
+    "fps": 3,
+    "loop": true,
+    "orientation": "horizontal",
+    "tags": [],
+    "tileCenter": {
+      "x": 16,
+      "y": 16
+    },
+    "mapUsages": [
+      {
+        "type": "decor"
+      }
+    ],
+    "colors": {
+      "background": "#e6f2f4",
+      "border": "#5fc9dd"
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "revision": 2,
+  "binary": true,
+  "content": {
+    "format": "codefun-tile@1",
+    "id": "floor_plain",
+    "name": "Plain Floor",
+    "source": {
+      "file": "pipoya/tiles/[P]Floors.png",
+      "position": "case 5,1"
+    },
+    "kind": "ground",
+    "footprint": [
+      1,
+      1
+    ],
+    "collision": false,
+    "w": 32,
+    "h": 32,
+    "anim": 1,
+    "variants": 3,
+    "walkSound": "stone",
+    "orientation": "horizontal",
+    "walkCost": 1,
+    "tileCenter": {
+      "x": 16,
+      "y": 16
+    },
+    "mapUsages": [
+      {
+        "type": "ground"
+      }
+    ]
+  }
+}

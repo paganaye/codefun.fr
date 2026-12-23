@@ -1,0 +1,43 @@
+{
+  "revision": 3,
+  "binary": true,
+  "content": {
+    "format": "codefun-tile@1",
+    "id": "bottles",
+    "name": "Bottles",
+    "source": {
+      "file": "pipoya/tiles/[P]1x1Decorations.png",
+      "position": "case 5,1"
+    },
+    "kind": "decor",
+    "footprint": [
+      1,
+      1
+    ],
+    "collision": {
+      "x1": 9,
+      "y1": 15,
+      "x2": 27,
+      "y2": 25
+    },
+    "w": 32,
+    "h": 32,
+    "anim": 1,
+    "variants": 1,
+    "tags": [
+      "indoor"
+    ],
+    "mapUsage": true,
+    "mapUsages": [
+      {
+        "type": "decor"
+      }
+    ],
+    "dither": "bayer2",
+    "orientation": "vertical",
+    "tileCenter": {
+      "x": 16,
+      "y": 20
+    }
+  }
+}

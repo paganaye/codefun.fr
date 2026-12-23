@@ -1,0 +1,23 @@
+{
+  "revision": 2,
+  "content": {
+    "format": "codefun-npc@1",
+    "id": "char6",
+    "kind": "char",
+    "name": "NPC 6",
+    "appearance": {
+      "set": "nekonin",
+      "layers": {
+        "00Skin": "base010.png",
+        "01Costume": "clothes003-pants-01.png",
+        "02Eye": "eyes001-04.json",
+        "13Shadow": "shadow2.png",
+        "09Beard": "beard001.png"
+      }
+    },
+    "colors": {
+      "background": "#efeeeb",
+      "border": "#7e7458"
+    }
+  }
+}

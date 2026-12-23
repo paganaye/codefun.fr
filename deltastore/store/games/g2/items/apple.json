@@ -1,0 +1,29 @@
+{
+  "revision": 23,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "apple",
+    "name": "Apple",
+    "desc": "A fresh apple. Crisp.",
+    "icon": "herb",
+    "tags": [
+      "a",
+      "fishable",
+      "usable"
+    ],
+    "price": 1,
+    "sellPrice": 1,
+    "edible": true,
+    "cookable": true,
+    "custom": {
+      "variable1": "",
+      "variable2": true,
+      "variable3": true,
+      "categories": [
+        "consumable",
+        "material",
+        "equipment"
+      ]
+    }
+  }
+}

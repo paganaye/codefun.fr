@@ -1,0 +1,2540 @@
+{
+  "revision": 56,
+  "content": {
+    "format": "codefun-map@5",
+    "game": "g2",
+    "id": "m2",
+    "version": 316,
+    "name": "Flower Glade",
+    "size": {
+      "x": 30,
+      "y": 22
+    },
+    "spawn": {
+      "x": 12,
+      "y": 3,
+      "floor": 0
+    },
+    "music": "bensound_sunny",
+    "cells": {
+      "0,0,0": {
+        "ground": "grass_01"
+      },
+      "1,0,0": {
+        "ground": "grass_01"
+      },
+      "2,0,0": {
+        "ground": "grass_01"
+      },
+      "3,0,0": {
+        "ground": "grass_01"
+      },
+      "4,0,0": {
+        "ground": "grass_01"
+      },
+      "5,0,0": {
+        "ground": "grass_01"
+      },
+      "6,0,0": {
+        "ground": "grass_01"
+      },
+      "7,0,0": {
+        "ground": "grass_01"
+      },
+      "8,0,0": {
+        "ground": "grass_01"
+      },
+      "9,0,0": {
+        "ground": "grass_01"
+      },
+      "10,0,0": {
+        "ground": "grass_01"
+      },
+      "11,0,0": {
+        "ground": "grass_01"
+      },
+      "12,0,0": {
+        "ground": "grass_01"
+      },
+      "13,0,0": {
+        "ground": "grass_01"
+      },
+      "14,0,0": {
+        "ground": "grass_01"
+      },
+      "15,0,0": {
+        "ground": "grass_01"
+      },
+      "16,0,0": {
+        "ground": "grass_01"
+      },
+      "17,0,0": {
+        "ground": "grass_01"
+      },
+      "18,0,0": {
+        "ground": "grass_01"
+      },
+      "19,0,0": {
+        "ground": "grass_01"
+      },
+      "20,0,0": {
+        "ground": "grass_01"
+      },
+      "21,0,0": {
+        "ground": "grass_01"
+      },
+      "22,0,0": {
+        "ground": "grass_01"
+      },
+      "23,0,0": {
+        "ground": "grass_01"
+      },
+      "24,0,0": {
+        "ground": "grass_01"
+      },
+      "25,0,0": {
+        "ground": "grass_01"
+      },
+      "26,0,0": {
+        "ground": "grass_01"
+      },
+      "27,0,0": {
+        "ground": "grass_01"
+      },
+      "28,0,0": {
+        "ground": "grass_01"
+      },
+      "29,0,0": {
+        "ground": "grass_01"
+      },
+      "0,1,0": {
+        "ground": "grass_01"
+      },
+      "1,1,0": {
+        "ground": "grass_01"
+      },
+      "2,1,0": {
+        "ground": "grass_01"
+      },
+      "3,1,0": {
+        "ground": "grass_01"
+      },
+      "4,1,0": {
+        "ground": "grass_01"
+      },
+      "5,1,0": {
+        "ground": "grass_01"
+      },
+      "6,1,0": {
+        "ground": "grass_01"
+      },
+      "7,1,0": {
+        "ground": "grass_01"
+      },
+      "8,1,0": {
+        "ground": "grass_01"
+      },
+      "9,1,0": {
+        "ground": "grass_01",
+        "decor": "tree_01"
+      },
+      "10,1,0": {
+        "ground": "grass_01"
+      },
+      "11,1,0": {
+        "ground": "grass_01"
+      },
+      "12,1,0": {
+        "ground": "grass_01",
+        "surface": "path_01@20",
+        "decor": "ground_hole",
+        "scripts": {
+          "interact": [
+            "if (ask(\"Return to Green Island?\")) {",
+            "  teleport(8, 14, { floor: 0, map: \"m1\" })",
+            "}"
+          ]
+        }
+      },
+      "13,1,0": {
+        "ground": "grass_01"
+      },
+      "14,1,0": {
+        "ground": "grass_01"
+      },
+      "15,1,0": {
+        "ground": "grass_01",
+        "decor": "flowers@2",
+        "scripts": {
+          "interact": [
+            "pick_flower(tile)"
+          ]
+        }
+      },
+      "16,1,0": {
+        "ground": "grass_01"
+      },
+      "17,1,0": {
+        "ground": "grass_01"
+      },
+      "18,1,0": {
+        "ground": "grass_01",
+        "decor": "tree_01"
+      },
+      "19,1,0": {
+        "ground": "grass_01"
+      },
+      "20,1,0": {
+        "ground": "grass_01"
+      },
+      "21,1,0": {
+        "ground": "grass_01"
+      },
+      "22,1,0": {
+        "ground": "grass_01"
+      },
+      "23,1,0": {
+        "ground": "grass_01"
+      },
+      "24,1,0": {
+        "ground": "grass_01"
+      },
+      "25,1,0": {
+        "ground": "grass_01"
+      },
+      "26,1,0": {
+        "ground": "grass_01"
+      },
+      "27,1,0": {
+        "ground": "grass_01",
+        "decor": "tree_01"
+      },
+      "28,1,0": {
+        "ground": "grass_01"
+      },
+      "29,1,0": {
+        "ground": "grass_01"
+      },
+      "0,2,0": {
+        "ground": "grass_01"
+      },
+      "1,2,0": {
+        "ground": "grass_01"
+      },
+      "2,2,0": {
+        "ground": "grass_01"
+      },
+      "3,2,0": {
+        "ground": "grass_01"
+      },
+      "4,2,0": {
+        "ground": "grass_01"
+      },
+      "5,2,0": {
+        "ground": "grass_01"
+      },
+      "6,2,0": {
+        "ground": "grass_01"
+      },
+      "7,2,0": {
+        "ground": "grass_01"
+      },
+      "8,2,0": {
+        "ground": "grass_01"
+      },
+      "9,2,0": {
+        "ground": "grass_01"
+      },
+      "10,2,0": {
+        "ground": "grass_01"
+      },
+      "11,2,0": {
+        "ground": "grass_01"
+      },
+      "12,2,0": {
+        "ground": "grass_01",
+        "surface": "path_01@8"
+      },
+      "13,2,0": {
+        "ground": "grass_01",
+        "surface": "path_01@17"
+      },
+      "14,2,0": {
+        "ground": "grass_01"
+      },
+      "15,2,0": {
+        "ground": "grass_01"
+      },
+      "16,2,0": {
+        "ground": "grass_01"
+      },
+      "17,2,0": {
+        "ground": "grass_01"
+      },
+      "18,2,0": {
+        "ground": "grass_01"
+      },
+      "19,2,0": {
+        "ground": "grass_01"
+      },
+      "20,2,0": {
+        "ground": "grass_01"
+      },
+      "21,2,0": {
+        "ground": "grass_01"
+      },
+      "22,2,0": {
+        "ground": "grass_01"
+      },
+      "23,2,0": {
+        "ground": "grass_01"
+      },
+      "24,2,0": {
+        "ground": "grass_01",
+        "decor": "tree_01"
+      },
+      "25,2,0": {
+        "ground": "grass_01"
+      },
+      "26,2,0": {
+        "ground": "grass_01"
+      },
+      "27,2,0": {
+        "ground": "grass_01"
+      },
+      "28,2,0": {
+        "ground": "grass_01"
+      },
+      "29,2,0": {
+        "ground": "grass_01"
+      },
+      "0,3,0": {
+        "ground": "grass_01"
+      },
+      "1,3,0": {
+        "ground": "grass_01"
+      },
+      "2,3,0": {
+        "ground": "grass_01"
+      },
+      "3,3,0": {
+        "ground": "grass_01"
+      },
+      "4,3,0": {
+        "ground": "grass_01"
+      },
+      "5,3,0": {
+        "ground": "grass_01"
+      },
+      "6,3,0": {
+        "ground": "grass_01",
+        "decor": "tree_01"
+      },
+      "7,3,0": {
+        "ground": "grass_01"
+      },
+      "8,3,0": {
+        "ground": "grass_01"
+      },
+      "9,3,0": {
+        "ground": "grass_01"
+      },
+      "10,3,0": {
+        "ground": "grass_01"
+      },
+      "11,3,0": {
+        "ground": "grass_01"
+      },
+      "12,3,0": {
+        "ground": "grass_01"
+      },
+      "13,3,0": {
+        "ground": "grass_01",
+        "surface": "path_01@12"
+      },
+      "14,3,0": {
+        "ground": "grass_01"
+      },
+      "15,3,0": {
+        "ground": "grass_01"
+      },
+      "16,3,0": {
+        "ground": "grass_01"
+      },
+      "17,3,0": {
+        "ground": "grass_01"
+      },
+      "18,3,0": {
+        "ground": "grass_01"
+      },
+      "19,3,0": {
+        "ground": "grass_01"
+      },
+      "20,3,0": {
+        "ground": "grass_01"
+      },
+      "21,3,0": {
+        "ground": "grass_01",
+        "decor": "flowers@1",
+        "scripts": {
+          "interact": [
+            "pick_flower(tile)"
+          ]
+        }
+      },
+      "22,3,0": {
+        "ground": "grass_01"
+      },
+      "23,3,0": {
+        "ground": "grass_01"
+      },
+      "25,3,0": {
+        "ground": "grass_01"
+      },
+      "26,3,0": {
+        "ground": "grass_01"
+      },
+      "27,3,0": {
+        "ground": "grass_01"
+      },
+      "28,3,0": {
+        "ground": "grass_01"
+      },
+      "29,3,0": {
+        "ground": "grass_01"
+      },
+      "0,4,0": {
+        "ground": "grass_01"
+      },
+      "1,4,0": {
+        "ground": "grass_01"
+      },
+      "2,4,0": {
+        "ground": "grass_01"
+      },
+      "3,4,0": {
+        "ground": "grass_01"
+      },
+      "4,4,0": {
+        "ground": "grass_01"
+      },
+      "5,4,0": {
+        "ground": "grass_01"
+      },
+      "6,4,0": {
+        "ground": "grass_01"
+      },
+      "7,4,0": {
+        "ground": "grass_01"
+      },
+      "8,4,0": {
+        "ground": "grass_01"
+      },
+      "9,4,0": {
+        "ground": "grass_01"
+      },
+      "10,4,0": {
+        "ground": "grass_01"
+      },
+      "11,4,0": {
+        "ground": "grass_01"
+      },
+      "12,4,0": {
+        "ground": "grass_01"
+      },
+      "13,4,0": {
+        "ground": "grass_01",
+        "surface": "path_01@12"
+      },
+      "14,4,0": {
+        "ground": "grass_01"
+      },
+      "15,4,0": {
+        "ground": "grass_01"
+      },
+      "16,4,0": {
+        "ground": "grass_01"
+      },
+      "17,4,0": {
+        "ground": "grass_01"
+      },
+      "18,4,0": {
+        "ground": "grass_01"
+      },
+      "19,4,0": {
+        "ground": "grass_01"
+      },
+      "20,4,0": {
+        "ground": "grass_01"
+      },
+      "21,4,0": {
+        "ground": "grass_01"
+      },
+      "22,4,0": {
+        "ground": "grass_01"
+      },
+      "23,4,0": {
+        "ground": "grass_01"
+      },
+      "24,4,0": {
+        "ground": "grass_01"
+      },
+      "25,4,0": {
+        "ground": "grass_01"
+      },
+      "26,4,0": {
+        "ground": "grass_01"
+      },
+      "27,4,0": {
+        "ground": "grass_01"
+      },
+      "28,4,0": {
+        "ground": "grass_01"
+      },
+      "29,4,0": {
+        "ground": "grass_01"
+      },
+      "0,5,0": {
+        "ground": "grass_01"
+      },
+      "1,5,0": {
+        "ground": "grass_01"
+      },
+      "2,5,0": {
+        "ground": "grass_01"
+      },
+      "3,5,0": {
+        "ground": "grass_01",
+        "decor": "tree_01@1"
+      },
+      "4,5,0": {
+        "ground": "grass_01"
+      },
+      "5,5,0": {
+        "ground": "grass_01"
+      },
+      "6,5,0": {
+        "ground": "grass_01"
+      },
+      "7,5,0": {
+        "ground": "grass_01",
+        "decor": "tree_01@2"
+      },
+      "8,5,0": {
+        "ground": "grass_01"
+      },
+      "9,5,0": {
+        "ground": "grass_01"
+      },
+      "10,5,0": {
+        "ground": "grass_01"
+      },
+      "11,5,0": {
+        "ground": "grass_01",
+        "decor": "tree_01"
+      },
+      "12,5,0": {
+        "ground": "grass_01",
+        "surface": "path_01@16"
+      },
+      "13,5,0": {
+        "ground": "grass_01",
+        "surface": "path_01@9"
+      },
+      "14,5,0": {
+        "ground": "grass_01"
+      },
+      "15,5,0": {
+        "ground": "grass_01",
+        "decor": "tree_01@1"
+      },
+      "16,5,0": {
+        "ground": "grass_01"
+      },
+      "17,5,0": {
+        "ground": "grass_01"
+      },
+      "18,5,0": {
+        "ground": "grass_01"
+      },
+      "19,5,0": {
+        "ground": "grass_01",
+        "decor": "tree_01@2"
+      },
+      "20,5,0": {
+        "ground": "grass_01"
+      },
+      "21,5,0": {
+        "ground": "grass_01"
+      },
+      "22,5,0": {
+        "ground": "grass_01"
+      },
+      "23,5,0": {
+        "ground": "grass_01",
+        "decor": "tree_01"
+      },
+      "24,5,0": {
+        "ground": "grass_01"
+      },
+      "25,5,0": {
+        "ground": "grass_01"
+      },
+      "26,5,0": {
+        "ground": "grass_01"
+      },
+      "27,5,0": {
+        "ground": "grass_01",
+        "decor": "tree_01"
+      },
+      "28,5,0": {
+        "ground": "grass_01"
+      },
+      "29,5,0": {
+        "ground": "grass_01"
+      },
+      "0,6,0": {
+        "ground": "grass_01"
+      },
+      "1,6,0": {
+        "ground": "grass_01"
+      },
+      "2,6,0": {
+        "ground": "grass_01"
+      },
+      "3,6,0": {
+        "ground": "grass_01"
+      },
+      "4,6,0": {
+        "ground": "grass_01"
+      },
+      "5,6,0": {
+        "ground": "grass_01"
+      },
+      "6,6,0": {
+        "ground": "grass_01"
+      },
+      "7,6,0": {
+        "ground": "grass_01"
+      },
+      "8,6,0": {
+        "ground": "grass_01"
+      },
+      "9,6,0": {
+        "ground": "grass_01"
+      },
+      "10,6,0": {
+        "ground": "grass_01"
+      },
+      "11,6,0": {
+        "ground": "grass_01"
+      },
+      "12,6,0": {
+        "ground": "grass_01",
+        "surface": "path_01@12"
+      },
+      "13,6,0": {
+        "ground": "grass_01",
+        "scripts": {
+          "walk": [
+            "message(\"don't walk on grass\")"
+          ]
+        }
+      },
+      "14,6,0": {
+        "ground": "grass_01"
+      },
+      "15,6,0": {
+        "ground": "grass_01"
+      },
+      "16,6,0": {
+        "ground": "grass_01"
+      },
+      "17,6,0": {
+        "ground": "grass_01"
+      },
+      "18,6,0": {
+        "ground": "grass_01"
+      },
+      "19,6,0": {
+        "ground": "grass_01"
+      },
+      "20,6,0": {
+        "ground": "sand_01",
+        "decor": "tree_01"
+      },
+      "21,6,0": {
+        "ground": "grass_01"
+      },
+      "22,6,0": {
+        "ground": "grass_01"
+      },
+      "23,6,0": {
+        "ground": "grass_01"
+      },
+      "24,6,0": {
+        "ground": "grass_01"
+      },
+      "25,6,0": {
+        "ground": "grass_01"
+      },
+      "26,6,0": {
+        "ground": "grass_01"
+      },
+      "27,6,0": {
+        "ground": "grass_01"
+      },
+      "28,6,0": {
+        "ground": "grass_01"
+      },
+      "29,6,0": {
+        "ground": "grass_01"
+      },
+      "0,7,0": {
+        "ground": "grass_01"
+      },
+      "1,7,0": {
+        "ground": "grass_01"
+      },
+      "2,7,0": {
+        "ground": "grass_01"
+      },
+      "3,7,0": {
+        "ground": "grass_01"
+      },
+      "4,7,0": {
+        "ground": "grass_01"
+      },
+      "5,7,0": {
+        "ground": "grass_01"
+      },
+      "6,7,0": {
+        "ground": "grass_01"
+      },
+      "7,7,0": {
+        "ground": "grass_01"
+      },
+      "8,7,0": {
+        "ground": "grass_01"
+      },
+      "9,7,0": {
+        "ground": "grass_01"
+      },
+      "10,7,0": {
+        "ground": "grass_01"
+      },
+      "11,7,0": {
+        "ground": "grass_01"
+      },
+      "12,7,0": {
+        "ground": "grass_01",
+        "surface": "path_01@12"
+      },
+      "13,7,0": {
+        "ground": "grass_01"
+      },
+      "14,7,0": {
+        "ground": "grass_01"
+      },
+      "15,7,0": {
+        "ground": "grass_01"
+      },
+      "16,7,0": {
+        "ground": "grass_01"
+      },
+      "17,7,0": {
+        "ground": "grass_01"
+      },
+      "18,7,0": {
+        "ground": "grass_01"
+      },
+      "19,7,0": {
+        "ground": "grass_01"
+      },
+      "20,7,0": {
+        "ground": "grass_01"
+      },
+      "21,7,0": {
+        "ground": "grass_01"
+      },
+      "22,7,0": {
+        "ground": "grass_01"
+      },
+      "23,7,0": {
+        "ground": "grass_01"
+      },
+      "24,7,0": {
+        "ground": "grass_01"
+      },
+      "25,7,0": {
+        "ground": "grass_01",
+        "decor": "tree_01"
+      },
+      "26,7,0": {
+        "ground": "grass_01"
+      },
+      "27,7,0": {
+        "ground": "grass_01"
+      },
+      "28,7,0": {
+        "ground": "grass_01"
+      },
+      "29,7,0": {
+        "ground": "grass_01"
+      },
+      "0,8,0": {
+        "ground": "grass_01"
+      },
+      "1,8,0": {
+        "ground": "grass_01"
+      },
+      "2,8,0": {
+        "ground": "grass_01"
+      },
+      "3,8,0": {
+        "ground": "grass_01"
+      },
+      "4,8,0": {
+        "ground": "grass_01",
+        "decor": "tree_01"
+      },
+      "5,8,0": {
+        "ground": "grass_01"
+      },
+      "6,8,0": {
+        "ground": "grass_01"
+      },
+      "7,8,0": {
+        "ground": "grass_01",
+        "decor": "flower_01"
+      },
+      "8,8,0": {
+        "ground": "grass_01"
+      },
+      "9,8,0": {
+        "ground": "grass_01"
+      },
+      "10,8,0": {
+        "ground": "grass_01"
+      },
+      "11,8,0": {
+        "ground": "grass_01"
+      },
+      "12,8,0": {
+        "ground": "grass_01",
+        "surface": "path_01@12"
+      },
+      "13,8,0": {
+        "ground": "grass_01"
+      },
+      "14,8,0": {
+        "ground": "grass_01"
+      },
+      "15,8,0": {
+        "ground": "grass_01"
+      },
+      "16,8,0": {
+        "ground": "grass_01"
+      },
+      "17,8,0": {
+        "ground": "grass_01",
+        "decor": "flower_01",
+        "scripts": {
+          "interact": [
+            "notice(\"it is not edible\")"
+          ]
+        }
+      },
+      "18,8,0": {
+        "ground": "grass_01"
+      },
+      "19,8,0": {
+        "ground": "grass_01"
+      },
+      "20,8,0": {
+        "ground": "grass_01"
+      },
+      "21,8,0": {
+        "ground": "grass_01"
+      },
+      "22,8,0": {
+        "ground": "grass_01"
+      },
+      "23,8,0": {
+        "ground": "grass_01"
+      },
+      "24,8,0": {
+        "ground": "grass_01"
+      },
+      "25,8,0": {
+        "ground": "grass_01"
+      },
+      "26,8,0": {
+        "ground": "grass_01"
+      },
+      "27,8,0": {
+        "ground": "grass_01"
+      },
+      "28,8,0": {
+        "ground": "grass_01"
+      },
+      "29,8,0": {
+        "ground": "grass_01"
+      },
+      "0,9,0": {
+        "ground": "grass_01"
+      },
+      "1,9,0": {
+        "ground": "grass_01"
+      },
+      "2,9,0": {
+        "ground": "grass_01"
+      },
+      "3,9,0": {
+        "ground": "grass_01"
+      },
+      "4,9,0": {
+        "ground": "grass_01"
+      },
+      "5,9,0": {
+        "ground": "grass_01"
+      },
+      "6,9,0": {
+        "ground": "grass_01"
+      },
+      "7,9,0": {
+        "ground": "grass_01"
+      },
+      "8,9,0": {
+        "ground": "grass_01",
+        "decor": "flowers@1",
+        "scripts": {
+          "interact": [
+            "pick_flower(tile)"
+          ]
+        }
+      },
+      "9,9,0": {
+        "ground": "grass_01"
+      },
+      "10,9,0": {
+        "ground": "grass_01",
+        "decor": "sign_indicateur",
+        "scripts": {
+          "interact": [
+            "message(\"Flower Glade\", \"A quiet place covered in flowers.\", \"The way back is south, through the hole.\")"
+          ]
+        }
+      },
+      "11,9,0": {
+        "ground": "grass_01"
+      },
+      "12,9,0": {
+        "ground": "grass_01",
+        "surface": "path_01@12"
+      },
+      "13,9,0": {
+        "ground": "grass_01"
+      },
+      "14,9,0": {
+        "ground": "grass_01"
+      },
+      "15,9,0": {
+        "ground": "grass_01"
+      },
+      "16,9,0": {
+        "ground": "grass_01"
+      },
+      "17,9,0": {
+        "ground": "grass_01"
+      },
+      "18,9,0": {
+        "ground": "grass_01"
+      },
+      "19,9,0": {
+        "ground": "grass_01"
+      },
+      "20,9,0": {
+        "ground": "grass_01"
+      },
+      "21,9,0": {
+        "ground": "grass_01"
+      },
+      "22,9,0": {
+        "ground": "grass_01",
+        "decor": "flowers@2",
+        "scripts": {
+          "interact": [
+            "pick_flower(tile)"
+          ]
+        }
+      },
+      "23,9,0": {
+        "ground": "grass_01"
+      },
+      "24,9,0": {
+        "ground": "grass_01"
+      },
+      "25,9,0": {
+        "ground": "grass_01"
+      },
+      "26,9,0": {
+        "ground": "grass_01"
+      },
+      "27,9,0": {
+        "ground": "grass_01"
+      },
+      "28,9,0": {
+        "ground": "grass_01",
+        "decor": "tree_01"
+      },
+      "29,9,0": {
+        "ground": "grass_01"
+      },
+      "0,10,0": {
+        "ground": "grass_01"
+      },
+      "1,10,0": {
+        "ground": "grass_01"
+      },
+      "2,10,0": {
+        "ground": "grass_01"
+      },
+      "3,10,0": {
+        "ground": "grass_01"
+      },
+      "4,10,0": {
+        "ground": "grass_01"
+      },
+      "5,10,0": {
+        "ground": "grass_01"
+      },
+      "6,10,0": {
+        "ground": "grass_01"
+      },
+      "7,10,0": {
+        "ground": "grass_01"
+      },
+      "7,10,1": {
+        "scripts": {
+          "walk": [
+            "say(\"hahaha\")"
+          ]
+        }
+      },
+      "8,10,0": {
+        "ground": "grass_01"
+      },
+      "9,10,0": {
+        "ground": "grass_01"
+      },
+      "10,10,0": {
+        "ground": "grass_01"
+      },
+      "11,10,0": {
+        "ground": "grass_01"
+      },
+      "12,10,0": {
+        "ground": "grass_01",
+        "surface": "path_01@12"
+      },
+      "13,10,0": {
+        "ground": "grass_01"
+      },
+      "14,10,0": {
+        "ground": "grass_01"
+      },
+      "15,10,0": {
+        "ground": "grass_01"
+      },
+      "16,10,0": {
+        "ground": "grass_01"
+      },
+      "17,10,0": {
+        "ground": "grass_01"
+      },
+      "18,10,0": {
+        "ground": "grass_01"
+      },
+      "19,10,0": {
+        "ground": "grass_01"
+      },
+      "20,10,0": {
+        "ground": "grass_01"
+      },
+      "21,10,0": {
+        "ground": "grass_01"
+      },
+      "22,10,0": {
+        "ground": "grass_01"
+      },
+      "23,10,0": {
+        "ground": "grass_01"
+      },
+      "24,10,0": {
+        "ground": "grass_01"
+      },
+      "25,10,0": {
+        "ground": "grass_01"
+      },
+      "26,10,0": {
+        "ground": "grass_01"
+      },
+      "27,10,0": {
+        "ground": "grass_01"
+      },
+      "28,10,0": {
+        "ground": "grass_01"
+      },
+      "29,10,0": {
+        "ground": "grass_01"
+      },
+      "0,11,0": {
+        "ground": "grass_01"
+      },
+      "1,11,0": {
+        "ground": "grass_01"
+      },
+      "2,11,0": {
+        "ground": "grass_01",
+        "surface": "path_01@21"
+      },
+      "3,11,0": {
+        "ground": "grass_01",
+        "surface": "path_01@22"
+      },
+      "4,11,0": {
+        "ground": "grass_01",
+        "surface": "path_01@23"
+      },
+      "5,11,0": {
+        "ground": "grass_01"
+      },
+      "6,11,0": {
+        "ground": "grass_01"
+      },
+      "7,11,0": {
+        "ground": "grass_01"
+      },
+      "8,11,0": {
+        "ground": "grass_01"
+      },
+      "9,11,0": {
+        "ground": "grass_01"
+      },
+      "10,11,0": {
+        "ground": "grass_01"
+      },
+      "11,11,0": {
+        "ground": "grass_01",
+        "surface": "path_01@1"
+      },
+      "12,11,0": {
+        "ground": "grass_01",
+        "surface": "path_01@46"
+      },
+      "13,11,0": {
+        "ground": "grass_01",
+        "surface": "path_01@2"
+      },
+      "14,11,0": {
+        "ground": "grass_01",
+        "surface": "path_01@2"
+      },
+      "15,11,0": {
+        "ground": "grass_01",
+        "surface": "path_01@2"
+      },
+      "16,11,0": {
+        "ground": "grass_01",
+        "surface": "path_01@2"
+      },
+      "17,11,0": {
+        "ground": "grass_01",
+        "surface": "path_01@2"
+      },
+      "18,11,0": {
+        "ground": "grass_01",
+        "surface": "path_01@3"
+      },
+      "19,11,0": {
+        "ground": "grass_01"
+      },
+      "20,11,0": {
+        "ground": "grass_01",
+        "decor": "tree_01"
+      },
+      "21,11,0": {
+        "ground": "grass_01"
+      },
+      "22,11,0": {
+        "ground": "grass_01"
+      },
+      "23,11,0": {
+        "ground": "grass_01"
+      },
+      "24,11,0": {
+        "ground": "grass_01"
+      },
+      "25,11,0": {
+        "ground": "grass_01"
+      },
+      "26,11,0": {
+        "ground": "grass_01"
+      },
+      "27,11,0": {
+        "ground": "grass_01"
+      },
+      "28,11,0": {
+        "ground": "grass_01"
+      },
+      "29,11,0": {
+        "ground": "grass_01"
+      },
+      "0,12,0": {
+        "ground": "grass_01"
+      },
+      "1,12,0": {
+        "ground": "grass_01"
+      },
+      "2,12,0": {
+        "ground": "grass_01",
+        "surface": "path_01@5"
+      },
+      "3,12,0": {
+        "ground": "grass_01",
+        "surface": "path_01@6"
+      },
+      "4,12,0": {
+        "ground": "grass_01",
+        "surface": "path_01@7"
+      },
+      "5,12,0": {
+        "ground": "grass_01"
+      },
+      "6,12,0": {
+        "ground": "grass_01"
+      },
+      "7,12,0": {
+        "ground": "grass_01"
+      },
+      "8,12,0": {
+        "ground": "grass_01",
+        "surface": "path_01@21",
+        "decor": "boulder",
+        "scripts": {
+          "interact": [
+            "interact_field(tile)"
+          ]
+        }
+      },
+      "9,12,0": {
+        "ground": "grass_01",
+        "surface": "path_01@22",
+        "decor": "boulder",
+        "scripts": {
+          "interact": [
+            "interact_field(tile)"
+          ]
+        }
+      },
+      "10,12,0": {
+        "ground": "grass_01",
+        "surface": "path_01@23",
+        "decor": "boulder",
+        "scripts": {
+          "interact": [
+            "interact_field(tile)"
+          ]
+        }
+      },
+      "11,12,0": {
+        "ground": "grass_01",
+        "npc": {
+          "char": "char2",
+          "interact": [
+            "var talkLines = []",
+            "if (mira_quest_done) {",
+            "  talkLines.push(t(\"Mira: You brought all the flowers. The festival can start. Thank you again.\"))",
+            "  talkLines.push(t(\"Mira: You can leave through the tunnel to the south.\"))",
+            "} else {",
+            "  if (!mira_greeted) {",
+            "    talkLines.push(t(\"Mira: Hello ${player.name || 'traveller'}! The Elder told me about you. Can you help me collect some flowers?\"))",
+            "    mira_greeted = true",
+            "  }",
+            "  if (has(\"moonflower\", 3)) {",
+            "    if (has(\"emberflower\", 2)) {",
+            "      take(\"moonflower\", 3)",
+            "      take(\"emberflower\", 2)",
+            "      player.gold = player.gold + 50",
+            "      mira_quest_done = true",
+            "      mark_level_complete(1)",
+            "      talkLines.push(t(\"Mira: Perfect! The blue and red flowers are here. The village can prepare its festival.\"))",
+            "      talkLines.push(t(\"Mira: Your task here is done. Go back to the Elder through the tunnel to the south.\"))",
+            "    } else {",
+            "      talkLines.push(t(\"Mira: The moon flowers are here, but I am still missing 2 red ember flowers.\"))",
+            "    }",
+            "  } else if (!mira_explained_flowers) {",
+            "    talkLines.push(t(\"Mira: I need 3 blue moon flowers and 2 red ember flowers. There are more than enough on the island, you can keep the extra.\"))",
+            "    mira_explained_flowers = true",
+            "  } else {",
+            "    talkLines.push(t(\"Mira: So, those flowers? I need 3 moon and 2 ember.\"))",
+            "  }",
+            "}",
+            "var buyIds = shopItemsByTag(\"seed\", \"buy\")",
+            "var sellIds = shopItemsByTag(\"flower\", \"sell\")",
+            "openShop({ title: \"Mira - Flowers and Seeds\", buyIds: buyIds, sellIds: sellIds, talkLines: talkLines, buyMessage: \"You buy your seeds.\", sellMessage: \"You sell your flowers.\" })"
+          ]
+        }
+      },
+      "12,12,0": {
+        "ground": "grass_01",
+        "surface": "path_01@4"
+      },
+      "13,12,0": {
+        "ground": "grass_01"
+      },
+      "14,12,0": {
+        "ground": "grass_01"
+      },
+      "15,12,0": {
+        "ground": "grass_01"
+      },
+      "16,12,0": {
+        "ground": "grass_01"
+      },
+      "17,12,0": {
+        "ground": "grass_01"
+      },
+      "18,12,0": {
+        "ground": "grass_01"
+      },
+      "19,12,0": {
+        "ground": "grass_01"
+      },
+      "20,12,0": {
+        "ground": "grass_01"
+      },
+      "21,12,0": {
+        "ground": "grass_01"
+      },
+      "22,12,0": {
+        "ground": "grass_01"
+      },
+      "23,12,0": {
+        "ground": "grass_01"
+      },
+      "24,12,0": {
+        "ground": "grass_01"
+      },
+      "25,12,0": {
+        "ground": "grass_01"
+      },
+      "26,12,0": {
+        "ground": "grass_01",
+        "decor": "tree_01"
+      },
+      "27,12,0": {
+        "ground": "grass_01"
+      },
+      "28,12,0": {
+        "ground": "grass_01"
+      },
+      "29,12,0": {
+        "ground": "grass_01"
+      },
+      "0,13,0": {
+        "ground": "grass_01"
+      },
+      "1,13,0": {
+        "ground": "grass_01"
+      },
+      "2,13,0": {
+        "ground": "grass_01"
+      },
+      "3,13,0": {
+        "ground": "grass_01"
+      },
+      "4,13,0": {
+        "ground": "grass_01",
+        "decor": "flowers@2",
+        "scripts": {
+          "walk": [
+            "// TODO"
+          ],
+          "interact": [
+            "pick_flower(tile)"
+          ]
+        }
+      },
+      "5,13,0": {
+        "ground": "grass_01",
+        "decor": "flowers",
+        "scripts": {
+          "interact": [
+            "pick_flower(tile)"
+          ]
+        }
+      },
+      "6,13,0": {
+        "ground": "grass_01"
+      },
+      "7,13,0": {
+        "ground": "grass_01"
+      },
+      "8,13,0": {
+        "ground": "grass_01",
+        "surface": "path_01@5",
+        "decor": "boulder",
+        "scripts": {
+          "interact": [
+            "interact_field(tile)"
+          ]
+        }
+      },
+      "9,13,0": {
+        "ground": "grass_01",
+        "surface": "path_01@6",
+        "decor": "boulder",
+        "scripts": {
+          "interact": [
+            "interact_field(tile)"
+          ]
+        }
+      },
+      "10,13,0": {
+        "ground": "grass_01",
+        "surface": "path_01@7",
+        "decor": "boulder",
+        "scripts": {
+          "interact": [
+            "interact_field(tile)"
+          ]
+        }
+      },
+      "11,13,0": {
+        "ground": "grass_01",
+        "wallS": "wall_01",
+        "roof": "roof_04@12",
+        "sides": {
+          "w": true
+        },
+        "indoor": true
+      },
+      "12,13,0": {
+        "ground": "grass_01",
+        "wallS": "wall_01@1",
+        "decor": "door_02",
+        "roof": "roof_04@12",
+        "indoor": true
+      },
+      "13,13,0": {
+        "ground": "grass_01",
+        "wallS": "wall_01@2",
+        "roof": "roof_04@12",
+        "sides": {
+          "e": true
+        },
+        "indoor": true
+      },
+      "14,13,0": {
+        "ground": "grass_01"
+      },
+      "15,13,0": {
+        "ground": "grass_01"
+      },
+      "16,13,0": {
+        "ground": "grass_01"
+      },
+      "17,13,0": {
+        "ground": "grass_01"
+      },
+      "18,13,0": {
+        "ground": "grass_01"
+      },
+      "19,13,0": {
+        "ground": "grass_01"
+      },
+      "20,13,0": {
+        "ground": "grass_01"
+      },
+      "21,13,0": {
+        "ground": "grass_01"
+      },
+      "22,13,0": {
+        "ground": "grass_01"
+      },
+      "23,13,0": {
+        "ground": "grass_01"
+      },
+      "24,13,0": {
+        "ground": "grass_01"
+      },
+      "25,13,0": {
+        "ground": "grass_01"
+      },
+      "26,13,0": {
+        "ground": "grass_01"
+      },
+      "27,13,0": {
+        "ground": "grass_01"
+      },
+      "28,13,0": {
+        "ground": "grass_01"
+      },
+      "29,13,0": {
+        "ground": "grass_01"
+      },
+      "0,14,0": {
+        "ground": "grass_01"
+      },
+      "1,14,0": {
+        "ground": "grass_01"
+      },
+      "2,14,0": {
+        "ground": "grass_01"
+      },
+      "3,14,0": {
+        "ground": "grass_01"
+      },
+      "4,14,0": {
+        "ground": "grass_01"
+      },
+      "5,14,0": {
+        "ground": "grass_01"
+      },
+      "6,14,0": {
+        "ground": "grass_01"
+      },
+      "7,14,0": {
+        "ground": "grass_01"
+      },
+      "8,14,0": {
+        "ground": "grass_01"
+      },
+      "9,14,0": {
+        "ground": "grass_01"
+      },
+      "10,14,0": {
+        "ground": "grass_01"
+      },
+      "11,14,0": {
+        "ground": "grass_01",
+        "roof": "roof_04@11",
+        "sides": {
+          "w": true
+        },
+        "indoor": true
+      },
+      "12,14,0": {
+        "ground": "grass_01",
+        "roof": "roof_04@11",
+        "indoor": true
+      },
+      "13,14,0": {
+        "ground": "grass_01",
+        "roof": "roof_04@11",
+        "sides": {
+          "e": true
+        },
+        "indoor": true
+      },
+      "14,14,0": {
+        "ground": "grass_01"
+      },
+      "15,14,0": {
+        "ground": "grass_01"
+      },
+      "16,14,0": {
+        "ground": "grass_01"
+      },
+      "17,14,0": {
+        "ground": "grass_01"
+      },
+      "18,14,0": {
+        "ground": "grass_01",
+        "decor": "flowers@1",
+        "scripts": {
+          "interact": [
+            "pick_flower(tile)"
+          ]
+        }
+      },
+      "19,14,0": {
+        "ground": "grass_01"
+      },
+      "20,14,0": {
+        "ground": "grass_01"
+      },
+      "21,14,0": {
+        "ground": "grass_01"
+      },
+      "22,14,0": {
+        "ground": "grass_01"
+      },
+      "23,14,0": {
+        "ground": "grass_01",
+        "decor": "tree_01"
+      },
+      "24,14,0": {
+        "ground": "grass_01"
+      },
+      "25,14,0": {
+        "ground": "grass_01"
+      },
+      "26,14,0": {
+        "ground": "grass_01"
+      },
+      "27,14,0": {
+        "ground": "grass_01"
+      },
+      "28,14,0": {
+        "ground": "grass_01"
+      },
+      "29,14,0": {
+        "ground": "grass_01"
+      },
+      "0,15,0": {
+        "ground": "grass_01"
+      },
+      "1,15,0": {
+        "ground": "sand_01",
+        "npc": {
+          "char": "char2"
+        }
+      },
+      "2,15,0": {
+        "ground": "sand_01",
+        "surface": "overlay_water7@1"
+      },
+      "3,15,0": {
+        "ground": "grass_01",
+        "surface": "overlay_water7@2"
+      },
+      "4,15,0": {
+        "ground": "grass_01",
+        "surface": "overlay_water7@2"
+      },
+      "5,15,0": {
+        "ground": "grass_01",
+        "surface": "overlay_water7@3"
+      },
+      "6,15,0": {
+        "ground": "grass_01"
+      },
+      "7,15,0": {
+        "ground": "grass_01"
+      },
+      "8,15,0": {
+        "ground": "grass_01"
+      },
+      "9,15,0": {
+        "ground": "grass_01"
+      },
+      "10,15,0": {
+        "ground": "grass_01",
+        "decor": "leafy_bush"
+      },
+      "11,15,0": {
+        "ground": "grass_01",
+        "wallN": "wall_02",
+        "roof": "roof_04@10",
+        "sides": {
+          "w": true
+        },
+        "indoor": true
+      },
+      "12,15,0": {
+        "ground": "grass_01",
+        "wallN": "wall_02@1",
+        "roof": "roof_04@10",
+        "indoor": true
+      },
+      "13,15,0": {
+        "ground": "grass_01",
+        "wallN": "wall_02@2",
+        "roof": "roof_04@10",
+        "sides": {
+          "e": true
+        },
+        "indoor": true
+      },
+      "14,15,0": {
+        "ground": "grass_01"
+      },
+      "15,15,0": {
+        "ground": "grass_01",
+        "decor": "leafy_bush"
+      },
+      "16,15,0": {
+        "ground": "grass_01"
+      },
+      "17,15,0": {
+        "ground": "grass_01"
+      },
+      "18,15,0": {
+        "ground": "grass_01"
+      },
+      "19,15,0": {
+        "ground": "grass_01"
+      },
+      "20,15,0": {
+        "ground": "grass_01"
+      },
+      "21,15,0": {
+        "ground": "grass_01"
+      },
+      "22,15,0": {
+        "ground": "grass_01"
+      },
+      "23,15,0": {
+        "ground": "grass_01"
+      },
+      "24,15,0": {
+        "ground": "grass_01"
+      },
+      "25,15,0": {
+        "ground": "grass_01"
+      },
+      "26,15,0": {
+        "ground": "grass_01"
+      },
+      "27,15,0": {
+        "ground": "grass_01",
+        "decor": "tree_01"
+      },
+      "28,15,0": {
+        "ground": "grass_01"
+      },
+      "29,15,0": {
+        "ground": "grass_01"
+      },
+      "0,16,0": {
+        "ground": "grass_01"
+      },
+      "1,16,0": {
+        "ground": "sand_01"
+      },
+      "2,16,0": {
+        "ground": "sand_01",
+        "surface": "overlay_dirt1",
+        "npc": {
+          "char": "char2"
+        }
+      },
+      "3,16,0": {
+        "ground": "sand_01",
+        "surface": "path_01@1"
+      },
+      "4,16,0": {
+        "ground": "sand_01",
+        "surface": "path_01@17"
+      },
+      "5,16,0": {
+        "ground": "floor_stone@1",
+        "surface": "overlay_dirt1@20"
+      },
+      "6,16,0": {
+        "ground": "grass_01"
+      },
+      "7,16,0": {
+        "ground": "grass_01",
+        "npc": {
+          "id": "npc3",
+          "npc": "npc5"
+        }
+      },
+      "8,16,0": {
+        "ground": "grass_01"
+      },
+      "9,16,0": {
+        "ground": "grass_01"
+      },
+      "10,16,0": {
+        "ground": "grass_01"
+      },
+      "11,16,0": {
+        "ground": "grass_01"
+      },
+      "12,16,0": {
+        "ground": "grass_01"
+      },
+      "13,16,0": {
+        "ground": "grass_01"
+      },
+      "14,16,0": {
+        "ground": "grass_01"
+      },
+      "15,16,0": {
+        "ground": "grass_01"
+      },
+      "16,16,0": {
+        "ground": "grass_01"
+      },
+      "17,16,0": {
+        "ground": "grass_01"
+      },
+      "18,16,0": {
+        "ground": "grass_01"
+      },
+      "19,16,0": {
+        "ground": "grass_01"
+      },
+      "20,16,0": {
+        "ground": "grass_01"
+      },
+      "21,16,0": {
+        "ground": "grass_01"
+      },
+      "22,16,0": {
+        "ground": "grass_01"
+      },
+      "23,16,0": {
+        "ground": "grass_01"
+      },
+      "24,16,0": {
+        "ground": "grass_01"
+      },
+      "25,16,0": {
+        "ground": "grass_01",
+        "decor": "flowers@1",
+        "scripts": {
+          "interact": [
+            "pick_flower(tile)"
+          ]
+        }
+      },
+      "26,16,0": {
+        "ground": "grass_01"
+      },
+      "27,16,0": {
+        "ground": "grass_01"
+      },
+      "28,16,0": {
+        "ground": "grass_01"
+      },
+      "29,16,0": {
+        "ground": "grass_01"
+      },
+      "0,17,0": {
+        "ground": "grass_01"
+      },
+      "1,17,0": {
+        "ground": "grass_01",
+        "surface": "path_01@21"
+      },
+      "2,17,0": {
+        "ground": "sand_01",
+        "surface": "path_01@23"
+      },
+      "3,17,0": {
+        "ground": "sand_01",
+        "surface": "overlay_dirt3"
+      },
+      "4,17,0": {
+        "ground": "sand_01",
+        "surface": "path_01@12"
+      },
+      "5,17,0": {
+        "ground": "floor_stone@1",
+        "surface": "overlay_dirt1@12"
+      },
+      "6,17,0": {
+        "ground": "grass_01",
+        "surface": "path_01"
+      },
+      "7,17,0": {
+        "ground": "grass_01",
+        "npc": {
+          "id": "npc1",
+          "npc": "npc5"
+        }
+      },
+      "8,17,0": {
+        "ground": "grass_01"
+      },
+      "9,17,0": {
+        "ground": "grass_01"
+      },
+      "10,17,0": {
+        "ground": "grass_01"
+      },
+      "11,17,0": {
+        "ground": "grass_01"
+      },
+      "12,17,0": {
+        "ground": "grass_01"
+      },
+      "13,17,0": {
+        "ground": "grass_01"
+      },
+      "14,17,0": {
+        "ground": "grass_01"
+      },
+      "15,17,0": {
+        "ground": "grass_01"
+      },
+      "16,17,0": {
+        "ground": "grass_01",
+        "decor": "flowers@2",
+        "scripts": {
+          "interact": [
+            "pick_flower(tile)"
+          ]
+        }
+      },
+      "17,17,0": {
+        "ground": "grass_01"
+      },
+      "18,17,0": {
+        "ground": "grass_01"
+      },
+      "19,17,0": {
+        "ground": "grass_01"
+      },
+      "20,17,0": {
+        "ground": "grass_01"
+      },
+      "21,17,0": {
+        "ground": "grass_01"
+      },
+      "22,17,0": {
+        "ground": "grass_01"
+      },
+      "23,17,0": {
+        "ground": "grass_01"
+      },
+      "24,17,0": {
+        "ground": "grass_01",
+        "decor": "tree_01"
+      },
+      "25,17,0": {
+        "ground": "grass_01"
+      },
+      "26,17,0": {
+        "ground": "grass_01"
+      },
+      "27,17,0": {
+        "ground": "grass_01"
+      },
+      "28,17,0": {
+        "ground": "grass_01"
+      },
+      "29,17,0": {
+        "ground": "grass_01"
+      },
+      "0,18,0": {
+        "ground": "grass_01"
+      },
+      "1,18,0": {
+        "ground": "grass_01",
+        "surface": "path_01@5"
+      },
+      "2,18,0": {
+        "ground": "grass_01",
+        "surface": "path_01@7"
+      },
+      "3,18,0": {
+        "ground": "sand_01"
+      },
+      "4,18,0": {
+        "ground": "sand_01",
+        "surface": "path_01@12"
+      },
+      "5,18,0": {
+        "ground": "floor_stone@1",
+        "surface": "overlay_dirt1@4"
+      },
+      "6,18,0": {
+        "ground": "grass_01",
+        "npc": {
+          "id": "npc2",
+          "npc": "npc5"
+        }
+      },
+      "7,18,0": {
+        "ground": "grass_01"
+      },
+      "8,18,0": {
+        "ground": "grass_01"
+      },
+      "9,18,0": {
+        "ground": "grass_01"
+      },
+      "10,18,0": {
+        "ground": "grass_01",
+        "dz": 0
+      },
+      "11,18,0": {
+        "ground": "grass_01"
+      },
+      "12,18,0": {
+        "ground": "grass_01"
+      },
+      "13,18,0": {
+        "ground": "grass_01"
+      },
+      "14,18,0": {
+        "ground": "grass_01"
+      },
+      "15,18,0": {
+        "ground": "grass_01"
+      },
+      "16,18,0": {
+        "ground": "grass_01"
+      },
+      "17,18,0": {
+        "ground": "grass_01"
+      },
+      "18,18,0": {
+        "ground": "grass_01"
+      },
+      "19,18,0": {
+        "ground": "grass_01"
+      },
+      "20,18,0": {
+        "ground": "grass_01"
+      },
+      "21,18,0": {
+        "ground": "grass_01"
+      },
+      "22,18,0": {
+        "ground": "grass_01"
+      },
+      "23,18,0": {
+        "ground": "grass_01"
+      },
+      "24,18,0": {
+        "ground": "grass_01"
+      },
+      "25,18,0": {
+        "ground": "grass_01"
+      },
+      "26,18,0": {
+        "ground": "grass_01"
+      },
+      "27,18,0": {
+        "ground": "grass_01"
+      },
+      "28,18,0": {
+        "ground": "grass_01"
+      },
+      "29,18,0": {
+        "ground": "grass_01"
+      },
+      "0,19,0": {
+        "ground": "grass_01"
+      },
+      "1,19,0": {
+        "ground": "grass_01"
+      },
+      "2,19,0": {
+        "ground": "grass_01",
+        "decor": "tree_01@2"
+      },
+      "3,19,0": {
+        "ground": "grass_01"
+      },
+      "4,19,0": {
+        "ground": "grass_01",
+        "surface": "path_01@4"
+      },
+      "5,19,0": {
+        "ground": "grass_01",
+        "surface": "overlay_water7",
+        "decor": "tree_01@2"
+      },
+      "6,19,0": {
+        "ground": "grass_01"
+      },
+      "7,19,0": {
+        "ground": "grass_01"
+      },
+      "8,19,0": {
+        "ground": "grass_01",
+        "decor": "tree_01@2"
+      },
+      "9,19,0": {
+        "ground": "grass_01"
+      },
+      "10,19,0": {
+        "ground": "grass_01"
+      },
+      "11,19,0": {
+        "ground": "grass_01",
+        "decor": "tree_01@2",
+        "dz": 0
+      },
+      "12,19,0": {
+        "ground": "grass_01",
+        "decor": "flowers@1",
+        "scripts": {
+          "interact": [
+            "pick_flower(tile)"
+          ]
+        }
+      },
+      "13,19,0": {
+        "ground": "grass_01"
+      },
+      "14,19,0": {
+        "ground": "grass_01",
+        "decor": "tree_01@2"
+      },
+      "15,19,0": {
+        "ground": "grass_01"
+      },
+      "16,19,0": {
+        "ground": "grass_01"
+      },
+      "17,19,0": {
+        "ground": "grass_01",
+        "decor": "tree_01@2"
+      },
+      "18,19,0": {
+        "ground": "grass_01"
+      },
+      "19,19,0": {
+        "ground": "grass_01"
+      },
+      "20,19,0": {
+        "ground": "grass_01",
+        "decor": "tree_01@2"
+      },
+      "21,19,0": {
+        "ground": "grass_01"
+      },
+      "22,19,0": {
+        "ground": "grass_01"
+      },
+      "23,19,0": {
+        "ground": "grass_01",
+        "decor": "tree_01"
+      },
+      "24,19,0": {
+        "ground": "grass_01"
+      },
+      "25,19,0": {
+        "ground": "grass_01"
+      },
+      "26,19,0": {
+        "ground": "grass_01",
+        "decor": "tree_01"
+      },
+      "27,19,0": {
+        "ground": "grass_01"
+      },
+      "28,19,0": {
+        "ground": "grass_01"
+      },
+      "29,19,0": {
+        "ground": "grass_01"
+      },
+      "0,20,0": {
+        "ground": "grass_01"
+      },
+      "1,20,0": {
+        "ground": "grass_01"
+      },
+      "2,20,0": {
+        "ground": "grass_01",
+        "surface": "overlay_dirt3@1"
+      },
+      "3,20,0": {
+        "ground": "grass_01",
+        "surface": "overlay_dirt3@2"
+      },
+      "4,20,0": {
+        "ground": "grass_01",
+        "surface": "overlay_dirt3@2"
+      },
+      "5,20,0": {
+        "ground": "grass_01",
+        "surface": "overlay_dirt3@2"
+      },
+      "6,20,0": {
+        "ground": "grass_01",
+        "surface": "overlay_dirt3@3"
+      },
+      "7,20,0": {
+        "ground": "grass_01"
+      },
+      "8,20,0": {
+        "ground": "grass_01"
+      },
+      "9,20,0": {
+        "ground": "grass_01"
+      },
+      "10,20,0": {
+        "ground": "grass_01"
+      },
+      "11,20,0": {
+        "ground": "grass_01"
+      },
+      "12,20,0": {
+        "ground": "grass_01"
+      },
+      "13,20,0": {
+        "ground": "grass_01"
+      },
+      "14,20,0": {
+        "ground": "grass_01"
+      },
+      "15,20,0": {
+        "ground": "grass_01"
+      },
+      "16,20,0": {
+        "ground": "grass_01"
+      },
+      "17,20,0": {
+        "ground": "grass_01"
+      },
+      "18,20,0": {
+        "ground": "grass_01"
+      },
+      "19,20,0": {
+        "ground": "grass_01"
+      },
+      "20,20,0": {
+        "ground": "grass_01"
+      },
+      "21,20,0": {
+        "ground": "grass_01"
+      },
+      "22,20,0": {
+        "ground": "grass_01"
+      },
+      "23,20,0": {
+        "ground": "grass_01"
+      },
+      "24,20,0": {
+        "ground": "grass_01"
+      },
+      "25,20,0": {
+        "ground": "grass_01"
+      },
+      "26,20,0": {
+        "ground": "grass_01"
+      },
+      "27,20,0": {
+        "ground": "grass_01"
+      },
+      "28,20,0": {
+        "ground": "grass_01"
+      },
+      "29,20,0": {
+        "ground": "grass_01"
+      },
+      "0,21,0": {
+        "ground": "grass_01"
+      },
+      "1,21,0": {
+        "ground": "grass_01"
+      },
+      "2,21,0": {
+        "ground": "grass_01"
+      },
+      "3,21,0": {
+        "ground": "grass_01"
+      },
+      "4,21,0": {
+        "ground": "grass_01"
+      },
+      "5,21,0": {
+        "ground": "grass_01"
+      },
+      "6,21,0": {
+        "ground": "grass_01"
+      },
+      "7,21,0": {
+        "ground": "grass_01"
+      },
+      "8,21,0": {
+        "ground": "grass_01"
+      },
+      "9,21,0": {
+        "ground": "grass_01"
+      },
+      "10,21,0": {
+        "ground": "grass_01"
+      },
+      "11,21,0": {
+        "ground": "grass_01"
+      },
+      "12,21,0": {
+        "ground": "grass_01"
+      },
+      "13,21,0": {
+        "ground": "grass_01"
+      },
+      "14,21,0": {
+        "ground": "grass_01"
+      },
+      "15,21,0": {
+        "ground": "grass_01"
+      },
+      "16,21,0": {
+        "ground": "grass_01"
+      },
+      "17,21,0": {
+        "ground": "grass_01"
+      },
+      "18,21,0": {
+        "ground": "grass_01"
+      },
+      "19,21,0": {
+        "ground": "grass_01"
+      },
+      "20,21,0": {
+        "ground": "grass_01"
+      },
+      "21,21,0": {
+        "ground": "grass_01"
+      },
+      "22,21,0": {
+        "ground": "grass_01"
+      },
+      "23,21,0": {
+        "ground": "grass_01"
+      },
+      "24,21,0": {
+        "ground": "grass_01"
+      },
+      "25,21,0": {
+        "ground": "grass_01"
+      },
+      "26,21,0": {
+        "ground": "grass_01"
+      },
+      "27,21,0": {
+        "ground": "grass_01"
+      },
+      "28,21,0": {
+        "ground": "grass_01"
+      },
+      "29,21,0": {
+        "ground": "grass_01"
+      }
+    },
+    "tile_aliases": {
+      "7,10": "ahah",
+      "12,11": "Flower Glade"
+    },
+    "mapvars": {},
+    "script": [
+      "function grow_flower(tile) {",
+      "  if (tile.data.plantdAt != null) {",
+      "    var growSeconds = 10",
+      "    if (tile.data.growSeconds != null) {",
+      "      growSeconds = tile.data.growSeconds",
+      "    }",
+      "    if (now() - tile.data.plantdAt >= growSeconds) {",
+      "      if (tile.data.plantDecor != null) {",
+      "        tile.decor = tile.data.plantDecor",
+      "      } else {",
+      "        tile.decor = \"flowers\"",
+      "      }",
+      "      if (tile.data.plantVariant != null) {",
+      "        tile.variant = tile.data.plantVariant",
+      "      } else {",
+      "        tile.variant = 1",
+      "      }",
+      "    }",
+      "  }",
+      "}",
+      "function pick_flower(tile) {",
+      "  if (tile.decor != \"flowers\") {",
+      "    message(\"Only a bush remains.\")",
+      "    return",
+      "  }",
+      "  if (tile.variant == 0) {",
+      "    give(\"snowflower\", { message: \"You pick a white flower.\" })",
+      "  } else if (tile.variant == 1) {",
+      "    give(\"moonflower\", { message: \"You pick a blue moon flower.\" })",
+      "  } else if (tile.variant == 2) {",
+      "    give(\"emberflower\", { message: \"You pick a red ember flower.\" })",
+      "  } else {",
+      "    message(\"Only a bush remains.\")",
+      "    return",
+      "  }",
+      "  tile.decor = \"leafy_bush\"",
+      "  tile.data.bloomed_at = now()",
+      "}",
+      "function refresh_flowers() {",
+      "  for (const tile of mapTiles()) {",
+      "    if (tile.data.bloomed_at && tile.data.bloomed_at + 86400 < now()) {",
+      "      tile.revert()",
+      "    }",
+      "  }",
+      "}",
+      "function on_enter_map(firstTime) {",
+      "  refresh_flowers()",
+      "  for (const tile of mapTiles()) {",
+      "    grow_flower(tile)",
+      "  }",
+      "}",
+      "function interact_field(tile) {",
+      "  grow_flower(tile)",
+      "  var dlg = dialog(\"Field\", { align: \"bottom\", width: 514, height: 200, margin: 8 })",
+      "  var empty = tile.decor == null && tile.data.plantdAt == null",
+      "  var planted = !empty",
+      "  var growSeconds = tile.data.growSeconds",
+      "  if (growSeconds == null) {",
+      "    growSeconds = 10",
+      "  }",
+      "  var growing = tile.data.plantdAt != null && now() - tile.data.plantdAt < growSeconds",
+      "  var ready = tile.data.plantdAt != null && now() - tile.data.plantdAt >= growSeconds",
+      "  if (tile.decor == \"strawberry_plant\" && tile.data.plantdAt == null) {",
+      "    ready = true",
+      "  }",
+      "  var crop = tile.data.plantYield",
+      "  if (crop == null) {",
+      "    crop = tile.data.plantDecor",
+      "  }",
+      "  if (crop == null && tile.decor == \"strawberry_plant\") {",
+      "    crop = \"strawberry\"",
+      "  }",
+      "  if (crop == null && ready) {",
+      "    crop = tile.decor",
+      "  }",
+      "  var cropName = crop",
+      "  if (crop != null && item(crop) != null) {",
+      "    cropName = item(crop).name",
+      "  }",
+      "  var seedIds = []",
+      "  var seedButtons = []",
+      "  var btnWater = null",
+      "  var btnFertilize = null",
+      "  var btnHarvest = null",
+      "  var btnRevert = null",
+      "  if (empty) {",
+      "    for (const seed of itemsWithTag(\"seed\")) {",
+      "      if (bag[seed] > 0) {",
+      "        seedIds.push(seed)",
+      "      }",
+      "    }",
+      "    var plant = dlg.tab(\"Plant\")",
+      "    if (seedIds.length == 0) {",
+      "      plant.text(\"You have no seeds to plant.\")",
+      "    } else {",
+      "      for (const seed of seedIds) {",
+      "        seedButtons.push(plant.choice(item(seed).name + \" x\" + bag[seed], item(seed).iconUrl))",
+      "      }",
+      "    }",
+      "  }",
+      "  var garden = dlg.tab(\"Garden\")",
+      "  if (growing) {",
+      "    var remaining = growSeconds - (now() - tile.data.plantdAt)",
+      "    garden.text(\"Growing: \" + cropName + \" (\" + ceil(remaining) + \"s)\")",
+      "    if (tile.data.watered != true) {",
+      "      btnWater = garden.choice(\"Water\")",
+      "    } else {",
+      "      garden.text(\"Watered\")",
+      "    }",
+      "    if (tile.data.fertilized != true) {",
+      "      btnFertilize = garden.choice(\"Fertilize\")",
+      "    } else {",
+      "      garden.text(\"Fertilized\")",
+      "    }",
+      "  } else if (ready) {",
+      "    garden.text(cropName + \" is ready to harvest.\")",
+      "    btnHarvest = garden.choice(\"Harvest \" + cropName)",
+      "  } else if (planted) {",
+      "    garden.text(\"This field is occupied.\")",
+      "  } else {",
+      "    garden.text(\"Nothing is planted here.\")",
+      "  }",
+      "  if (planted) {",
+      "    // btnRevert = garden.choice(\"Revert to grass\")",
+      "  }",
+      "  dlg.button(\"Close\")",
+      "  while (dlg.isOpen()) {",
+      "    for (const i of range(0, seedIds.length)) {",
+      "      if (seedButtons[i]) {",
+      "        var seed = seedIds[i]",
+      "        var seedGrowSeconds = item(seed).custom.growSeconds",
+      "        if (seedGrowSeconds == null) {",
+      "          seedGrowSeconds = 10",
+      "        }",
+      "        var plantStage = item(seed).custom.plantStage",
+      "        if (plantStage == null) {",
+      "          plantStage = \"sprout\"",
+      "        }",
+      "        take(seed)",
+      "        tile.decor = plantStage",
+      "        tile.variant = 0",
+      "        tile.data.plantdAt = now()",
+      "        tile.data.growSeconds = seedGrowSeconds",
+      "        tile.data.plantDecor = item(seed).custom.plantDecor",
+      "        tile.data.plantVariant = item(seed).custom.plantVariant",
+      "        tile.data.plantYield = item(seed).custom.yield",
+      "        tile.data.watered = null",
+      "        tile.data.fertilized = null",
+      "        dlg.close()",
+      "        notice(\"You plant a \" + item(seed).name + \".\")",
+      "        wait(seedGrowSeconds)",
+      "        grow_flower(tile)",
+      "        return",
+      "      }",
+      "    }",
+      "    if (btnWater) {",
+      "      dlg.close()",
+      "      tile.data.watered = true",
+      "      tile.data.growSeconds = growSeconds * 0.8",
+      "      grow_flower(tile)",
+      "      notice(\"You water the \" + cropName + \".\")",
+      "      return",
+      "    }",
+      "    if (btnFertilize) {",
+      "      dlg.close()",
+      "      tile.data.fertilized = true",
+      "      tile.data.growSeconds = growSeconds * 0.85",
+      "      grow_flower(tile)",
+      "      notice(\"You fertilize the \" + cropName + \".\")",
+      "      return",
+      "    }",
+      "    if (btnHarvest) {",
+      "      dlg.close()",
+      "      give(crop)",
+      "      tile.decor = null",
+      "      tile.variant = 0",
+      "      tile.data.plantdAt = null",
+      "      tile.data.growSeconds = null",
+      "      tile.data.plantDecor = null",
+      "      tile.data.plantVariant = null",
+      "      tile.data.plantYield = null",
+      "      tile.data.watered = null",
+      "      tile.data.fertilized = null",
+      "      return",
+      "    }",
+      "    if (btnRevert) {",
+      "      dlg.close()",
+      "      tile.decor = null",
+      "      tile.variant = 0",
+      "      tile.data.plantdAt = null",
+      "      tile.data.growSeconds = null",
+      "      tile.data.plantDecor = null",
+      "      tile.data.plantVariant = null",
+      "      tile.data.plantYield = null",
+      "      tile.data.watered = null",
+      "      tile.data.fertilized = null",
+      "      say(\"The field is back to grass.\")",
+      "      return",
+      "    }",
+      "  }",
+      "}"
+    ],
+    "namedTiles": {
+      "flower_glade": {
+        "x": 12,
+        "y": 11,
+        "floor": 0
+      },
+      "ahah": {
+        "x": 7,
+        "y": 10,
+        "floor": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "revision": 8,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "basket_01_item",
+    "name": "Basket item",
+    "desc": "",
+    "icon": "basket_01@3",
+    "category": "consumable",
+    "tags": [],
+    "price": 0
+  }
+}

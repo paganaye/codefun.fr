@@ -1,0 +1,26 @@
+{
+  "revision": 1,
+  "content": {
+    "icons": [
+      "cabbage",
+      "coin",
+      "diamond",
+      "emberflower",
+      "feather",
+      "guardian_staff",
+      "heart",
+      "herb",
+      "key",
+      "leek",
+      "mana",
+      "map",
+      "moonflower",
+      "potion",
+      "pumpkin",
+      "shovel",
+      "snowflower",
+      "sword",
+      "wheat"
+    ]
+  }
+}

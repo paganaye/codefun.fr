@@ -1,0 +1,13 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "wood",
+    "name": "Workshop Wood",
+    "desc": "A keyan piece of wood, ready to be cut.",
+    "category": "material",
+    "tags": [
+      "wood"
+    ]
+  }
+}

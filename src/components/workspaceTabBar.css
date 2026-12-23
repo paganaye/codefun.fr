@@ -1,0 +1,239 @@
+.script-slot-tabs {
+  min-height: 28px;
+  overflow: hidden;
+}
+
+.script-slot-tab {
+  cursor: grab;
+}
+
+.script-slot-tab:active {
+  cursor: grabbing;
+}
+
+.script-slot-tab--drag-over {
+  box-shadow: inset 2px 0 0 var(--ed-accent);
+}
+
+.script-tab-menu-button {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ed-text-faint);
+  font-size: calc(13px * var(--editor-text-scale, 1)); line-height: 1; font-family: system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.script-tab-menu-button:hover,
+.script-tab-menu-button:focus-visible {
+  color: var(--ed-accent);
+  outline: none;
+}
+
+.script-tab-dock-button {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ed-text-faint);
+  font-size: calc(13px * var(--editor-text-scale, 1)); line-height: 1; font-family: system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.script-tab-dock-button:hover,
+.script-tab-dock-button:focus-visible {
+  color: var(--ed-accent);
+  outline: none;
+}
+
+.script-tab-bar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  padding-bottom: 1px;
+  border-bottom: 1px solid var(--ed-border);
+}
+
+.script-tabs {
+  display: flex;
+  flex: 1 1 0;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.script-tab {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  min-width: 0;
+  max-width: 240px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 5px 5px 0 0;
+  background: var(--ed-surface-1);
+}
+
+.script-tab--active {
+  border-color: var(--ed-border-accent);
+  background: var(--ed-surface-4);
+}
+
+.script-tab-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  padding: 0 4px 0 9px;
+  border: 0;
+  background: transparent;
+  color: var(--ed-text-muted);
+  font-size: calc(12px * var(--editor-text-scale, 1)); font-family: system-ui, sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.script-tab-label span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.script-tab-icon {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.script-tab--active .script-tab-label {
+  color: var(--ed-accent);
+}
+
+.script-tab-close {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ed-text-faint);
+  font-size: calc(16px * var(--editor-text-scale, 1)); line-height: 1; font-family: system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.script-tab-close:hover,
+.script-tab-close:focus-visible {
+  color: var(--ed-danger);
+  outline: none;
+}
+
+.script-workspace-slot--floating .script-slot-tabs {
+  cursor: move;
+}
+
+.script-tab-overflow {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: stretch;
+}
+
+.script-tab-overflow-button {
+  display: inline-flex;
+  width: 34px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 5px 5px 0 0;
+  background: var(--ed-surface-1);
+  color: var(--ed-text-muted);
+  font-size: calc(10px * var(--editor-text-scale, 1)); font-family: system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.script-tab-overflow-button:hover,
+.script-tab-overflow-button:focus-visible {
+  border-color: var(--ed-border-accent);
+  background: var(--ed-surface-4);
+  color: var(--ed-accent);
+  outline: none;
+}
+
+.script-tab-overflow-chevron {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.script-tab-overflow-menu {
+  position: fixed;
+  z-index: 2201;
+  display: flex;
+  min-width: 180px;
+  max-width: 280px;
+  max-height: 320px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--ed-border-accent);
+  border-radius: 5px;
+  background: var(--ed-surface-3);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+}
+
+.script-tab-overflow-item {
+  display: flex;
+  height: 28px;
+  flex: 0 0 auto;
+  align-items: center;
+  min-width: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ed-text);
+  cursor: pointer;
+}
+
+.script-tab-overflow-item:hover {
+  background: var(--ed-button-bg);
+}
+
+.script-tab-overflow-item--active .script-tab-label {
+  color: var(--ed-accent);
+}
+
+.script-tab-overflow-item .script-tab-label {
+  flex: 1 1 auto;
+  padding: 0 4px 0 6px;
+}
+
+.script-tab-overflow-item .script-tab-icon {
+  flex: 0 0 14px;
+}

@@ -1,0 +1,16 @@
+{
+  "revision": 2,
+  "content": {
+    "format": "codefun-char-skin@1",
+    "exclusionZone": {
+      "x1": 8,
+      "y1": 0,
+      "x2": 25,
+      "y2": 17
+    },
+    "tileCenter": {
+      "x": 16,
+      "y": 3
+    }
+  }
+}

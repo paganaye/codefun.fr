@@ -1,0 +1,22 @@
+{
+  "revision": 22,
+  "content": {
+    "format": "codefun-effect@1",
+    "id": "filter_2",
+    "name": "low contrast dark",
+    "kind": "filter",
+    "duration": 0,
+    "ops": [
+      {
+        "type": "adjust",
+        "hue": 0,
+        "contrast": -43,
+        "luminance": -41
+      }
+    ],
+    "preview": {
+      "asset": "table_02",
+      "variant": 1
+    }
+  }
+}

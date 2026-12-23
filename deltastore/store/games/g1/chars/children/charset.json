@@ -1,0 +1,502 @@
+{
+  "revision": 2,
+  "content": {
+    "format": "codefun-charset@1",
+    "id": "children",
+    "name": "Children",
+    "frameWidth": 32,
+    "frameHeight": 32,
+    "variants": {
+      "walk-south": {
+        "row": 0,
+        "frames": 3,
+        "fps": 6,
+        "loop": true
+      },
+      "walk-west": {
+        "row": 1,
+        "frames": 3,
+        "fps": 6,
+        "loop": true
+      },
+      "walk-east": {
+        "row": 2,
+        "frames": 3,
+        "fps": 6,
+        "loop": true
+      },
+      "walk-north": {
+        "row": 3,
+        "frames": 3,
+        "fps": 6,
+        "loop": true
+      }
+    },
+    "colors": {
+      "00Skin": {
+        "children-base001-01.png": {
+          "background": "#f0efea",
+          "border": "#907e46"
+        },
+        "children-base001-02.json": {
+          "background": "#efeeeb",
+          "border": "#847452"
+        },
+        "children-base001-03.json": {
+          "background": "#f0edea",
+          "border": "#8e6d48"
+        },
+        "children-base001-04.json": {
+          "background": "#efeceb",
+          "border": "#7f6357"
+        },
+        "children-base001-05.json": {
+          "background": "#ededed",
+          "border": "#6b6b6b"
+        },
+        "children-base001-mannequin.json": {
+          "background": "#ededed",
+          "border": "#6b6b6b"
+        },
+        "children-base001-no-hair-shadow-01.png": {
+          "background": "#f4efe6",
+          "border": "#ddae5f"
+        },
+        "children-base001-no-hair-shadow-02.json": {
+          "background": "#f4f1e6",
+          "border": "#ddc05f"
+        },
+        "children-base001-no-hair-shadow-03.json": {
+          "background": "#f0eeeb",
+          "border": "#afa06f"
+        },
+        "children-base001-no-hair-shadow-04.json": {
+          "background": "#efedeb",
+          "border": "#89735f"
+        },
+        "children-base001-no-hair-shadow-05.json": {
+          "background": "#ededed",
+          "border": "#6b6b6b"
+        },
+        "children-base001-no-hair-shadow-mannequin.json": {
+          "background": "#ededed",
+          "border": "#9e9e9e"
+        },
+        "skeleton-child-base001-01.png": {
+          "background": "#efefeb",
+          "border": "#7c8057"
+        },
+        "skeleton-child-base001-02.json": {
+          "background": "#ededed",
+          "border": "#6b6b6b"
+        },
+        "skeleton-child-base001-03.json": {
+          "background": "#f4e6f0",
+          "border": "#b1258a"
+        },
+        "skeleton-child-base001-04.json": {
+          "background": "#eff4e6",
+          "border": "#7cb125"
+        },
+        "skeleton-child-base001-05.json": {
+          "background": "#f4f1e6",
+          "border": "#b19425"
+        }
+      },
+      "01Costume": {
+        "man-clothes001.png": {
+          "background": "#f0efea",
+          "border": "#907e46"
+        },
+        "man-clothes002.png": {
+          "background": "#eff4e6",
+          "border": "#82b125"
+        },
+        "woman-clothes001.png": {
+          "background": "#eff4e6",
+          "border": "#82b125"
+        },
+        "woman-clothes002.png": {
+          "background": "#eff4e6",
+          "border": "#82b125"
+        }
+      },
+      "02Eye": {
+        "man-eyes001.png": {
+          "background": "#f0efea",
+          "border": "#907e46"
+        },
+        "man-eyes002.png": {
+          "background": "#f0efea",
+          "border": "#907e46"
+        },
+        "man-eyes003.png": {
+          "background": "#f0efea",
+          "border": "#907e46"
+        },
+        "man-eyes004.png": {
+          "background": "#f0efea",
+          "border": "#907e46"
+        },
+        "man-eyes005.png": {
+          "background": "#f0efea",
+          "border": "#907e46"
+        },
+        "man-eyes006.png": {
+          "background": "#f0efea",
+          "border": "#907e46"
+        },
+        "man-eyes007.png": {
+          "background": "#f0efea",
+          "border": "#907e46"
+        },
+        "man-eyes008.png": {
+          "background": "#f0efea",
+          "border": "#907e46"
+        },
+        "man-eyes009.png": {
+          "background": "#f0efea",
+          "border": "#907e46"
+        },
+        "man-eyes010.png": {
+          "background": "#f4ede6",
+          "border": "#b16b25"
+        },
+        "share-eyes003.json": {
+          "background": "#ededed",
+          "border": "#6b6b6b"
+        },
+        "share-eyes004.png": {
+          "background": "#f2e8e9",
+          "border": "#a4323d"
+        },
+        "share-eyes005.png": {
+          "background": "#f3e7e8",
+          "border": "#b1252c"
+        },
+        "share-eyes006.png": {
+          "background": "#efebec",
+          "border": "#7e5861"
+        },
+        "share-eyes007.png": {
+          "background": "#f0efea",
+          "border": "#907e46"
+        },
+        "share-eyes008.png": {
+          "background": "#ededed",
+          "border": "#9e9e9e"
+        },
+        "share-eyes009.png": {
+          "background": "#ededed",
+          "border": "#9e9e9e"
+        },
+        "share-eyes010.png": {
+          "background": "#f4ede6",
+          "border": "#b16b25"
+        },
+        "woman-eyes001.png": {
+          "background": "#f0efea",
+          "border": "#907e46"
+        },
+        "woman-eyes002.png": {
+          "background": "#f0efea",
+          "border": "#907e46"
+        },
+        "woman-eyes003.png": {
+          "background": "#f0efea",
+          "border": "#907e46"
+        },
+        "woman-eyes004.png": {
+          "background": "#f0efea",
+          "border": "#907e46"
+        },
+        "woman-eyes005.png": {
+          "background": "#f0efea",
+          "border": "#907e46"
+        },
+        "woman-eyes006.png": {
+          "background": "#f0efea",
+          "border": "#907e46"
+        },
+        "woman-eyes007.png": {
+          "background": "#f0efea",
+          "border": "#907e46"
+        },
+        "woman-eyes008.png": {
+          "background": "#f0efea",
+          "border": "#907e46"
+        },
+        "woman-eyes009.png": {
+          "background": "#f0efea",
+          "border": "#907e46"
+        },
+        "woman-eyes010.png": {
+          "background": "#f4ede6",
+          "border": "#b16b25"
+        }
+      },
+      "03Hair": {
+        "man-hair001-01.png": {
+          "background": "#efeceb",
+          "border": "#916c65"
+        },
+        "man-hair001-02.json": {
+          "background": "#f2f1e8",
+          "border": "#d0c256"
+        },
+        "man-hair002-01.png": {
+          "background": "#efeceb",
+          "border": "#916c65"
+        },
+        "man-hair002-02.json": {
+          "background": "#f2f1e8",
+          "border": "#d0c256"
+        },
+        "man-hair003-01.png": {
+          "background": "#efeceb",
+          "border": "#916c65"
+        },
+        "man-hair003-02.json": {
+          "background": "#f2f1e8",
+          "border": "#d0c256"
+        },
+        "man-hair004-01.png": {
+          "background": "#efeceb",
+          "border": "#7e5b58"
+        },
+        "man-hair004-02.json": {
+          "background": "#f1efe9",
+          "border": "#ba9f47"
+        },
+        "man-hair005-01.png": {
+          "background": "#efeceb",
+          "border": "#916c65"
+        },
+        "man-hair005-02.png": {
+          "background": "#f2f1e8",
+          "border": "#d0c256"
+        },
+        "woman-hair001-01.png": {
+          "background": "#efeceb",
+          "border": "#916c65"
+        },
+        "woman-hair001-02.json": {
+          "background": "#f2f1e8",
+          "border": "#d0c256"
+        },
+        "woman-hair002-01.png": {
+          "background": "#efeceb",
+          "border": "#916c65"
+        },
+        "woman-hair002-02.json": {
+          "background": "#f2f1e8",
+          "border": "#d0c256"
+        },
+        "woman-hair003-01.png": {
+          "background": "#efeceb",
+          "border": "#916c65"
+        },
+        "woman-hair003-02.json": {
+          "background": "#f2f1e8",
+          "border": "#d0c256"
+        },
+        "woman-hair004-01.png": {
+          "background": "#efeceb",
+          "border": "#916c65"
+        },
+        "woman-hair004-02.json": {
+          "background": "#f2f1e8",
+          "border": "#d0c256"
+        },
+        "woman-hair005-01.png": {
+          "background": "#efeceb",
+          "border": "#916c65"
+        },
+        "woman-hair005-02.json": {
+          "background": "#f2f1e8",
+          "border": "#d0c256"
+        }
+      },
+      "03HairHat": {
+        "man-hair001-01.png": {
+          "background": "#efeceb",
+          "border": "#916c65"
+        },
+        "man-hair001-02.json": {
+          "background": "#f2f1e8",
+          "border": "#d0c256"
+        },
+        "man-hair002-01.png": {
+          "background": "#efeceb",
+          "border": "#916c65"
+        },
+        "man-hair002-02.json": {
+          "background": "#f2f1e8",
+          "border": "#d0c256"
+        },
+        "man-hair003-01.png": {
+          "background": "#efeceb",
+          "border": "#916c65"
+        },
+        "man-hair003-02.json": {
+          "background": "#f2f1e8",
+          "border": "#d0c256"
+        },
+        "man-hair004-01.png": {
+          "background": "#efeceb",
+          "border": "#7e5b58"
+        },
+        "man-hair004-02.json": {
+          "background": "#f1efe9",
+          "border": "#ba9f47"
+        },
+        "man-hair005-01.png": {
+          "background": "#efeceb",
+          "border": "#916c65"
+        },
+        "man-hair005-02.json": {
+          "background": "#f2f1e8",
+          "border": "#d0c256"
+        },
+        "woman-hair001-01.png": {
+          "background": "#efeceb",
+          "border": "#916c65"
+        },
+        "woman-hair001-02.json": {
+          "background": "#f2f1e8",
+          "border": "#d0c256"
+        },
+        "woman-hair002-01.png": {
+          "background": "#efeceb",
+          "border": "#916c65"
+        },
+        "woman-hair002-02.json": {
+          "background": "#f2f1e8",
+          "border": "#d0c256"
+        },
+        "woman-hair003-01.png": {
+          "background": "#efeceb",
+          "border": "#916c65"
+        },
+        "woman-hair003-02.json": {
+          "background": "#f2f1e8",
+          "border": "#d0c256"
+        },
+        "woman-hair004-01.png": {
+          "background": "#efeceb",
+          "border": "#916c65"
+        },
+        "woman-hair004-02.json": {
+          "background": "#f2f1e8",
+          "border": "#d0c256"
+        },
+        "woman-hair005-01.png": {
+          "background": "#efeceb",
+          "border": "#916c65"
+        },
+        "woman-hair005-02.json": {
+          "background": "#f2f1e8",
+          "border": "#d0c256"
+        }
+      },
+      "05Hat": {
+        "hat001-crown.png": {
+          "background": "#f4f0e6",
+          "border": "#b18725"
+        },
+        "hat002-tiara.png": {
+          "background": "#f0efea",
+          "border": "#907e46"
+        }
+      },
+      "06Glasses": {
+        "glasses001-01.png": {
+          "background": "#f4e6e6",
+          "border": "#b12525"
+        },
+        "glasses001-02.json": {
+          "background": "#f4e6e6",
+          "border": "#b12525"
+        },
+        "glasses002-01.png": {
+          "background": "#e6f4f4",
+          "border": "#25b1b1"
+        },
+        "glasses002-02.png": {
+          "background": "#e6f4f4",
+          "border": "#25b1b1"
+        }
+      },
+      "07Cloak": {
+        "cloak001-01.png": {
+          "background": "#ededed",
+          "border": "#9e9e9e"
+        },
+        "cloak001-02.json": {
+          "background": "#ededed",
+          "border": "#6b6b6b"
+        },
+        "cloak001-03.json": {
+          "background": "#e9eef1",
+          "border": "#559bc2"
+        }
+      },
+      "10Ear": {
+        "ears001-01.png": {
+          "background": "#f0efea",
+          "border": "#907e46"
+        },
+        "ears001-02.png": {
+          "background": "#efeeeb",
+          "border": "#847452"
+        },
+        "ears001-03.json": {
+          "background": "#f0edea",
+          "border": "#8e6d48"
+        },
+        "ears001-04.json": {
+          "background": "#efeceb",
+          "border": "#7f6357"
+        },
+        "ears001-05.json": {
+          "background": "#ededed",
+          "border": "#6b6b6b"
+        },
+        "ears003-rabbit.png": {
+          "background": "#f1ece9",
+          "border": "#c27e5d"
+        },
+        "ears004-cat.png": {
+          "background": "#f1ece9",
+          "border": "#c27e5d"
+        },
+        "ears005-dog.png": {
+          "background": "#efeceb",
+          "border": "#87624f"
+        },
+        "ears006-bear.png": {
+          "background": "#f0eceb",
+          "border": "#88614f"
+        }
+      },
+      "11Tail": {
+        "tail001-usa.png": {
+          "background": "#ededed",
+          "border": "#9e9e9e"
+        },
+        "tail002-cat.png": {
+          "background": "#ededed",
+          "border": "#9e9e9e"
+        },
+        "tail003-dog.png": {
+          "background": "#efeceb",
+          "border": "#87624f"
+        },
+        "tail004-kuma.png": {
+          "background": "#f0eceb",
+          "border": "#88614f"
+        }
+      }
+    }
+  }
+}

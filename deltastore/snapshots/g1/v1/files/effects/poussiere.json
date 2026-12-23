@@ -1,0 +1,11 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-effect@1",
+    "id": "poussiere",
+    "name": "Dust (JS)",
+    "kind": "js",
+    "duration": 0.55,
+    "preset": "poussiere"
+  }
+}

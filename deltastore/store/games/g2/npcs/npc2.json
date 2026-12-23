@@ -1,0 +1,25 @@
+{
+  "revision": 2,
+  "content": {
+    "format": "codefun-npc@1",
+    "id": "npc2",
+    "kind": "npc",
+    "name": "NPC 6",
+    "appearance": {
+      "set": "children",
+      "layers": {
+        "00Skin": "children-base001-04.json",
+        "01Costume": "woman-clothes002.png",
+        "02Eye": "woman-eyes001.png",
+        "13Shadow": "shadow1.png",
+        "05Hat": "hat002-tiara.json",
+        "07Cloak": "cloak001-03.json",
+        "03HairHat": "woman-hair003-02.json"
+      }
+    },
+    "colors": {
+      "background": "#f4f0e6",
+      "border": "#ddba5f"
+    }
+  }
+}

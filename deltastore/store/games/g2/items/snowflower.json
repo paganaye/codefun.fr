@@ -1,0 +1,15 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "snowflower",
+    "name": "White Flower",
+    "desc": "A small white flower, simple and bright.",
+    "category": "material",
+    "tags": [
+      "flower",
+      "ingredient"
+    ],
+    "sellPrice": 3
+  }
+}

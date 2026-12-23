@@ -1,0 +1,36 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-audio@1",
+    "id": "door_open",
+    "name": "Door Open",
+    "kind": "sound",
+    "volume": 0.7,
+    "loop": false,
+    "license": "MIT",
+    "source": {
+      "type": "zzfx",
+      "params": [
+        1.3,
+        0.05,
+        180,
+        0.02,
+        0.4,
+        0.6,
+        0,
+        0.6,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  }
+}

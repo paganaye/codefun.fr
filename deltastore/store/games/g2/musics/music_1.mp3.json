@@ -1,0 +1,17 @@
+{
+  "revision": 2,
+  "binary": true,
+  "content": {
+    "format": "codefun-audio@1",
+    "id": "music_1",
+    "name": "file_example_MP3_5MG",
+    "kind": "music",
+    "source": {
+      "type": "file",
+      "file": "music_1.mp3"
+    },
+    "volume": 1,
+    "loop": false,
+    "license": "Uploaded"
+  }
+}

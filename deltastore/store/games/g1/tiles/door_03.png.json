@@ -1,0 +1,46 @@
+{
+  "revision": 2,
+  "binary": true,
+  "content": {
+    "format": "codefun-tile@1",
+    "id": "door_03",
+    "name": "Arched Door",
+    "source": {
+      "file": "pipoya/tiles/doors.png",
+      "position": "case 0,2"
+    },
+    "kind": "decor",
+    "footprint": [
+      1,
+      3
+    ],
+    "anim": 1,
+    "variants": 3,
+    "collision": false,
+    "w": 32,
+    "h": 96,
+    "role": "door",
+    "orientation": "vertical",
+    "tileCenter": {
+      "x": 16,
+      "y": 16.5
+    },
+    "tags": [],
+    "mapUsage": true,
+    "mapUsages": [
+      {
+        "type": "decor",
+        "tileCenter": {
+          "x": 16,
+          "y": 16
+        }
+      }
+    ],
+    "walkCost": 1,
+    "dither": "bayer2",
+    "colors": {
+      "background": "#f4ede6",
+      "border": "#b16e25"
+    }
+  }
+}

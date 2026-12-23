@@ -1,0 +1,23 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "pumpkin_seed",
+    "name": "Pumpkin Seed",
+    "desc": "A flat seed for growing a pumpkin.",
+    "icon": "herb",
+    "category": "material",
+    "tags": [
+      "seed"
+    ],
+    "price": 5,
+    "sellPrice": 2,
+    "custom": {
+      "growSeconds": 30,
+      "yield": "pumpkin",
+      "plantStage": "sprout",
+      "plantDecor": "pumpkin",
+      "plantVariant": 0
+    }
+  }
+}

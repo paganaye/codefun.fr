@@ -1,0 +1,23 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "wheat_seed",
+    "name": "Wheat Seed",
+    "desc": "A handful of grain ready to be sown.",
+    "icon": "herb",
+    "category": "material",
+    "tags": [
+      "seed"
+    ],
+    "price": 3,
+    "sellPrice": 1,
+    "custom": {
+      "growSeconds": 20,
+      "yield": "wheat",
+      "plantStage": "sprout",
+      "plantDecor": "wheat_01",
+      "plantVariant": 0
+    }
+  }
+}

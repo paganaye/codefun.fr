@@ -1,0 +1,10 @@
+{
+  "revision": 1,
+  "binary": true,
+  "content": {
+    "format": "codefun-char-layer@1",
+    "geometry": "oldman",
+    "front": "tail003-dog.png",
+    "back": "tail003-dog.back.png"
+  }
+}

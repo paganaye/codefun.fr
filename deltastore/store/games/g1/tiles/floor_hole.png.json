@@ -1,0 +1,40 @@
+{
+  "revision": 4,
+  "binary": true,
+  "content": {
+    "format": "codefun-tile@1",
+    "id": "floor_hole",
+    "name": "Hole in the Floor",
+    "source": {
+      "file": "pipoya/tiles/[P]1x1Obstakeys.png",
+      "position": "case 0,3"
+    },
+    "kind": "decor",
+    "footprint": [
+      1,
+      1
+    ],
+    "collision": false,
+    "w": 32,
+    "h": 32,
+    "anim": 1,
+    "variants": 1,
+    "orientation": "horizontal",
+    "tags": [
+      "indoor"
+    ],
+    "tileCenter": {
+      "x": 16,
+      "y": 16
+    },
+    "mapUsages": [
+      {
+        "type": "decor"
+      }
+    ],
+    "colors": {
+      "background": "#f0edea",
+      "border": "#8f6947"
+    }
+  }
+}

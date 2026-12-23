@@ -1,0 +1,39 @@
+{
+  "revision": 2,
+  "binary": true,
+  "content": {
+    "format": "codefun-tile@1",
+    "id": "door_06",
+    "name": "Locked Door",
+    "source": {
+      "file": "pipoya/tiles/doors.png",
+      "position": "case 0,5"
+    },
+    "kind": "decor",
+    "footprint": [
+      1,
+      1
+    ],
+    "anim": 1,
+    "variants": 3,
+    "collision": {
+      "x1": 0,
+      "y1": 0,
+      "x2": 32,
+      "y2": 32
+    },
+    "w": 32,
+    "h": 96,
+    "role": "door",
+    "orientation": "vertical",
+    "tileCenter": {
+      "x": 16.0,
+      "y": 16
+    },
+    "mapUsages": [
+      {
+        "type": "decor"
+      }
+    ]
+  }
+}

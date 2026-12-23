@@ -1,0 +1,10 @@
+{
+  "revision": 1,
+  "binary": true,
+  "content": {
+    "format": "codefun-char-layer@1",
+    "geometry": "children",
+    "front": "hat002-tiara.png",
+    "back": "hat002-tiara.back.png"
+  }
+}

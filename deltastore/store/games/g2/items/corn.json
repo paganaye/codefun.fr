@@ -1,0 +1,17 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "corn",
+    "name": "Sack of Corn",
+    "desc": "A sack of golden corn.",
+    "icon": "herb",
+    "category": "material",
+    "tags": [
+      "ingredient"
+    ],
+    "price": 5,
+    "sellPrice": 2,
+    "cookable": true
+  }
+}

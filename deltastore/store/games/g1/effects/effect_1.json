@@ -1,0 +1,14 @@
+{
+  "revision": 18,
+  "content": {
+    "format": "codefun-effect@1",
+    "id": "effect_1",
+    "name": "Depexilate slow",
+    "kind": "js",
+    "duration": 3,
+    "preset": "depixelate",
+    "params": {
+      "pixelSize": 16
+    }
+  }
+}

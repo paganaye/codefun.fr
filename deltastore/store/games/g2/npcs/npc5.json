@@ -1,0 +1,25 @@
+{
+  "revision": 2,
+  "content": {
+    "format": "codefun-npc@1",
+    "id": "npc5",
+    "kind": "npc",
+    "name": "NPC 5",
+    "appearance": {
+      "set": "children",
+      "layers": {
+        "00Skin": "children-base001-05.json",
+        "01Costume": "woman-clothes001.png",
+        "02Eye": "share-eyes005.png",
+        "03Hair": "woman-hair002-01.png",
+        "13Shadow": "shadow1.png",
+        "06Glasses": "glasses002-02.png",
+        "07Cloak": "cloak001-02.json"
+      }
+    },
+    "colors": {
+      "background": "#efeceb",
+      "border": "#8b6660"
+    }
+  }
+}

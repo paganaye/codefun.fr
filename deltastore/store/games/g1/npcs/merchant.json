@@ -1,0 +1,27 @@
+{
+  "revision": 2,
+  "content": {
+    "format": "codefun-npc@1",
+    "id": "merchant",
+    "kind": "char",
+    "name": "Merchant",
+    "appearance": {
+      "set": "pipoya",
+      "layers": {
+        "00Skin": "female001-01.png",
+        "01Costume": "woman-clothes011-student-02.png",
+        "02Eye": "woman-eyes005.png",
+        "03Hair": "woman-hair003-01.json",
+        "13Shadow": "shadow1.png"
+      }
+    },
+    "private": true,
+    "interact": [
+      "merchantShop()"
+    ],
+    "colors": {
+      "background": "#efeceb",
+      "border": "#8b6660"
+    }
+  }
+}

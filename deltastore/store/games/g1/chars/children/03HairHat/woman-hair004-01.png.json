@@ -1,0 +1,9 @@
+{
+  "revision": 1,
+  "binary": true,
+  "content": {
+    "format": "codefun-char-layer@1",
+    "geometry": "children",
+    "front": "woman-hair004-01.png"
+  }
+}

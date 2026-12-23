@@ -1,0 +1,13 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "island_key",
+    "name": "Green Island Key",
+    "desc": "A rusty key that opens the park gate of Green Island.",
+    "category": "quest",
+    "tags": [
+      "key"
+    ]
+  }
+}

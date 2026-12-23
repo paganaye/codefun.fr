@@ -1,0 +1,46 @@
+{
+  "revision": 4,
+  "binary": true,
+  "content": {
+    "format": "codefun-tile@1",
+    "id": "large_wardrobe",
+    "name": "Large Wardrobe",
+    "source": {
+      "file": "pipoya/tiles/[P]2x2-High-Obstakey.png",
+      "position": "case 4,0"
+    },
+    "kind": "decor",
+    "footprint": [
+      2,
+      1
+    ],
+    "collision": {
+      "x1": 0,
+      "y1": 0,
+      "x2": 64,
+      "y2": 32
+    },
+    "w": 64,
+    "h": 64,
+    "anim": 1,
+    "variants": 1,
+    "dither": "nearest",
+    "orientation": "vertical",
+    "tags": [
+      "indoor"
+    ],
+    "tileCenter": {
+      "x": 32,
+      "y": 16
+    },
+    "mapUsages": [
+      {
+        "type": "decor"
+      }
+    ],
+    "colors": {
+      "background": "#f4ebe6",
+      "border": "#b15825"
+    }
+  }
+}

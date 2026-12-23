@@ -1,0 +1,104 @@
+{
+  "revision": 2,
+  "content": {
+    "icons": [
+      "cabbage",
+      "coin",
+      "diamond",
+      "emberflower",
+      "feather",
+      "guardian_staff",
+      "heart",
+      "herb",
+      "key",
+      "leek",
+      "mana",
+      "map",
+      "moonflower",
+      "potion",
+      "pumpkin",
+      "shovel",
+      "snowflower",
+      "sword",
+      "wheat"
+    ],
+    "colors": {
+      "cabbage": {
+        "background": "#eef3e8",
+        "border": "#7aac2a"
+      },
+      "coin": {
+        "background": "#f4f0e6",
+        "border": "#b18d25"
+      },
+      "diamond": {
+        "background": "#e8f0f3",
+        "border": "#3ab2d2"
+      },
+      "emberflower": {
+        "background": "#f4e6e7",
+        "border": "#b12528"
+      },
+      "feather": {
+        "background": "#f4ede6",
+        "border": "#b16d25"
+      },
+      "guardian_staff": {
+        "background": "#f0edea",
+        "border": "#a2774b"
+      },
+      "heart": {
+        "background": "#f2e8ea",
+        "border": "#c4394c"
+      },
+      "herb": {
+        "background": "#edf3e7",
+        "border": "#6cb126"
+      },
+      "key": {
+        "background": "#f2efe9",
+        "border": "#a08536"
+      },
+      "leek": {
+        "background": "#edf3e7",
+        "border": "#6cb126"
+      },
+      "mana": {
+        "background": "#e8ebf2",
+        "border": "#3f5ec4"
+      },
+      "map": {
+        "background": "#efeeeb",
+        "border": "#99886c"
+      },
+      "moonflower": {
+        "background": "#f0f4e6",
+        "border": "#8bb125"
+      },
+      "potion": {
+        "background": "#e6f4f3",
+        "border": "#25b1a4"
+      },
+      "pumpkin": {
+        "background": "#eef3e8",
+        "border": "#7aac2a"
+      },
+      "shovel": {
+        "background": "#f1edea",
+        "border": "#966940"
+      },
+      "snowflower": {
+        "background": "#f2f1e9",
+        "border": "#cfca6d"
+      },
+      "sword": {
+        "background": "#f4f0e6",
+        "border": "#b18925"
+      },
+      "wheat": {
+        "background": "#f1f0e9",
+        "border": "#a89c3d"
+      }
+    }
+  }
+}

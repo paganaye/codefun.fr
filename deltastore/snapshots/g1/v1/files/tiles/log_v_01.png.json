@@ -1,0 +1,42 @@
+{
+  "revision": 3,
+  "binary": true,
+  "content": {
+    "format": "codefun-tile@1",
+    "id": "log_v_01",
+    "name": "Log 2",
+    "source": {
+      "file": "pipoya/tiles/[P]Vertical-Log.png",
+      "position": "case 0,0"
+    },
+    "kind": "decor",
+    "footprint": [
+      1,
+      1
+    ],
+    "collision": {
+      "x1": 5,
+      "y1": 5,
+      "x2": 28,
+      "y2": 60
+    },
+    "w": 32,
+    "h": 64,
+    "anim": 1,
+    "variants": 1,
+    "dither": "bayer2",
+    "orientation": "vertical",
+    "tags": [
+      "outdoor"
+    ],
+    "tileCenter": {
+      "x": 16.0,
+      "y": 16
+    },
+    "mapUsages": [
+      {
+        "type": "decor"
+      }
+    ]
+  }
+}

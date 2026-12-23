@@ -1,0 +1,18 @@
+{
+  "revision": 19,
+  "content": {
+    "format": "codefun-effect@1",
+    "id": "filter_2",
+    "name": "hue shift",
+    "kind": "filter",
+    "duration": 0,
+    "ops": [
+      {
+        "type": "adjust",
+        "hue": 54,
+        "contrast": 0,
+        "luminance": 0
+      }
+    ]
+  }
+}

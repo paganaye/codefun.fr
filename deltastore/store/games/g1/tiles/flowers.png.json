@@ -1,0 +1,51 @@
+{
+  "revision": 3,
+  "binary": true,
+  "content": {
+    "format": "codefun-tile@1",
+    "id": "flowers",
+    "name": "Flowers",
+    "source": {
+      "file": "pipoya/tiles/[P]1x1Floor-Walkable-Decorations.png",
+      "position": "case 4,0"
+    },
+    "kind": "decor",
+    "footprint": [
+      1,
+      1
+    ],
+    "collision": false,
+    "w": 32,
+    "h": 32,
+    "anim": 1,
+    "variants": 3,
+    "tags": [
+      "crop",
+      "flower",
+      "harvestable",
+      "outdoor",
+      "plant"
+    ],
+    "orientation": "vertical",
+    "mapUsage": true,
+    "mapUsages": [
+      {
+        "type": "decor",
+        "tileCenter": {
+          "x": 16,
+          "y": 16
+        }
+      }
+    ],
+    "dither": "bayer2",
+    "tileCenter": {
+      "x": 16,
+      "y": 16.5
+    },
+    "walkCost": 10,
+    "colors": {
+      "background": "#f0f4e6",
+      "border": "#8bb125"
+    }
+  }
+}

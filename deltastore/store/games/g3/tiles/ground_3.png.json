@@ -1,0 +1,31 @@
+{
+  "revision": 2,
+  "binary": true,
+  "content": {
+    "format": "codefun-tile@1",
+    "id": "ground_3",
+    "name": "Ground",
+    "kind": "ground",
+    "collision": false,
+    "orientation": "horizontal",
+    "mapUsages": [],
+    "mapUsage": false,
+    "tileCenter": {
+      "x": 16,
+      "y": 16
+    },
+    "footprint": [
+      1,
+      1
+    ],
+    "w": 32,
+    "h": 32,
+    "anim": 1,
+    "variants": 1,
+    "dither": "bayer2",
+    "colors": {
+      "background": "#e6f4ec",
+      "border": "#25b164"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "emberflower_seed",
+    "name": "Emberflower Seed",
+    "desc": "A warm red seed. Plant it in a free field tile.",
+    "icon": "emberflower",
+    "category": "material",
+    "tags": [
+      "seed"
+    ],
+    "price": 8,
+    "sellPrice": 3,
+    "custom": {
+      "growSeconds": 10,
+      "yield": "emberflower",
+      "plantDecor": "flowers",
+      "plantVariant": 2
+    }
+  }
+}

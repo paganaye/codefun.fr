@@ -1,0 +1,43 @@
+{
+  "revision": 2,
+  "binary": true,
+  "content": {
+    "format": "codefun-tile@1",
+    "id": "log_01",
+    "name": "Log 1",
+    "source": {
+      "file": "pipoya/tiles/[P]Horizontal-Log.png",
+      "position": "case 0,0"
+    },
+    "kind": "decor",
+    "footprint": [
+      1,
+      1
+    ],
+    "collision": {
+      "x1": 3,
+      "y1": 3,
+      "x2": 62,
+      "y2": 27
+    },
+    "w": 64,
+    "h": 32,
+    "anim": 1,
+    "variants": 1,
+    "dither": "bayer2",
+    "orientation": "vertical",
+    "tileCenter": {
+      "x": 16,
+      "y": 16
+    },
+    "tags": [
+      "outdoor"
+    ],
+    "mapUsage": true,
+    "mapUsages": [
+      {
+        "type": "decor"
+      }
+    ]
+  }
+}

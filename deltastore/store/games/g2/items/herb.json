@@ -1,0 +1,18 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "herb",
+    "name": "Meadow Herb",
+    "desc": "It smells like summer. Probably edible.",
+    "icon": "herb",
+    "category": "material",
+    "tags": [
+      "ingredient"
+    ],
+    "price": 2,
+    "sellPrice": 1,
+    "edible": true,
+    "cookable": true
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "sword",
+    "name": "Wooden Sword",
+    "desc": "A training weapon. It cuts nothing.",
+    "icon": "sword",
+    "category": "equipment",
+    "price": 25,
+    "equipSlots": [
+      "hand"
+    ]
+  }
+}

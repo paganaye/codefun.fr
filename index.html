@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="/favicon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>codefun.fr - POC île</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #05050a;
+      }
+
+      #boot {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: radial-gradient(circle at 50% 40%, #101a44 0, #05050a 58%);
+        color: #e8eeff;
+        font: 14px system-ui, -apple-system, 'Segoe UI', sans-serif;
+        transition: opacity 240ms ease, visibility 240ms ease;
+      }
+
+      #boot.is-done {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+
+      .boot-card {
+        width: min(360px, 100%);
+        text-align: center;
+      }
+
+      .boot-logo {
+        color: #f5d76e;
+        font-size: 34px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+      }
+
+      .boot-track {
+        height: 8px;
+        margin: 24px 0 8px;
+        overflow: hidden;
+        border: 1px solid #314071;
+        border-radius: 999px;
+        background: #0b1026;
+      }
+
+      .boot-fill {
+        display: block;
+        width: 4%;
+        height: 100%;
+        border-radius: inherit;
+        background: linear-gradient(90deg, #3a5ac0, #f5d76e);
+        transition: width 180ms ease;
+      }
+
+      .boot-label {
+        margin: 0;
+        color: #8ba0e0;
+        font-size: 11px;
+      }
+
+      .boot-detail {
+        min-height: 14px;
+        margin: 4px 0 0;
+        color: #5f75b5;
+        font-size: 10px;
+        visibility: hidden;
+      }
+
+      .boot-detail.is-visible {
+        visibility: visible;
+      }
+
+      .boot-start {
+        display: none;
+        min-height: 38px;
+        margin: 18px auto 0;
+        padding: 0 18px;
+        border: 2px solid #f5d76e;
+        border-radius: 5px;
+        background: #1b2a5e;
+        color: #f5d76e;
+        font: 16px 'Pixel Operator', monospace;
+        cursor: pointer;
+      }
+
+      .boot-start.is-visible {
+        display: inline-flex;
+        align-items: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="boot" role="status" aria-live="polite">
+      <div class="boot-card">
+        <div class="boot-logo">codefun.fr</div>
+        <div class="boot-track"><span id="boot-fill" class="boot-fill"></span></div>
+        <p id="boot-label" class="boot-label">Chargement…</p>
+        <p id="boot-detail" class="boot-detail"></p>
+      </div>
+    </div>
+    <div id="app"></div>
+    <script>
+      ;(() => {
+        let value = 4
+        let done = false
+        const root = document.getElementById('boot')
+        const fill = document.getElementById('boot-fill')
+        const label = document.getElementById('boot-label')
+        const detail = document.getElementById('boot-detail')
+        let detailText = ''
+        let detailFrame = 0
+
+        function render() {
+          if (fill) fill.style.width = Math.max(0, Math.min(100, value)) + '%'
+        }
+
+        function progress(next, text) {
+          if (done) return
+          value = Math.max(value, Number(next) || 0)
+          if (text && label) label.textContent = text
+          render()
+        }
+
+        function paintDetail() {
+          detailFrame = 0
+          if (!detail) return
+          detail.textContent = detailText
+          detail.classList.toggle('is-visible', Boolean(detailText))
+        }
+
+        function setDetail(text) {
+          if (done) return
+          const next = typeof text === 'string' ? text : ''
+          if (next === detailText) return
+          detailText = next
+          if (!detailFrame) detailFrame = window.requestAnimationFrame(paintDetail)
+        }
+
+        function finish() {
+          if (done) return
+          done = true
+          value = 100
+          render()
+          if (label) label.textContent = 'Prêt'
+          if (detailFrame) {
+            window.cancelAnimationFrame(detailFrame)
+            detailFrame = 0
+          }
+          detailText = ''
+          if (detail) {
+            detail.textContent = ''
+            detail.classList.remove('is-visible')
+          }
+          window.setTimeout(() => root?.classList.add('is-done'), 180)
+        }
+
+        window.CodefunBoot = { progress, done: finish, detail: setDetail }
+        render()
+
+        window.setInterval(() => {
+          if (done || value >= 92) return
+          value += Math.max(0.2, (92 - value) * 0.018)
+          render()
+        }, 250)
+      })()
+    </script>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

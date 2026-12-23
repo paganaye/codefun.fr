@@ -1,0 +1,36 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-charset@1",
+    "id": "ball",
+    "name": "Codefun Ball",
+    "frameWidth": 32,
+    "frameHeight": 32,
+    "variants": {
+      "walk-south": {
+        "row": 0,
+        "frames": 3,
+        "fps": 6,
+        "loop": true
+      },
+      "walk-west": {
+        "row": 1,
+        "frames": 3,
+        "fps": 6,
+        "loop": true
+      },
+      "walk-east": {
+        "row": 2,
+        "frames": 3,
+        "fps": 6,
+        "loop": true
+      },
+      "walk-north": {
+        "row": 3,
+        "frames": 3,
+        "fps": 6,
+        "loop": true
+      }
+    }
+  }
+}

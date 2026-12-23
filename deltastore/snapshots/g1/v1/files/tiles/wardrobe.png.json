@@ -1,0 +1,41 @@
+{
+  "revision": 3,
+  "binary": true,
+  "content": {
+    "format": "codefun-tile@1",
+    "id": "wardrobe",
+    "name": "Wardrobe",
+    "source": {
+      "file": "pipoya/tiles/[P]1x2-High-Obstakey.png",
+      "position": "case 6,0"
+    },
+    "kind": "decor",
+    "footprint": [
+      1,
+      1
+    ],
+    "collision": {
+      "x1": 0,
+      "y1": 0,
+      "x2": 32,
+      "y2": 32
+    },
+    "w": 32,
+    "h": 64,
+    "anim": 1,
+    "variants": 3,
+    "orientation": "vertical",
+    "tags": [
+      "indoor"
+    ],
+    "tileCenter": {
+      "x": 16.0,
+      "y": 16
+    },
+    "mapUsages": [
+      {
+        "type": "decor"
+      }
+    ]
+  }
+}

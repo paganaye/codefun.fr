@@ -1,0 +1,24 @@
+{
+  "revision": 2,
+  "content": {
+    "format": "codefun-npc@1",
+    "id": "char3",
+    "kind": "char",
+    "name": "Vesper",
+    "appearance": {
+      "set": "pipoya",
+      "layers": {
+        "00Skin": "male001-01.png",
+        "01Costume": "man-clothes013-student-03.json",
+        "02Eye": "man-eyes008.png",
+        "03Hair": "man-hair013-01.json",
+        "13Shadow": "shadow1.png",
+        "07Cloak": "cloak008-white-coat.json"
+      }
+    },
+    "colors": {
+      "background": "#efeceb",
+      "border": "#835b53"
+    }
+  }
+}

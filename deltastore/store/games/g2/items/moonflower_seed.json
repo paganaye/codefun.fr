@@ -1,0 +1,22 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "moonflower_seed",
+    "name": "Moonflower Seed",
+    "desc": "A small blue seed. Plant it in a free field tile.",
+    "icon": "moonflower",
+    "category": "material",
+    "tags": [
+      "seed"
+    ],
+    "price": 5,
+    "sellPrice": 2,
+    "custom": {
+      "growSeconds": 10,
+      "yield": "moonflower",
+      "plantDecor": "flowers",
+      "plantVariant": 1
+    }
+  }
+}

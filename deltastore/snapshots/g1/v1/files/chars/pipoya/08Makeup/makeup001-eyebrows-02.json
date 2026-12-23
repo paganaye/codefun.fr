@@ -1,0 +1,12 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-char-alias@1",
+    "source": "makeup001-eyebrows-01.png",
+    "geometry": "pipoya",
+    "colormap": {
+      "143,119,114,255": "230,216,108,255",
+      "183,160,153,255": "247,242,166,255"
+    }
+  }
+}

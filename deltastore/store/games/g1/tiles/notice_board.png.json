@@ -1,0 +1,45 @@
+{
+  "revision": 4,
+  "binary": true,
+  "content": {
+    "format": "codefun-tile@1",
+    "id": "notice_board",
+    "name": "Bulletin Board",
+    "source": {
+      "file": "pipoya/tiles/[P]2x2-High-Obstakey.png",
+      "position": "case 0,0"
+    },
+    "kind": "decor",
+    "footprint": [
+      2,
+      1
+    ],
+    "collision": {
+      "x1": 0,
+      "y1": 0,
+      "x2": 64,
+      "y2": 32
+    },
+    "w": 64,
+    "h": 64,
+    "anim": 1,
+    "variants": 1,
+    "orientation": "vertical",
+    "tags": [
+      "outdoor"
+    ],
+    "tileCenter": {
+      "x": 32,
+      "y": 16
+    },
+    "mapUsages": [
+      {
+        "type": "decor"
+      }
+    ],
+    "colors": {
+      "background": "#f0edea",
+      "border": "#9f7748"
+    }
+  }
+}

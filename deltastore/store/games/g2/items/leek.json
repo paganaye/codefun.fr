@@ -1,0 +1,19 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "leek",
+    "name": "Leek",
+    "desc": "A long leek with a mild onion taste.",
+    "icon": "leek",
+    "category": "material",
+    "tags": [
+      "vegetable",
+      "ingredient"
+    ],
+    "price": 3,
+    "sellPrice": 1,
+    "edible": true,
+    "cookable": true
+  }
+}

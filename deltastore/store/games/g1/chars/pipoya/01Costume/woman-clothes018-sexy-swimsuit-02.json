@@ -1,0 +1,13 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-char-alias@1",
+    "source": "woman-clothes018-sexy-swimsuit-01.png",
+    "geometry": "pipoya",
+    "colormap": {
+      "203,55,79,255": "217,217,221,255",
+      "255,68,96,255": "255,255,255,255",
+      "142,38,56,255": "167,167,169,255"
+    }
+  }
+}

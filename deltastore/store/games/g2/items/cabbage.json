@@ -1,0 +1,21 @@
+{
+  "revision": 32,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "cabbage",
+    "name": "Cabbage",
+    "desc": "A tight green cabbage with crisp leaves.",
+    "icon": "cabbage",
+    "category": "material",
+    "tags": [
+      "quest",
+      "edible",
+      "cookable",
+      "fishable"
+    ],
+    "price": 4,
+    "sellPrice": 2,
+    "edible": true,
+    "cookable": true
+  }
+}

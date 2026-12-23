@@ -1,0 +1,9 @@
+{
+  "revision": 1,
+  "binary": true,
+  "content": {
+    "format": "codefun-char-layer@1",
+    "geometry": "oldman",
+    "front": "ears003-rabbit.png"
+  }
+}

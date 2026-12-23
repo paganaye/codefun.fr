@@ -1,0 +1,62 @@
+{
+  "name": "codefun.fr",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "#### 🖥️ DEV ####": "",
+    "compile:i18n": "node scripts/compileEngineI18n.mjs && node scripts/compileI18n.mjs g1 && node scripts/compileI18n.mjs g2",
+    "predev": "pnpm compile:i18n",
+    "dev": "run-p dev:server dev:web",
+    "dev:web": "vite",
+    "open:dev": "xdg-open http://localhost:5173",
+    "dev:server": "node --watch server/index.mjs --pretty-json",
+    "start": "node server/index.mjs",
+    "prebuild": "pnpm compile:i18n",
+    "build": "run-p type-check \"build-only {@}\" --",
+    "preview": "vite preview",
+    "build-only": "vite build",
+    "type-check": "vue-tsc --build",
+    "vitest": "vitest run",
+    "#### 🧪 TEST ####": "",
+    "open:test": "xdg-open https://test.codefun.fr",
+    "push-test": "pnpm build && ssh debian@ganaye.com 'mkdir -p apps/codefun-test/dist apps/codefun-test/server apps/codefun-test/deltastore' && rsync -az --info=progress2 --delete dist/ debian@ganaye.com:apps/codefun-test/dist/ && rsync -az --info=progress2 --delete server/ debian@ganaye.com:apps/codefun-test/server/ && rsync -az --info=progress2 --delete shared/ debian@ganaye.com:apps/codefun-test/shared/ && rsync -az --info=progress2 deltastore/ debian@ganaye.com:apps/codefun-test/deltastore/ && rsync -az --info=progress2 package.json pnpm-lock.yaml pnpm-workspace.yaml debian@ganaye.com:apps/codefun-test/ && ssh debian@ganaye.com 'cd apps/codefun-test && PATH=$HOME/.local/node/bin:$HOME/.local/bin:$PATH pnpm install --frozen-lockfile && sudo systemctl restart codefun-test'",
+    "test:remote": "vite --config vite.test.config.ts",
+    "#### 🚀 PROD ####": "",
+    "open:prod": "xdg-open https://codefun.fr",
+    "push-prod": "pnpm build && rsync -az --info=progress2 --delete dist/ debian@ganaye.com:apps/codefun-main/dist/ && rsync -az --info=progress2 --delete server/ debian@ganaye.com:apps/codefun-main/server/ && rsync -az --info=progress2 --delete shared/ debian@ganaye.com:apps/codefun-main/shared/ && rsync -az --info=progress2 deltastore/ debian@ganaye.com:apps/codefun-main/deltastore/ && rsync -az --info=progress2 package.json pnpm-lock.yaml pnpm-workspace.yaml debian@ganaye.com:apps/codefun-main/ && ssh debian@ganaye.com 'cd apps/codefun-main && PATH=$HOME/.local/node/bin:$HOME/.local/bin:$PATH pnpm install --frozen-lockfile && sudo systemctl restart codefun-main'",
+    "extract:i18n": "pnpm compile:i18n"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/theme-one-dark": "^6.1.3",
+    "@codemirror/view": "^6.44.1",
+    "codemirror": "^6.0.2",
+    "pngjs": "7.0.0",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4",
+    "three": "^0.187.0",
+    "vue": "^3.5.42",
+    "zzfx": "^1.4.0"
+  },
+  "devDependencies": {
+    "@tsconfig/node24": "^24.0.5",
+    "@types/node": "^24.13.4",
+    "@types/three": "0.187.0",
+    "@vitejs/plugin-vue": "^6.0.8",
+    "@vitejs/plugin-vue-jsx": "^5.1.6",
+    "@vue/tsconfig": "^0.9.1",
+    "npm-run-all2": "^9.0.3",
+    "typescript": "~6.0.0",
+    "vite": "^8.2.2",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.3.11"
+  },
+  "engines": {
+    "node": "^22.18.0 || >=24.12.0"
+  },
+  "description": "Jeu persistant 2D au look SNES - POC d'une île"
+}

@@ -1,0 +1,41 @@
+{
+  "revision": 3,
+  "binary": true,
+  "content": {
+    "format": "codefun-tile@1",
+    "id": "overlay_grass4",
+    "name": "Withered Grass",
+    "source": {
+      "file": "pipoya/tiles/[A]Grass4_pipo.png",
+      "position": "case 0,0"
+    },
+    "kind": "ground",
+    "footprint": [
+      1,
+      1
+    ],
+    "layer": "surface",
+    "autotile": "blob47",
+    "collision": false,
+    "w": 32,
+    "h": 32,
+    "anim": 1,
+    "variants": 47,
+    "walkSound": "dirt",
+    "orientation": "horizontal",
+    "walkCost": 1,
+    "tileCenter": {
+      "x": 16,
+      "y": 16
+    },
+    "mapUsages": [
+      {
+        "type": "ground"
+      }
+    ],
+    "colors": {
+      "background": "#eef0eb",
+      "border": "#778f4f"
+    }
+  }
+}

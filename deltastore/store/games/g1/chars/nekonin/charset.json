@@ -1,0 +1,724 @@
+{
+  "revision": 2,
+  "content": {
+    "format": "codefun-charset@1",
+    "id": "nekonin",
+    "name": "Nekonin",
+    "frameWidth": 32,
+    "frameHeight": 32,
+    "variants": {
+      "walk-south": {
+        "row": 0,
+        "frames": 3,
+        "fps": 6,
+        "loop": true
+      },
+      "walk-west": {
+        "row": 1,
+        "frames": 3,
+        "fps": 6,
+        "loop": true
+      },
+      "walk-east": {
+        "row": 2,
+        "frames": 3,
+        "fps": 6,
+        "loop": true
+      },
+      "walk-north": {
+        "row": 3,
+        "frames": 3,
+        "fps": 6,
+        "loop": true
+      }
+    },
+    "colors": {
+      "00Skin": {
+        "base001.png": {
+          "background": "#f0eeeb",
+          "border": "#b9a384"
+        },
+        "base002.png": {
+          "background": "#f1eee9",
+          "border": "#af8c47"
+        },
+        "base003.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "base004.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "base005.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "base006.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "base007.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "base008.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "base009.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "base010.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "base011.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "base012.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "base013.png": {
+          "background": "#f1ede9",
+          "border": "#a6723f"
+        },
+        "base014.png": {
+          "background": "#efedeb",
+          "border": "#7e6b58"
+        },
+        "base015.png": {
+          "background": "#efedeb",
+          "border": "#816f56"
+        },
+        "base016.png": {
+          "background": "#ededed",
+          "border": "#9e9e9e"
+        },
+        "base017.png": {
+          "background": "#ededed",
+          "border": "#9e9e9e"
+        }
+      },
+      "01Costume": {
+        "clothes001-brave.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "clothes002-devil.png": {
+          "background": "#f4eee6",
+          "border": "#b17225"
+        },
+        "clothes003-pants-01.png": {
+          "background": "#ededed",
+          "border": "#757575"
+        },
+        "clothes003-pants-02.json": {
+          "background": "#ededed",
+          "border": "#6b6b6b"
+        },
+        "clothes003-pants-03.json": {
+          "background": "#e9eef1",
+          "border": "#3f7097"
+        },
+        "clothes004-swimsuit-01.png": {
+          "background": "#f4e6e6",
+          "border": "#d94d4e"
+        },
+        "clothes004-swimsuit-02.png": {
+          "background": "#ededed",
+          "border": "#6b6b6b"
+        },
+        "clothes004-swimsuit-03.json": {
+          "background": "#f4f3e6",
+          "border": "#d4c933"
+        },
+        "clothes004-swimsuit-04.json": {
+          "background": "#e9f1ed",
+          "border": "#43b076"
+        }
+      },
+      "02Eye": {
+        "eyes001-01.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "eyes001-02.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "eyes001-03.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "eyes001-04.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "eyes001-05.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "eyes002-01.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "eyes002-02.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "eyes002-03.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "eyes002-04.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "eyes002-05.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "eyes003-01.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "eyes003-02.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "eyes003-03.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "eyes003-04.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "eyes003-05.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "eyes004-01.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "eyes004-02.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "eyes004-03.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "eyes004-04.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "eyes004-05.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "eyes005.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "eyes006.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "eyes007.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        }
+      },
+      "05Hat": {
+        "angel's-ring-01.png": {
+          "background": "#f4f1e6",
+          "border": "#bb9e28"
+        },
+        "devil's-weapon-01.png": {
+          "background": "#ededed",
+          "border": "#6b6b6b"
+        },
+        "devil's-weapon-02.json": {
+          "background": "#ecebef",
+          "border": "#7b77a0"
+        },
+        "devil's-weapon-03.json": {
+          "background": "#f4ebe6",
+          "border": "#b15a25"
+        },
+        "hat001-crown.png": {
+          "background": "#f4f2e6",
+          "border": "#b2a226"
+        },
+        "hat002-devil's-helmet.png": {
+          "background": "#f4eee6",
+          "border": "#b17225"
+        },
+        "hat003-01.png": {
+          "background": "#f4f2e6",
+          "border": "#caaf2b"
+        },
+        "hat003-02.png": {
+          "background": "#ededed",
+          "border": "#707070"
+        },
+        "hat003-03.json": {
+          "background": "#f3e8e9",
+          "border": "#cf394e"
+        },
+        "hat004-pants-01.png": {
+          "background": "#ededed",
+          "border": "#9e9e9e"
+        },
+        "hat004-pants-02.json": {
+          "background": "#ededed",
+          "border": "#707070"
+        },
+        "hat004-pants-03.json": {
+          "background": "#e8eff2",
+          "border": "#5aadd5"
+        },
+        "hat004-pants-04.png": {
+          "background": "#eaf1ef",
+          "border": "#48a494"
+        },
+        "hat005-straw-01.png": {
+          "background": "#f1efea",
+          "border": "#c1aa6d"
+        },
+        "hat005-straw-02.png": {
+          "background": "#f3f0e7",
+          "border": "#dbb553"
+        },
+        "hat006-watermelon-01.png": {
+          "background": "#e6f4ef",
+          "border": "#25b179"
+        },
+        "hat007-pumpkin-01.png": {
+          "background": "#f4eee6",
+          "border": "#ca882b"
+        },
+        "hat007-pumpkin-02.png": {
+          "background": "#f4eee6",
+          "border": "#ca882b"
+        },
+        "hat008-wizard-01.png": {
+          "background": "#ededed",
+          "border": "#6b6b6b"
+        },
+        "hat008-wizard-02.json": {
+          "background": "#f1e6f4",
+          "border": "#b637d5"
+        },
+        "hat009-laurel-01.png": {
+          "background": "#e6f4e6",
+          "border": "#25b125"
+        },
+        "ribbon001-left-01.png": {
+          "background": "#ededed",
+          "border": "#757575"
+        },
+        "ribbon001-left-02.json": {
+          "background": "#ededed",
+          "border": "#6b6b6b"
+        },
+        "ribbon001-left-03.json": {
+          "background": "#f3e7e8",
+          "border": "#b1252c"
+        },
+        "ribbon001-right-01.png": {
+          "background": "#ededed",
+          "border": "#757575"
+        },
+        "ribbon001-right-02.json": {
+          "background": "#ededed",
+          "border": "#6b6b6b"
+        },
+        "ribbon001-right-03.json": {
+          "background": "#f3e7e8",
+          "border": "#b1252c"
+        }
+      },
+      "06Glasses": {
+        "beak-01.png": {
+          "background": "#f4f0e6",
+          "border": "#b18725"
+        },
+        "beak-02.json": {
+          "background": "#ededed",
+          "border": "#6b6b6b"
+        },
+        "eyepatch001-left.png": {
+          "background": "#ededed",
+          "border": "#6b6b6b"
+        },
+        "eyepatch001-right.png": {
+          "background": "#ededed",
+          "border": "#6b6b6b"
+        },
+        "glasses001-01.png": {
+          "background": "#f4e6e6",
+          "border": "#b12525"
+        },
+        "glasses001-02.json": {
+          "background": "#f4e6e6",
+          "border": "#b12525"
+        },
+        "glasses002-01.png": {
+          "background": "#e6f4f4",
+          "border": "#25b1b1"
+        },
+        "glasses002-02.json": {
+          "background": "#e6f4f4",
+          "border": "#25b1b1"
+        },
+        "glasses003.png": {
+          "background": "#ededed",
+          "border": "#6b6b6b"
+        },
+        "snorkel-01.png": {
+          "background": "#eef2e8",
+          "border": "#7aab2b"
+        },
+        "snorkel-02.json": {
+          "background": "#f3e9e8",
+          "border": "#ac342a"
+        },
+        "snorkel-03.json": {
+          "background": "#e6f2f4",
+          "border": "#25a2b1"
+        }
+      },
+      "07Cloak": {
+        "angel's-wings001-01.png": {
+          "background": "#ededed",
+          "border": "#9e9e9e"
+        },
+        "big-wings-01.png": {
+          "background": "#ededed",
+          "border": "#6b6b6b"
+        },
+        "big-wings-02.json": {
+          "background": "#ecebef",
+          "border": "#807ca4"
+        },
+        "big-wings-03.json": {
+          "background": "#efeceb",
+          "border": "#836253"
+        },
+        "butterfly-tie001-01.png": {
+          "background": "#ededed",
+          "border": "#757575"
+        },
+        "butterfly-tie001-02.json": {
+          "background": "#ededed",
+          "border": "#6b6b6b"
+        },
+        "butterfly-tie001-03.json": {
+          "background": "#f3e7e8",
+          "border": "#b1252c"
+        },
+        "cloak001-01.png": {
+          "background": "#ededed",
+          "border": "#9e9e9e"
+        },
+        "cloak001-02.json": {
+          "background": "#ededed",
+          "border": "#6b6b6b"
+        },
+        "cloak001-03.json": {
+          "background": "#e9eef1",
+          "border": "#559bc2"
+        },
+        "cloak002-devil.png": {
+          "background": "#f4eee6",
+          "border": "#b17225"
+        },
+        "collar001.png": {
+          "background": "#f4e6e6",
+          "border": "#b12525"
+        },
+        "collar002-with-bells.png": {
+          "background": "#f4e6e6",
+          "border": "#b12525"
+        },
+        "devil's-wing001-01.png": {
+          "background": "#ededed",
+          "border": "#6b6b6b"
+        },
+        "float001-01.png": {
+          "background": "#f3e8e8",
+          "border": "#ae2828"
+        },
+        "float001-02.json": {
+          "background": "#e6ecf4",
+          "border": "#2563b1"
+        },
+        "float001-03.json": {
+          "background": "#f0f4e6",
+          "border": "#85b125"
+        },
+        "me-le001-01.png": {
+          "background": "#f4f2e6",
+          "border": "#b19e25"
+        },
+        "me-le001-02.json": {
+          "background": "#e6eaf4",
+          "border": "#274fb7"
+        },
+        "me-le001-03.json": {
+          "background": "#f3ede7",
+          "border": "#b06626"
+        },
+        "scarf001-01.png": {
+          "background": "#ededed",
+          "border": "#757575"
+        },
+        "scarf001-02.json": {
+          "background": "#ededed",
+          "border": "#6b6b6b"
+        },
+        "scarf001-03.json": {
+          "background": "#e9eef1",
+          "border": "#3f7097"
+        },
+        "tie001-01.png": {
+          "background": "#ededed",
+          "border": "#757575"
+        },
+        "tie001-02.json": {
+          "background": "#ededed",
+          "border": "#6b6b6b"
+        },
+        "tie001-03.json": {
+          "background": "#e9eef1",
+          "border": "#3f7097"
+        }
+      },
+      "08Makeup": {
+        "makeup001-scar-01.png": {
+          "background": "#f1eaea",
+          "border": "#934943"
+        },
+        "makeup001-scar-02.png": {
+          "background": "#f1eaea",
+          "border": "#934943"
+        },
+        "makeup002-fish.png": {
+          "background": "#ebefef",
+          "border": "#587e7e"
+        },
+        "makeup003-blindfold-01.png": {
+          "background": "#f3e8e9",
+          "border": "#cf394e"
+        },
+        "makeup003-blindfold-02.json": {
+          "background": "#ededed",
+          "border": "#9e9e9e"
+        },
+        "makeup003-blindfold-03.json": {
+          "background": "#ededed",
+          "border": "#6b6b6b"
+        },
+        "makeup004-blush.png": {
+          "background": "#f2e8f2",
+          "border": "#d369d3"
+        }
+      },
+      "09Beard": {
+        "beard001.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        }
+      },
+      "10Ear": {
+        "for-ear-color-adjustement001.png": {
+          "background": "#f2e8f2",
+          "border": "#d369d3"
+        },
+        "for-ear-color-adjustement002.png": {
+          "background": "#f2e8f2",
+          "border": "#d369d3"
+        }
+      },
+      "11Tail": {
+        "bear001.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "bear002.json": {
+          "background": "#efedeb",
+          "border": "#7e6a58"
+        },
+        "bear003.json": {
+          "background": "#f0eeea",
+          "border": "#8c714a"
+        },
+        "bear004.json": {
+          "background": "#efebec",
+          "border": "#a1777d"
+        },
+        "bear005.json": {
+          "background": "#efebec",
+          "border": "#a1777d"
+        },
+        "bob001.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "bob002.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "bob003.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "bob004.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "bob005.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "bob006.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "bob007.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "bob008.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "bob009.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "bob010.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "bob011.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "bob012.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "key001.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "key002.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "key003.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "key004.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "key005.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "key006.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "key007.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "key008.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "key009.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "key010.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "key011.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "key012.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "tail001.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "tail002.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "tail003.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "tail004.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "tail005.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "tail006.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "tail007.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "tail008.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "tail009.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "tail010.json": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "tail011.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        },
+        "tail012.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        }
+      },
+      "13Shadow": {
+        "shadow2.png": {
+          "background": "#efedeb",
+          "border": "#816f55"
+        }
+      }
+    }
+  }
+}

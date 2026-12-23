@@ -1,0 +1,23 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "snowflower_seed",
+    "name": "Snowflower Seed",
+    "desc": "A pale seed that blooms into a white flower.",
+    "icon": "snowflower",
+    "category": "material",
+    "tags": [
+      "seed"
+    ],
+    "price": 6,
+    "sellPrice": 2,
+    "custom": {
+      "growSeconds": 15,
+      "yield": "snowflower",
+      "plantStage": "sprout",
+      "plantDecor": "flowers",
+      "plantVariant": 0
+    }
+  }
+}

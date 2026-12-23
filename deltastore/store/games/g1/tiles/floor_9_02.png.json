@@ -1,0 +1,39 @@
+{
+  "revision": 3,
+  "binary": true,
+  "content": {
+    "format": "codefun-tile@1",
+    "id": "floor_9_02",
+    "name": "Floor 3×3 2",
+    "source": {
+      "file": "pipoya/tiles/[P]9Patch-Floors.png",
+      "position": "case 1,4"
+    },
+    "kind": "ground",
+    "footprint": [
+      1,
+      1
+    ],
+    "collision": false,
+    "w": 32,
+    "h": 32,
+    "anim": 1,
+    "variants": 1,
+    "walkSound": "stone",
+    "orientation": "horizontal",
+    "walkCost": 1,
+    "tileCenter": {
+      "x": 16,
+      "y": 16
+    },
+    "mapUsages": [
+      {
+        "type": "ground"
+      }
+    ],
+    "colors": {
+      "background": "#efedeb",
+      "border": "#b29b8a"
+    }
+  }
+}

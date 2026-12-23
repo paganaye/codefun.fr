@@ -1,0 +1,24 @@
+{
+  "revision": 3,
+  "content": {
+    "format": "codefun-npc@1",
+    "id": "char5",
+    "kind": "char",
+    "name": "NPC 5",
+    "appearance": {
+      "set": "oldman",
+      "layers": {
+        "00Skin": "skeleton-old-man-base001-02.json",
+        "01Costume": "woman-clothes001-general.png",
+        "02Eye": "share-eyes003.json",
+        "03Hair": "woman-hair001-01.png",
+        "13Shadow": "shadow1.png",
+        "11Tail": "tail003-dog.png"
+      }
+    },
+    "colors": {
+      "background": "#efeceb",
+      "border": "#8b6660"
+    }
+  }
+}
