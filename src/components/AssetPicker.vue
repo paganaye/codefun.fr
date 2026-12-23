@@ -21,7 +21,7 @@ const props = withDefaults(defineProps<{
   selectLabel?: string
 }>(), {
   title: 'Choose an asset',
-  help: 'Le même identifiant marche avec play("...").',
+  help: 'The same id works with play("...").',
   filter: 'all',
   selectedId: '',
   selectLabel: 'Use',

@@ -259,7 +259,7 @@ export async function publishGame(id: string, pegi: number): Promise<PublishGame
       body: JSON.stringify({ pegi }),
     })
     if (!response.ok) {
-      let message = `Publication refusée (${response.status}).`
+      let message = `Publishing failed (${response.status}).`
       try {
         const body = (await response.json()) as { error?: unknown }
         if (typeof body?.error === 'string' && body.error.trim()) message = body.error

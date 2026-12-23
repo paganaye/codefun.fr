@@ -358,7 +358,7 @@ export class GameData {
   ): Promise<GameData> {
     const remote = await traceBootPhase('Fetching game data', loadGame(gameId))
     if (!remote && strict) {
-      throw new Error('Serveur indisponible. Recharge la page.')
+      throw new Error('Server unavailable. Reload the page.')
     }
     const map = new GameMap(remote?.map ?? fallbackMap)
     const { grounds, decors } = map.collectTileIds()

@@ -65,7 +65,6 @@ import { type AssetAnchor, type Orientation, type TileCenter } from './anchor'
 import type { DitherMode } from '@/bitmap/quantize'
 import { addItem, createState, removeItem } from './state'
 import { ITEMS, setItems, type ItemStack } from './items'
-import { aPersonne } from './french'
 import { setEngineTranslationCatalog, setGameTranslationCatalog, t, translateText } from './i18n'
 import { Chat } from './ui/chat'
 import { Dialogue } from './ui/dialogue'
@@ -657,7 +656,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       traceBootPhase('Loading game program', GameData.loadProgramFor(gameId).catch(() => null)),
     ])
   if (options.saveId && !loadedSave) {
-    throw new Error('Partie introuvable. Crée une nouvelle partie depuis le menu.')
+    throw new Error('Save not found. Create a new save from the menu.')
   }
   const program: GameScriptProgram = loadedProgram ?? {
     root: gameId,
@@ -785,7 +784,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       targetMap !== gameData.map.data.id &&
       !(await traceBootPhase('Loading saved map', gameData.switchMap(targetMap)))
     ) {
-      throw new Error(`Impossible de reprendre la partie : carte « ${targetMap} » introuvable.`)
+      throw new Error(`Unable to resume the save: map "${targetMap}" not found.`)
     }
     const x = Math.floor(Number(resumePosition.x))
     const y = Math.floor(Number(resumePosition.y))
@@ -965,7 +964,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   ): ScriptHandle {
     const entries = deps.map((dep) => {
       if (!('__codefunVarScope' in dep) || !('__codefunVarName' in dep)) {
-        throw new Error('watch attend des références de variables.')
+        throw new Error('watch expects variable references.')
       }
       const flow = dep as ScriptVarFlow
       return {
@@ -1561,7 +1560,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   function saveName(name: string): string {
     const clean = name.trim()
     if (!clean || clean.length > 80) {
-      throw new Error('save attend un nom de 1 à 80 caractères.')
+      throw new Error('save requires a name of 1 to 80 characters.')
     }
     return clean
   }
@@ -1610,7 +1609,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     const key = saveName(name)
     const entry = savedSlots()[key]
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
-      throw new Error(`Sauvegarde introuvable : ${key}`)
+      throw new Error(`Save not found: ${key}`)
     }
     const snapshot = entry as unknown as Record<string, unknown>
     // Les sauvegardes nommées restent disponibles après un chargement.
@@ -1675,7 +1674,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     }
     playerDirty = true
     const ok = await persistSave(false)
-    if (!ok) throw new Error(`Chargement impossible : ${key}`)
+    if (!ok) throw new Error(`Load failed: ${key}`)
     return true
   }
 
@@ -2091,7 +2090,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   }
   async function setVariable(name: string, value: VarValue, forcedScope?: 'map' | 'player' | 'game'): Promise<void> {
     const scope = forcedScope ?? variableScope(name)
-    if (!scope) throw new Error(`Variable inconnue : ${name}`)
+    if (!scope) throw new Error(`Unknown variable: ${name}`)
     if (scope === 'map') {
       await commitInstancePatch({ maps: { [map.data.id]: { vars: { [name]: value } } } })
       return
@@ -2146,7 +2145,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   async function writeWorldVar(worldId: string, name: string, value: VarValue): Promise<void> {
     const record = worldVars.get(worldId)
     if (!record || !Object.prototype.hasOwnProperty.call(record, name)) {
-      throw new Error(`Variable inconnue : ${name}`)
+      throw new Error(`Unknown variable: ${name}`)
     }
     if (worldId === gameId) {
       await commitInstancePatch({ gamevars: { [name]: value } })
@@ -2163,24 +2162,24 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     if (scope === 'game') {
       const record = worldVars.get(gameId)
       if (!record || !Object.prototype.hasOwnProperty.call(record, name)) {
-        throw new Error(`Variable inconnue : game.${name}`)
+        throw new Error(`Unknown variable: game.${name}`)
       }
       return record[name] as ScriptValue | TileRef
     }
     if (scope === 'map') {
       if (!Object.prototype.hasOwnProperty.call(mapVars, name)) {
-        throw new Error(`Variable inconnue : map.${name}`)
+        throw new Error(`Unknown variable: map.${name}`)
       }
       return mapVars[name] as ScriptValue | TileRef
     }
     if (scope === 'player') {
       if (!Object.prototype.hasOwnProperty.call(playerVars, name)) {
-        throw new Error(`Variable inconnue : player.${name}`)
+        throw new Error(`Unknown variable: player.${name}`)
       }
       return playerVars[name] as ScriptValue | TileRef
     }
     const found = findUnqualifiedVar(worldId, name)
-    if (!found) throw new Error(`Variable inconnue : ${name}`)
+    if (!found) throw new Error(`Unknown variable: ${name}`)
     if (found.kind === 'world') {
       const record = worldVars.get(found.worldId)!
       return record[name] as ScriptValue | TileRef
@@ -2204,7 +2203,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       return
     }
     const found = findUnqualifiedVar(worldId, name)
-    if (!found) throw new Error(`Variable inconnue : ${name}`)
+    if (!found) throw new Error(`Unknown variable: ${name}`)
     if (found.kind === 'world') {
       await writeWorldVar(found.worldId, name, value as VarValue)
     } else if (found.kind === 'map') {
@@ -2224,10 +2223,10 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     name: string,
   ): ScriptValue | TileRef | undefined {
     const target = libraryAliasTarget(worldId, alias)
-    if (!target) throw new Error(`Librairie inconnue : ${alias}`)
+    if (!target) throw new Error(`Unknown library: ${alias}`)
     const record = worldVars.get(target)
     if (!record || !Object.prototype.hasOwnProperty.call(record, name)) {
-      throw new Error(`Variable inconnue : ${alias}.${name}`)
+      throw new Error(`Unknown variable: ${alias}.${name}`)
     }
     return record[name] as ScriptValue | TileRef
   }
@@ -2239,7 +2238,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     value: ScriptValue | TileRef,
   ): Promise<void> {
     const target = libraryAliasTarget(worldId, alias)
-    if (!target) throw new Error(`Librairie inconnue : ${alias}`)
+    if (!target) throw new Error(`Unknown library: ${alias}`)
     await writeWorldVar(target, name, value as VarValue)
   }
 
@@ -2259,7 +2258,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     fn: import('./scriptLanguage').ScriptFunction,
   ): void {
     const target = libraryAliasTarget(worldId, alias)
-    if (!target) throw new Error(`Librairie inconnue : ${alias}`)
+    if (!target) throw new Error(`Unknown library: ${alias}`)
     scriptRunner.setFunctionOverride(target, name, fn)
   }
 
@@ -2345,7 +2344,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       showCompileErrors()
       void runMapEntryHooks().catch((error) => {
         if (error instanceof ScriptContextCancelled) return
-        reportScriptError(`entrée de la carte ${mapId}`, error)
+        reportScriptError(`entering map ${mapId}`, error)
       })
       selectedTile = null
       updateSelection()
@@ -3155,8 +3154,8 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     y: number,
     options: { floor?: number; face?: string } = {},
   ): void {
-    if (visual.path) visual.finishPath(new Error('PNJ téléporté'))
-    if (visual.stepAway) visual.finishStepAway(new Error('PNJ téléporté'))
+    if (visual.path) visual.finishPath(new Error('NPC teleported'))
+    if (visual.stepAway) visual.finishStepAway(new Error('NPC teleported'))
     const nextX = Math.round(x)
     const nextY = Math.round(y)
     if (!map.isInside(nextX, nextY)) return
@@ -3300,8 +3299,8 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
         game3d.setRemotePlayerTilt(visual.id, visual.tilt)
       },
       remove: () => {
-        if (visual.path) visual.finishPath(new Error('PNJ retiré'))
-        if (visual.stepAway) visual.finishStepAway(new Error('PNJ retiré'))
+        if (visual.path) visual.finishPath(new Error('NPC removed'))
+        if (visual.stepAway) visual.finishStepAway(new Error('NPC removed'))
         visual.movementRun += 1
         visual.interactionRun += 1
         npcVisuals.delete(visual.id)
@@ -3540,7 +3539,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
         case 'surface':
           return map.surfaceAt(tile.x, tile.y, tile.floor) ?? ''
         default:
-          throw new Error(`Propriété tile inconnue en lecture : ${property}`)
+          throw new Error(`Unknown tile property for read: ${property}`)
       }
     },
     setTileProperty: async (
@@ -3553,7 +3552,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       const current = currentTileOverride(mapId, key)
       if (property === 'variant') {
         if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
-          throw new Error('tile.variant doit être un entier positif ou nul.')
+          throw new Error('tile.variant must be a non-negative integer.')
         }
         await commitTileOverride(mapId, key, setTileOverrideValue(current, 'variant', value))
         return
@@ -3567,7 +3566,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
         } else if (value && typeof value === 'object' && '__codefunAsset' in value) {
           decor = (value as ScriptAsset).id
         } else {
-          throw new Error('tile.decor doit être un asset de décor ou null.')
+          throw new Error('tile.decor must be a decor asset or null.')
         }
         await commitTileOverride(mapId, key, setTileOverrideValue(current, 'decor', decor))
         return
@@ -3580,7 +3579,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
               ? value.trim() || null
               : null
         if (value !== null && value !== '' && typeof value !== 'string') {
-          throw new Error('tile.decorTint attend une couleur CSS ou null.')
+          throw new Error('tile.decorTint expects a CSS color or null.')
         }
         await commitTileOverride(mapId, key, setTileOverrideValue(current, 'decorTint', tint))
         return
@@ -3589,7 +3588,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
         const flip =
           value === 'x' || value === 'y' || value === 'xy' ? value : null
         if (value !== null && value !== '' && value !== false && flip === null) {
-          throw new Error('tile.decorFlip attend "x", "y", "xy" ou null.')
+          throw new Error('tile.decorFlip expects "x", "y", "xy" or null.')
         }
         await commitTileOverride(mapId, key, setTileOverrideValue(current, 'decorFlip', flip))
         return
@@ -3603,17 +3602,17 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
             const coordinate = raw[axis]
             if (coordinate === undefined || coordinate === null) continue
             if (typeof coordinate !== 'number' || !Number.isFinite(coordinate)) {
-              throw new Error('tile.decorOffset attend des nombres finis.')
+              throw new Error('tile.decorOffset expects finite numbers.')
             }
             offset[axis] = coordinate
           }
         } else if (value !== null) {
-          throw new Error('tile.decorOffset attend { x, y, z } ou null.')
+          throw new Error('tile.decorOffset expects { x, y, z } or null.')
         }
         await commitTileOverride(mapId, key, setTileOverrideValue(current, 'decorOffset', offset))
         return
       }
-      throw new Error(`Propriété tile inconnue : ${property}`)
+      throw new Error(`Unknown tile property: ${property}`)
     },
     getTileData: (tile: TileRef, key: string): ScriptValue | null =>
       (map.getInstanceData(tile.x, tile.y, tile.floor, key) as ScriptValue | undefined) ?? null,
@@ -3905,14 +3904,14 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       scope?: 'game' | 'player' | 'map',
     ): Promise<void> => {
       if ((scope === undefined || scope === 'map') && map.namedTile(name)) {
-        throw new Error(`Constante non modifiable : ${name}.`)
+        throw new Error(`Cannot modify constant: ${name}.`)
       }
       if (scope === 'player' && (name === 'x' || name === 'y' || name === 'floor')) {
         ; (scriptPlayer as unknown as Record<string, unknown>)[name] = Number(value)
         return
       }
       if (scope === 'player' && name === 'map') {
-        throw new Error('player.map est en lecture seule. Utilise teleport().')
+        throw new Error('player.map is read-only. Use teleport().')
       }
       if (scope === 'player' && (name === 'face' || name === 'facing')) {
         scriptPlayer.face = String(value)
@@ -3953,7 +3952,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     complete: (n: number): void => {
       const index = Math.round(n) - 1
       if (!Number.isInteger(index) || index < 0) {
-        throw new Error('complete attend un numéro de niveau positif.')
+        throw new Error('complete expects a positive level number.')
       }
       const current = Array.isArray(playerVars.niveauxTermines) ? playerVars.niveauxTermines : []
       const next = [...current]
@@ -4210,7 +4209,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       await scriptRunner.runHook('on_event', playerEventRuntime(), [])
     } catch (error) {
       if (!(error instanceof ScriptContextCancelled)) {
-        reportScriptError('événement joueur', error)
+        reportScriptError('player event', error)
       }
     } finally {
       currentEventResolvers = null
@@ -4248,7 +4247,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     .then(() => runMapEntryHooks())
     .catch((error) => {
       if (error instanceof ScriptContextCancelled) return
-      reportScriptError('entrée du jeu', error)
+      reportScriptError('game entry', error)
     })
 
   /** Évite de spammer la console et le panneau à chaque frame. */
@@ -4262,8 +4261,8 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     options.onScriptLog?.({ level: 'error', message: `${context}: ${message}` })
     hud.showScriptError(
       canEdit
-        ? `Erreur de script - ${context}\n${message}`
-        : 'Un script du jeu a un problème.\nPréviens le créateur.',
+        ? `Script error - ${context}\n${message}`
+        : 'A game script has a problem.\nTell the creator.',
     )
   }
 
@@ -4275,8 +4274,8 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     }
     hud.showScriptError(
       canEdit
-        ? `Erreur de script\n${errors.join('\n\n')}`
-        : 'Un script du jeu a un problème.\nPréviens le créateur.',
+        ? `Script error\n${errors.join('\n\n')}`
+        : 'A game script has a problem.\nTell the creator.',
     )
   }
 
@@ -4651,7 +4650,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
           .catch((error: unknown) => {
             if (error instanceof ScriptContextCancelled) return
             reportScriptError(
-              `dialogue PNJ ${visual.displayName}`,
+              `NPC dialogue ${visual.displayName}`,
               error,
               visual.interact,
             )
@@ -4660,7 +4659,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       } catch (error) {
         if (!(error instanceof ScriptContextCancelled)) {
           reportScriptError(
-            `dialogue PNJ ${visual.displayName}`,
+            `NPC dialogue ${visual.displayName}`,
             error,
             visual.interact,
           )
@@ -5675,7 +5674,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     void scriptRunner.runFunction('escape_menu', api)
       .catch((error) => {
         if (!(error instanceof ScriptContextCancelled)) {
-          reportScriptError('menu Échap', error)
+          reportScriptError('Escape menu', error)
         }
       })
       .finally(() => {
@@ -5815,7 +5814,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     promptNpcId = nextPromptNpcId
     hud.setPrompt(
       interactVisual
-        ? `(espace) ${interactVisual.action} ${interactVisual.hostile ? interactVisual.displayName : aPersonne(interactVisual.displayName)}`
+        ? `(space) ${interactVisual.action} ${interactVisual.hostile ? interactVisual.displayName : `to ${interactVisual.displayName}`}`
         : null,
     )
     hud.update(dt)

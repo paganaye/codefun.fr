@@ -8773,7 +8773,7 @@ onBeforeUnmount(() => {
       :open="scriptItemPickerOpen"
       :items="scriptItemOptions"
       title="Choose an item"
-      help="L'identifiant est utilisé dans give, take et has."
+      help="The id is used in give, take and has."
       @select="chooseScriptItem"
       @close="closeScriptItemPicker"
     />

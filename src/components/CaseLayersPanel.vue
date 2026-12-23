@@ -861,7 +861,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
             class="tile-var-value"
             :value="formatStartVarValue(key)"
             placeholder="—"
-            title="Valeur source de la carte"
+            title="Map start value"
             @change="changeTileStartVar(key, $event)"
           />
           <span class="tile-var-current">

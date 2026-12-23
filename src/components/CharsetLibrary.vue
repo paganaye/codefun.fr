@@ -28,8 +28,8 @@ interface SizeOption {
 
 const SIZE_OPTIONS: SizeOption[] = [
   { value: '32x32', label: '32x32 normal', width: 32, height: 32 },
-  { value: '32x64', label: '32x64 double hauteur', width: 32, height: 64 },
-  { value: '64x64', label: '64x64 double taille', width: 64, height: 64 },
+  { value: '32x64', label: '32x64 double height', width: 32, height: 64 },
+  { value: '64x64', label: '64x64 double size', width: 64, height: 64 },
 ]
 
 const ANIMATION_OPTIONS = [
@@ -96,7 +96,7 @@ async function confirmDelete(): Promise<void> {
   try {
     const deleted = await GameData.deleteCharsetFor(props.gameId ?? '', target.id)
     if (!deleted) {
-      deleteError.value = 'Suppression refusée ou serveur indisponible.'
+      deleteError.value = 'Delete refused or server unavailable.'
       deleteTarget.value = null
       return
     }
@@ -115,11 +115,11 @@ async function submitCreate(): Promise<void> {
   const size = SIZE_OPTIONS.find((option) => option.value === createSize.value) ?? SIZE_OPTIONS[0]!
   const animation = ANIMATION_OPTIONS.find((option) => option.value === createAnimation.value) ?? ANIMATION_OPTIONS[1]
   if (!name) {
-    createError.value = 'Nom requis.'
+    createError.value = 'Name is required.'
     return
   }
   if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(id)) {
-    createError.value = 'Nom invalide : utilisez des lettres ou des chiffres.'
+    createError.value = 'Invalid name: use letters or digits.'
     return
   }
   creating.value = true
@@ -132,7 +132,7 @@ async function submitCreate(): Promise<void> {
       animationFrames: animation.frames,
     })
     if (!saved) {
-      createError.value = 'Création refusée : identifiant déjà utilisé ou serveur indisponible.'
+      createError.value = 'Create refused: id already in use or server unavailable.'
       return
     }
     createOpen.value = false

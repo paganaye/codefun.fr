@@ -337,10 +337,10 @@ onMounted(async () => {
 
     <ConfirmDialog
       :open="Boolean(deleteTarget)"
-      title="Supprimer l'objet ?"
-      :message="deleteTarget ? `L'objet « ${deleteTarget.name || deleteTarget.id} » sera supprimé définitivement.` : ''"
-      confirm-label="Supprimer"
-      cancel-label="Annuler"
+      title="Delete item?"
+      :message="deleteTarget ? `The item “${deleteTarget.name || deleteTarget.id}” will be permanently deleted.` : ''"
+      confirm-label="Delete"
+      cancel-label="Cancel"
       danger
       @confirm="confirmDelete"
       @cancel="deleteTarget = null"

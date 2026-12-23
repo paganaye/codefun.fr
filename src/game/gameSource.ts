@@ -29,12 +29,12 @@ function parseFunctions(cleaned: string): { script?: string; error?: string } {
   try {
     file = parseJsStrict(cleaned)
   } catch (error) {
-    return { error: `Erreur de syntaxe : ${error instanceof Error ? error.message : String(error)}` }
+    return { error: `Syntax error: ${error instanceof Error ? error.message : String(error)}` }
   }
   const invalid = findInvalidStatement(file.statements)
   if (invalid) {
     const line = invalid.span ? lineAt(cleaned, invalid.span.start) : 1
-    return { error: `Ligne ${line} : ${(invalid as { text?: string }).text ?? 'ligne invalide'}` }
+    return { error: `Line ${line}: ${(invalid as { text?: string }).text ?? 'invalid line'}` }
   }
 
   const root: Statement[] = []
@@ -44,7 +44,7 @@ function parseFunctions(cleaned: string): { script?: string; error?: string } {
     if (!printed) continue
     if (statement.kind !== 'FunctionDeclaration') {
       const line = statement.span ? lineAt(cleaned, statement.span.start) : 1
-      return { error: `Ligne ${line} : Code à la racine interdit : ${printed}` }
+      return { error: `Line ${line}: top-level code is not allowed: ${printed}` }
     }
     root.push(statement)
   }
@@ -53,10 +53,10 @@ function parseFunctions(cleaned: string): { script?: string; error?: string } {
 
 /** Parse l'éditeur Jeu : uniquement des variables de jeu et des fonctions. */
 export function parseGameSource(source: string, reserved?: RootNames): GameSourceResult {
-  const extracted = extractRootVars(source, 'jeu')
+  const extracted = extractRootVars(source, 'game')
   if (extracted.error) return { error: extracted.error }
   const constant = extracted.declarations.find((declaration) => declaration.kind === 'const')
-  if (constant) return { error: `Ligne ${constant.line} : const non pris en charge dans l’éditeur Jeu.` }
+  if (constant) return { error: `Line ${constant.line}: const is not supported in the Game editor.` }
   const collision = rootCollision(extracted.declarations, reserved, { player: 'player', map: 'map' })
   if (collision) return { error: collision }
   const parsed = parseFunctions(extracted.source)
@@ -69,13 +69,13 @@ export function parseUserSource(source: string, reserved?: RootNames): UserSourc
   const extracted = extractRootVars(source, 'player')
   if (extracted.error) return { error: extracted.error }
   const constant = extracted.declarations.find((declaration) => declaration.kind === 'const')
-  if (constant) return { error: `Ligne ${constant.line} : const non pris en charge dans l’éditeur Joueur.` }
+  if (constant) return { error: `Line ${constant.line}: const is not supported in the Player editor.` }
   const collision = rootCollision(extracted.declarations, reserved, { game: 'game', map: 'map' })
   if (collision) return { error: collision }
   const parsed = parseFunctions(extracted.source)
   if (parsed.error) return { error: parsed.error }
   if (parsed.script?.trim()) {
-    return { error: 'Ligne 1 : les fonctions ne sont pas autorisées dans l’éditeur Joueur.' }
+    return { error: 'Line 1: functions are not allowed in the Player editor.' }
   }
   return { value: { playervars: extracted.vars } }
 }

@@ -107,7 +107,7 @@ function sendText(res, status, text) {
 /** Décode le PNG (data URL) envoyé avec les métadonnées d'un asset. */
 function pngFromDataUrl(value) {
   const match = typeof value === 'string' ? /^data:image\/png;base64,(.+)$/.exec(value) : null
-  if (!match) throw new ValidationError('PNG attendu en data URL')
+  if (!match) throw new ValidationError('PNG data URL expected')
   return Buffer.from(match[1], 'base64')
 }
 
@@ -117,7 +117,7 @@ async function readRawBody(req, maxSize) {
   for await (const chunk of req) {
     size += chunk.length
     if (size > maxSize) {
-      const error = new Error('corps de requête trop volumineux')
+      const error = new Error('request body too large')
       error.status = 413
       throw error
     }
@@ -132,7 +132,7 @@ async function readBody(req, maxBytes = MAX_BODY) {
   for await (const chunk of req) {
     size += chunk.length
     if (size > maxBytes) {
-      const error = new Error('corps de requête trop volumineux')
+      const error = new Error('request body too large')
       error.status = 413
       throw error
     }
@@ -142,7 +142,7 @@ async function readBody(req, maxBytes = MAX_BODY) {
   try {
     return JSON.parse(Buffer.concat(chunks).toString('utf8'))
   } catch {
-    const error = new Error('JSON invalide')
+    const error = new Error('invalid JSON')
     error.status = 400
     throw error
   }
@@ -205,7 +205,7 @@ export function createApp({
         res.destroy()
         return
       }
-      sendJson(res, status, { error: error.message || 'erreur interne' })
+      sendJson(res, status, { error: error.message || 'internal error' })
     }
   }
 }
@@ -279,14 +279,14 @@ async function handleApi(
       const targetGameId = gameIdForVersionedRead(pathname, url)
       if (targetGameId) {
         const game = await store.readGame(targetGameId).catch(() => null)
-        if (!game) return sendJson(res, 404, { error: 'jeu introuvable' })
+        if (!game) return sendJson(res, 404, { error: 'game not found' })
         const publication = await store.getPublication(targetGameId)
         if (!canPlayGame(game, player, publication)) {
-          return sendJson(res, 403, { error: 'jeu non publié' })
+          return sendJson(res, 403, { error: 'game not published' })
         }
         const view = await store.createPublishedView(targetGameId, requestedVersion)
         if (!view) {
-          return sendJson(res, 404, { error: `version publiée introuvable : ${requestedVersion}` })
+          return sendJson(res, 404, { error: `published version not found: ${requestedVersion}` })
         }
         store = new GameStore(view)
         assets = new GameAssetStore(store)
@@ -298,7 +298,7 @@ async function handleApi(
   if (deltastore && pathname.startsWith('/api/deltastore/')) {
     const localDev = isLocalDevRequest(req) && isLoopbackSocket(req)
     if (!player && !localDev) {
-      return sendJson(res, 401, { error: 'token requis' })
+      return sendJson(res, 401, { error: 'token required' })
     }
     if (!player) {
       const actor = { type: 'local-dev' }
@@ -332,19 +332,19 @@ async function handleApi(
   }
 
   if (pathname === '/api/me') {
-    if (!player) return sendJson(res, 401, { error: 'token requis' })
+    if (!player) return sendJson(res, 401, { error: 'token required' })
     if (req.method === 'GET') return sendJson(res, 200, { player: publicPlayer(player) })
     if (req.method === 'PUT') {
       const body = await readBody(req)
       const updated = await players.update(player.uid, body)
-      if (!updated) return sendJson(res, 404, { error: 'utilisateur introuvable' })
+      if (!updated) return sendJson(res, 404, { error: 'user not found' })
       return sendJson(res, 200, { player: publicPlayer(updated) })
     }
     return methodNotAllowed(res, 'GET, PUT')
   }
 
   if (saves && pathname === '/api/saves') {
-    if (!player) return sendJson(res, 401, { error: 'token requis' })
+    if (!player) return sendJson(res, 401, { error: 'token required' })
     if (req.method === 'GET') {
       return sendJson(res, 200, { saves: await saves.listForPlayer(player.uid) })
     }
@@ -355,7 +355,7 @@ async function handleApi(
       if (game) {
         const publication = await store.getPublication(gameId)
         if (!canPlayGame(game, player, publication)) {
-          return sendJson(res, 403, { error: 'jeu non publié' })
+          return sendJson(res, 403, { error: 'game not published' })
         }
       }
       const created = await saves.create(gameId, player.uid)
@@ -366,12 +366,12 @@ async function handleApi(
 
   const saveSectionMatch = pathname.match(/^\/api\/saves\/([^/]+)\/player$/)
   if (saves && saveSectionMatch) {
-    if (!player) return sendJson(res, 401, { error: 'token requis' })
+    if (!player) return sendJson(res, 401, { error: 'token required' })
     if (req.method !== 'PATCH') return methodNotAllowed(res, 'PATCH')
     const saveId = decodeURIComponent(saveSectionMatch[1])
     const body = await readBody(req)
     const saved = await saves.patchPlayer(saveId, player.uid, body?.playervars)
-    if (!saved) return sendJson(res, 404, { error: 'partie introuvable' })
+    if (!saved) return sendJson(res, 404, { error: 'save not found' })
     return sendJson(res, 200, {
       ok: true,
       revision: saved.revision,
@@ -382,14 +382,14 @@ async function handleApi(
 
   const instanceMatch = pathname.match(/^\/api\/saves\/([^/]+)\/instance$/)
   if (saves && instanceMatch) {
-    if (!player) return sendJson(res, 401, { error: 'token requis' })
+    if (!player) return sendJson(res, 401, { error: 'token required' })
     if (req.method !== 'PATCH') return methodNotAllowed(res, 'PATCH')
     const saveId = decodeURIComponent(instanceMatch[1])
     const body = await readBody(req)
     const batchId = typeof body?.batchId === 'string' ? body.batchId : ''
-    if (!batchId) return sendJson(res, 400, { error: 'batchId requis' })
+    if (!batchId) return sendJson(res, 400, { error: 'batchId required' })
     const saved = await saves.applyInstancePatch(saveId, player.uid, body?.patch)
-    if (!saved) return sendJson(res, 404, { error: 'partie introuvable' })
+    if (!saved) return sendJson(res, 404, { error: 'save not found' })
     notifyInstancePatch?.({
       saveId,
       game: saved.game,
@@ -409,18 +409,18 @@ async function handleApi(
 
   const saveMatch = pathname.match(/^\/api\/saves\/([^/]+)$/)
   if (saves && saveMatch) {
-    if (!player) return sendJson(res, 401, { error: 'token requis' })
+    if (!player) return sendJson(res, 401, { error: 'token required' })
     const saveId = decodeURIComponent(saveMatch[1])
     if (req.method === 'GET') {
       await saves.join(saveId, player.uid)
       const view = await saves.view(saveId, player.uid)
-      if (!view) return sendJson(res, 404, { error: 'partie introuvable' })
+      if (!view) return sendJson(res, 404, { error: 'save not found' })
       return sendJson(res, 200, { save: view })
     }
     if (req.method === 'PUT') {
       const body = await readBody(req)
       const saved = await saves.save(saveId, player.uid, body)
-      if (!saved) return sendJson(res, 404, { error: 'partie introuvable' })
+      if (!saved) return sendJson(res, 404, { error: 'save not found' })
       if (saved.replace) {
         notifyInstancePatch?.({
           saveId,
@@ -456,12 +456,12 @@ async function handleApi(
   const charsetsMatch = pathname.match(/^\/api\/games\/([^/]+)\/charsets$/)
   if (charsetsMatch) {
     if (req.method !== 'POST') return methodNotAllowed(res, 'POST')
-    if (!player) return sendJson(res, 401, { error: 'token requis' })
+    if (!player) return sendJson(res, 401, { error: 'token required' })
     const gameId = decodeGameId(charsetsMatch[1])
     const found = await store.get(gameId)
-    if (!found) return sendJson(res, 404, { error: 'jeu introuvable' })
+    if (!found) return sendJson(res, 404, { error: 'game not found' })
     if (!canEditGame(found.game, player)) {
-      return sendJson(res, 403, { error: 'jeu non modifiable' })
+      return sendJson(res, 403, { error: 'game not editable' })
     }
     const body = await readBody(req)
     const charsetId = typeof body?.id === 'string' ? body.id.trim() : ''
@@ -470,20 +470,20 @@ async function handleApi(
     const frameHeight = Number(body?.frameHeight)
     const animationFrames = body?.animationFrames === undefined ? 3 : Number(body.animationFrames)
     if (!CHAR_SET.test(charsetId)) {
-      return sendJson(res, 400, { error: 'identifiant de charset invalide' })
+      return sendJson(res, 400, { error: 'invalid charset id' })
     }
-    if (!name) return sendJson(res, 400, { error: 'nom de charset requis' })
+    if (!name) return sendJson(res, 400, { error: 'charset name required' })
     if (!Number.isInteger(frameWidth) || !Number.isInteger(frameHeight) ||
       frameWidth < 8 || frameWidth > 128 || frameHeight < 8 || frameHeight > 128) {
-      return sendJson(res, 400, { error: 'dimensions de charset invalides' })
+      return sendJson(res, 400, { error: 'invalid charset dimensions' })
     }
     if (!Number.isInteger(animationFrames) || animationFrames < 1 || animationFrames > 8) {
-      return sendJson(res, 400, { error: 'nombre de frames invalide' })
+      return sendJson(res, 400, { error: 'invalid frame count' })
     }
     const delta = store.deltaStore
     for (const worldId of await store.gameChain(gameId)) {
       if (await delta.exists(`games/${worldId}/chars/${charsetId}`)) {
-        return sendJson(res, 409, { error: 'ce charset existe déjà' })
+        return sendJson(res, 409, { error: 'charset already exists' })
       }
     }
     const ownerUid = found.game.ownerUid ?? found.game.ownerPuid
@@ -523,26 +523,26 @@ async function handleApi(
   const charsetDeleteMatch = pathname.match(/^\/api\/games\/([^/]+)\/charsets\/([^/]+)$/)
   if (charsetDeleteMatch) {
     if (req.method !== 'DELETE') return methodNotAllowed(res, 'DELETE')
-    if (!player) return sendJson(res, 401, { error: 'token requis' })
+    if (!player) return sendJson(res, 401, { error: 'token required' })
     const gameId = decodeGameId(charsetDeleteMatch[1])
     let charsetId
     try {
       charsetId = decodeURIComponent(charsetDeleteMatch[2])
     } catch {
-      return sendJson(res, 400, { error: 'identifiant de charset invalide' })
+      return sendJson(res, 400, { error: 'invalid charset id' })
     }
     if (!CHAR_SET.test(charsetId)) {
-      return sendJson(res, 400, { error: 'identifiant de charset invalide' })
+      return sendJson(res, 400, { error: 'invalid charset id' })
     }
     const found = await store.get(gameId)
-    if (!found) return sendJson(res, 404, { error: 'jeu introuvable' })
+    if (!found) return sendJson(res, 404, { error: 'game not found' })
     if (!canEditGame(found.game, player)) {
-      return sendJson(res, 403, { error: 'jeu non modifiable' })
+      return sendJson(res, 403, { error: 'game not editable' })
     }
     try {
       await store.deltaStore.removeTree(`games/${gameId}/chars/${charsetId}`)
     } catch (error) {
-      if (error.code === 'not_found') return sendJson(res, 404, { error: 'charset introuvable' })
+      if (error.code === 'not_found') return sendJson(res, 404, { error: 'charset not found' })
       throw error
     }
     return sendJson(res, 200, { ok: true, id: charsetId })
@@ -554,7 +554,7 @@ async function handleApi(
     try {
       relative = decodeURIComponent(charFileMatch[1])
     } catch {
-      throw new ValidationError('chemin de personnage invalide')
+      throw new ValidationError('invalid character path')
     }
     const segments = relative.split('/')
     const valid =
@@ -564,7 +564,7 @@ async function handleApi(
       !CHARS_SKIPPED.has(segments[1]) &&
       (relative.endsWith('.png') || relative.endsWith('.json')) &&
       !relative.includes('\0')
-    if (!valid) return sendJson(res, 404, { error: 'fichier introuvable' })
+    if (!valid) return sendJson(res, 404, { error: 'file not found' })
 
     const gameId = decodeGameId(url.searchParams.get('game') ?? 'g2')
     const delta = store.deltaStore
@@ -578,7 +578,7 @@ async function handleApi(
           res.end()
           return
         }
-        return sendJson(res, 404, { error: 'fichier introuvable' })
+        return sendJson(res, 404, { error: 'file not found' })
       }
       res.writeHead(200, {
         'content-type': MIME[extname(relative).toLowerCase()] ?? 'application/octet-stream',
@@ -592,12 +592,12 @@ async function handleApi(
     }
 
     if (req.method !== 'PUT') return methodNotAllowed(res, 'GET, HEAD, PUT')
-    if (!player) return sendJson(res, 401, { error: 'token requis' })
+    if (!player) return sendJson(res, 401, { error: 'token required' })
     const found = await store.get(gameId)
-    if (!found) return sendJson(res, 404, { error: 'jeu introuvable' })
+    if (!found) return sendJson(res, 404, { error: 'game not found' })
     const ownerUid = found.game.ownerUid ?? found.game.ownerPuid
     if (ownerUid !== player.uid && player.role !== 'god') {
-      return sendJson(res, 403, { error: 'jeu non modifiable' })
+      return sendJson(res, 403, { error: 'game not editable' })
     }
 
     if (relative.endsWith('.meta.json')) {
@@ -606,13 +606,13 @@ async function handleApi(
       try {
         parsed = JSON.parse(body.toString('utf8'))
       } catch {
-        throw new ValidationError('métadonnées de peau invalides')
+        throw new ValidationError('invalid skin metadata')
       }
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        throw new ValidationError('métadonnées de peau invalides')
+        throw new ValidationError('invalid skin metadata')
       }
       if (parsed.format !== 'codefun-char-skin@1') {
-        throw new ValidationError('format de métadonnées de peau invalide')
+        throw new ValidationError('invalid skin metadata format')
       }
       const clean = { format: 'codefun-char-skin@1' }
       if (parsed.exclusionZone === null) {
@@ -629,7 +629,7 @@ async function handleApi(
           const y2 = Math.max(zone.y1, zone.y2)
           clean.exclusionZone = { x1, y1, x2, y2 }
         } else {
-          throw new ValidationError('zone d’exclusion invalide')
+          throw new ValidationError('invalid exclusion zone')
         }
       }
       if (parsed.tileCenter === null) {
@@ -650,7 +650,7 @@ async function handleApi(
       try {
         parsed = JSON.parse(body.toString('utf8'))
       } catch {
-        throw new ValidationError('JSON de personnage invalide')
+        throw new ValidationError('invalid character JSON')
       }
       await delta.setJson(targetPath, parsed)
       try {
@@ -663,7 +663,7 @@ async function handleApi(
 
     const body = await readPngBody(req)
     const dimensions = pngBufferSize(body)
-    if (!dimensions) throw new ValidationError('PNG invalide')
+    if (!dimensions) throw new ValidationError('invalid PNG')
     if (url.searchParams.get('create') === '1') {
       let setFound = false
       for (const worldId of await store.gameChain(gameId)) {
@@ -672,15 +672,15 @@ async function handleApi(
           break
         }
       }
-      if (!setFound) return sendJson(res, 404, { error: 'set de personnages introuvable' })
+      if (!setFound) return sendJson(res, 404, { error: 'character set not found' })
       if (dimensions.width !== 96 || dimensions.height !== 128) {
         throw new ValidationError(`dimensions ${dimensions.width}×${dimensions.height} != 96×128`)
       }
     } else {
       const existing = await store.readCharAsset(gameId, relative)
-      if (!existing) return sendJson(res, 404, { error: 'couche introuvable' })
+      if (!existing) return sendJson(res, 404, { error: 'layer not found' })
       const expected = pngBufferSize(existing.bytes)
-      if (!expected) return sendJson(res, 404, { error: 'couche introuvable' })
+      if (!expected) return sendJson(res, 404, { error: 'layer not found' })
       if (dimensions.width !== expected.width || dimensions.height !== expected.height) {
         throw new ValidationError(
           `dimensions ${dimensions.width}×${dimensions.height} != ${expected.width}×${expected.height}`,
@@ -706,7 +706,7 @@ async function handleApi(
       return sendJson(res, 200, { games })
     }
     if (req.method === 'POST') {
-      if (!player) return sendJson(res, 401, { error: 'token requis' })
+      if (!player) return sendJson(res, 401, { error: 'token required' })
       const body = await readBody(req)
       const game = await store.createGame(body, player.uid)
       return sendJson(res, 201, { game })
@@ -718,7 +718,7 @@ async function handleApi(
   if (engineI18nMatch) {
     if (req.method !== 'GET') return methodNotAllowed(res, 'GET')
     const file = await store.getEngineI18n(engineI18nMatch[1])
-    if (!file) return sendJson(res, 404, { error: 'traduction moteur introuvable' })
+    if (!file) return sendJson(res, 404, { error: 'engine translation not found' })
     return sendJson(res, 200, file)
   }
 
@@ -727,19 +727,19 @@ async function handleApi(
     if (req.method !== 'GET') return methodNotAllowed(res, 'GET')
     const id = decodeGameId(i18nMatch[1])
     const file = await store.getI18n(id, i18nMatch[2])
-    if (!file) return sendJson(res, 404, { error: 'traduction introuvable' })
+    if (!file) return sendJson(res, 404, { error: 'translation not found' })
     return sendJson(res, 200, file)
   }
 
   const librariesMatch = pathname.match(/^\/api\/games\/([^/]+)\/libraries$/)
   if (librariesMatch) {
     if (req.method !== 'PUT') return methodNotAllowed(res, 'PUT')
-    if (!player) return sendJson(res, 401, { error: 'token requis' })
+    if (!player) return sendJson(res, 401, { error: 'token required' })
     const id = decodeGameId(librariesMatch[1])
     const found = await store.get(id)
-    if (!found) return sendJson(res, 404, { error: 'jeu introuvable' })
+    if (!found) return sendJson(res, 404, { error: 'game not found' })
     if (!canEditGame(found.game, player)) {
-      return sendJson(res, 403, { error: 'jeu non modifiable' })
+      return sendJson(res, 403, { error: 'game not editable' })
     }
     const ownerUid = found.game.ownerUid ?? found.game.ownerPuid
     if (!ownerUid || ownerUid === 'local') await store.setOwner(id, player.uid)
@@ -751,12 +751,12 @@ async function handleApi(
   const scriptMatch = pathname.match(/^\/api\/games\/([^/]+)\/script$/)
   if (scriptMatch) {
     if (req.method !== 'PUT') return methodNotAllowed(res, 'PUT')
-    if (!player) return sendJson(res, 401, { error: 'token requis' })
+    if (!player) return sendJson(res, 401, { error: 'token required' })
     const id = decodeGameId(scriptMatch[1])
     const found = await store.get(id)
-    if (!found) return sendJson(res, 404, { error: 'jeu introuvable' })
+    if (!found) return sendJson(res, 404, { error: 'game not found' })
     if (!canEditGame(found.game, player)) {
-      return sendJson(res, 403, { error: 'jeu non modifiable' })
+      return sendJson(res, 403, { error: 'game not editable' })
     }
     const ownerUid = found.game.ownerUid ?? found.game.ownerPuid
     if (!ownerUid || ownerUid === 'local') await store.setOwner(id, player.uid)
@@ -767,12 +767,12 @@ async function handleApi(
   const mapsMatch = pathname.match(/^\/api\/games\/([^/]+)\/maps$/)
   if (mapsMatch) {
     if (req.method !== 'POST') return methodNotAllowed(res, 'POST')
-    if (!player) return sendJson(res, 401, { error: 'token requis' })
+    if (!player) return sendJson(res, 401, { error: 'token required' })
     const id = decodeGameId(mapsMatch[1])
     const found = await store.get(id)
-    if (!found) return sendJson(res, 404, { error: 'jeu introuvable' })
+    if (!found) return sendJson(res, 404, { error: 'game not found' })
     if (!canEditGame(found.game, player)) {
-      return sendJson(res, 403, { error: 'jeu non modifiable' })
+      return sendJson(res, 403, { error: 'game not editable' })
     }
     const ownerUid = found.game.ownerUid ?? found.game.ownerPuid
     if (!ownerUid || ownerUid === 'local') await store.setOwner(id, player.uid)
@@ -787,11 +787,11 @@ async function handleApi(
     try {
       map = decodeURIComponent(thumbMatch[2])
     } catch {
-      throw new ValidationError('identifiant de map invalide')
+      throw new ValidationError('invalid map id')
     }
     if (req.method === 'GET') {
       const thumbnail = await store.getMapThumbnail(id, map)
-      if (!thumbnail) return sendJson(res, 404, { error: 'miniature introuvable' })
+      if (!thumbnail) return sendJson(res, 404, { error: 'thumbnail not found' })
       res.writeHead(200, {
         'content-type': 'image/png',
         'content-length': thumbnail.bytes.length,
@@ -802,11 +802,11 @@ async function handleApi(
       return
     }
     if (req.method === 'PUT') {
-      if (!player) return sendJson(res, 401, { error: 'token requis' })
+      if (!player) return sendJson(res, 401, { error: 'token required' })
       const found = await store.getMap(id, map)
-      if (!found) return sendJson(res, 404, { error: 'map introuvable' })
+      if (!found) return sendJson(res, 404, { error: 'map not found' })
       if (!canEditGame(found.game, player)) {
-        return sendJson(res, 403, { error: 'jeu non modifiable' })
+        return sendJson(res, 403, { error: 'game not editable' })
       }
       const body = await readBody(req)
       const png = pngFromDataUrl(body?.png)
@@ -823,22 +823,22 @@ async function handleApi(
     try {
       map = decodeURIComponent(mapMatch[2])
     } catch {
-      throw new ValidationError('identifiant de map invalide')
+      throw new ValidationError('invalid map id')
     }
     if (req.method === 'GET') {
       const found = await store.getMap(id, map)
-      if (!found) return sendJson(res, 404, { error: 'map introuvable' })
+      if (!found) return sendJson(res, 404, { error: 'map not found' })
       return sendJson(res, 200, {
         ...found,
         canEdit: canEditGame(found.game, player),
       })
     }
     if (req.method === 'PUT' || req.method === 'DELETE') {
-      if (!player) return sendJson(res, 401, { error: 'token requis' })
+      if (!player) return sendJson(res, 401, { error: 'token required' })
       const found = await store.getMap(id, map)
-      if (!found) return sendJson(res, 404, { error: 'map introuvable' })
+      if (!found) return sendJson(res, 404, { error: 'map not found' })
       if (!canEditGame(found.game, player)) {
-        return sendJson(res, 403, { error: 'jeu non modifiable' })
+        return sendJson(res, 403, { error: 'game not editable' })
       }
       const ownerUid = found.game.ownerUid ?? found.game.ownerPuid
       if (!ownerUid || ownerUid === 'local') {
@@ -849,7 +849,7 @@ async function handleApi(
       }
       const body = await readBody(req)
       const saved = await store.saveMap(id, map, body)
-      if (!saved) return sendJson(res, 404, { error: 'map introuvable' })
+      if (!saved) return sendJson(res, 404, { error: 'map not found' })
       const rawClientId = req.headers['x-presence-client-id']
       const excludeClientId = typeof rawClientId === 'string' ? rawClientId : undefined
       notifyMapUpdated?.(
@@ -866,7 +866,7 @@ async function handleApi(
     if (req.method !== 'GET') return methodNotAllowed(res, 'GET')
     const id = decodeGameId(npcsListMatch[1])
     const found = await store.getNpcs(id, { includeLibraryPrivate: false })
-    if (!found) return sendJson(res, 404, { error: 'jeu introuvable' })
+    if (!found) return sendJson(res, 404, { error: 'game not found' })
     return sendJson(res, 200, found)
   }
 
@@ -875,23 +875,23 @@ async function handleApi(
     if (req.method !== 'PUT' && req.method !== 'DELETE') {
       return methodNotAllowed(res, 'PUT, DELETE')
     }
-    if (!player) return sendJson(res, 401, { error: 'token requis' })
+    if (!player) return sendJson(res, 401, { error: 'token required' })
     const id = decodeGameId(npcElementMatch[1])
     const npcId = npcElementMatch[2]
     const found = await store.get(id)
-    if (!found) return sendJson(res, 404, { error: 'jeu introuvable' })
+    if (!found) return sendJson(res, 404, { error: 'game not found' })
     if (!canEditGame(found.game, player)) {
-      return sendJson(res, 403, { error: 'jeu non modifiable' })
+      return sendJson(res, 403, { error: 'game not editable' })
     }
     if (req.method === 'DELETE') {
       const removed = await store.deleteNpc(id, npcId)
-      if (!removed) return sendJson(res, 404, { error: 'PNJ introuvable' })
+      if (!removed) return sendJson(res, 404, { error: 'NPC not found' })
       return sendJson(res, 200, removed)
     }
     const body = await readBody(req)
-    if (body?.id !== npcId) return sendJson(res, 400, { error: 'identifiant incohérent' })
+    if (body?.id !== npcId) return sendJson(res, 400, { error: 'inconsistent id' })
     const saved = await store.saveNpc(id, body)
-    if (!saved) return sendJson(res, 404, { error: 'jeu introuvable' })
+    if (!saved) return sendJson(res, 404, { error: 'game not found' })
     return sendJson(res, 200, saved)
   }
 
@@ -900,7 +900,7 @@ async function handleApi(
     if (req.method !== 'GET') return methodNotAllowed(res, 'GET')
     const id = decodeGameId(itemsListMatch[1])
     const found = await store.getItems(id)
-    if (!found) return sendJson(res, 404, { error: 'jeu introuvable' })
+    if (!found) return sendJson(res, 404, { error: 'game not found' })
     return sendJson(res, 200, found)
   }
 
@@ -909,59 +909,59 @@ async function handleApi(
     if (req.method !== 'PUT' && req.method !== 'DELETE') {
       return methodNotAllowed(res, 'PUT, DELETE')
     }
-    if (!player) return sendJson(res, 401, { error: 'token requis' })
+    if (!player) return sendJson(res, 401, { error: 'token required' })
     const id = decodeGameId(itemElementMatch[1])
     const itemId = itemElementMatch[2]
     const found = await store.get(id)
-    if (!found) return sendJson(res, 404, { error: 'jeu introuvable' })
+    if (!found) return sendJson(res, 404, { error: 'game not found' })
     if (!canEditGame(found.game, player)) {
-      return sendJson(res, 403, { error: 'jeu non modifiable' })
+      return sendJson(res, 403, { error: 'game not editable' })
     }
     if (req.method === 'DELETE') {
       const removed = await store.deleteItem(id, itemId)
-      if (!removed) return sendJson(res, 404, { error: 'objet introuvable' })
+      if (!removed) return sendJson(res, 404, { error: 'item not found' })
       return sendJson(res, 200, removed)
     }
     const body = await readBody(req)
-    if (body?.id !== itemId) return sendJson(res, 400, { error: 'identifiant incohérent' })
+    if (body?.id !== itemId) return sendJson(res, 400, { error: 'inconsistent id' })
     const saved = await store.saveItem(id, body)
-    if (!saved) return sendJson(res, 404, { error: 'jeu introuvable' })
+    if (!saved) return sendJson(res, 404, { error: 'game not found' })
     return sendJson(res, 200, saved)
   }
 
   const audioListMatch = pathname.match(/^\/api\/games\/([^/]+)\/audio$/)
   if (audioListMatch) {
     if (req.method !== 'GET') return methodNotAllowed(res, 'GET')
-    if (!audio) return sendJson(res, 503, { error: 'audio du jeu non disponible' })
+    if (!audio) return sendJson(res, 503, { error: 'game audio unavailable' })
     const id = decodeGameId(audioListMatch[1])
     const found = await store.get(id)
-    if (!found) return sendJson(res, 404, { error: 'jeu introuvable' })
+    if (!found) return sendJson(res, 404, { error: 'game not found' })
     return sendJson(res, 200, { audio: await audio.list(id) })
   }
 
   const audioUploadMatch = pathname.match(/^\/api\/games\/([^/]+)\/audio\/(music|sound)\/([A-Za-z_][A-Za-z0-9_]*)\/file$/)
   if (audioUploadMatch) {
     if (req.method !== 'POST') return methodNotAllowed(res, 'POST')
-    if (!audio) return sendJson(res, 503, { error: 'audio du jeu non disponible' })
-    if (!player) return sendJson(res, 401, { error: 'token requis' })
+    if (!audio) return sendJson(res, 503, { error: 'game audio unavailable' })
+    if (!player) return sendJson(res, 401, { error: 'token required' })
     const id = decodeGameId(audioUploadMatch[1])
     const kind = audioUploadMatch[2]
     const assetId = audioUploadMatch[3]
     const found = await store.get(id)
-    if (!found) return sendJson(res, 404, { error: 'jeu introuvable' })
+    if (!found) return sendJson(res, 404, { error: 'game not found' })
     if (!canEditGame(found.game, player)) {
-      return sendJson(res, 403, { error: 'jeu non modifiable' })
+      return sendJson(res, 403, { error: 'game not editable' })
     }
     const ext = (url.searchParams.get('ext') ?? '').toLowerCase()
     if (!['mp3', 'ogg', 'wav', 'm4a'].includes(ext)) {
-      return sendJson(res, 400, { error: 'format audio invalide' })
+      return sendJson(res, 400, { error: 'invalid audio format' })
     }
     const fileName = `${assetId}.${ext}`
     const name = (url.searchParams.get('name') ?? '').trim().slice(0, 80) || assetId
     const loop = url.searchParams.get('loop') === '1'
     const license = (url.searchParams.get('license') ?? '').trim().slice(0, 80) || 'Uploaded'
     const bytes = await readRawBody(req, MAX_AUDIO_BODY)
-    if (!bytes.length) return sendJson(res, 400, { error: 'fichier audio vide' })
+    if (!bytes.length) return sendJson(res, 400, { error: 'empty audio file' })
     const meta = {
       format: 'codefun-audio@1',
       id: assetId,
@@ -978,16 +978,16 @@ async function handleApi(
 
   const audioFileMatch = pathname.match(/^\/api\/games\/([^/]+)\/audio\/(music|sound)\/([A-Za-z_][A-Za-z0-9_]*)$/)
   if (audioFileMatch) {
-    if (!audio) return sendJson(res, 503, { error: 'audio du jeu non disponible' })
+    if (!audio) return sendJson(res, 503, { error: 'game audio unavailable' })
     const id = decodeGameId(audioFileMatch[1])
     const kind = audioFileMatch[2]
     const assetId = audioFileMatch[3]
     if (req.method === 'PUT' || req.method === 'DELETE') {
-      if (!player) return sendJson(res, 401, { error: 'token requis' })
+      if (!player) return sendJson(res, 401, { error: 'token required' })
       const found = await store.get(id)
-      if (!found) return sendJson(res, 404, { error: 'jeu introuvable' })
+      if (!found) return sendJson(res, 404, { error: 'game not found' })
       if (!canEditGame(found.game, player)) {
-        return sendJson(res, 403, { error: 'jeu non modifiable' })
+        return sendJson(res, 403, { error: 'game not editable' })
       }
       if (req.method === 'PUT') {
         const body = await readBody(req)
@@ -995,14 +995,14 @@ async function handleApi(
         return sendJson(res, 200, { audio: saved })
       }
       const removed = await audio.remove(id, kind, assetId)
-      if (!removed) return sendJson(res, 404, { error: 'son zzfx introuvable' })
+      if (!removed) return sendJson(res, 404, { error: 'zzfx sound not found' })
       return sendJson(res, 200, { removed: true })
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return methodNotAllowed(res, 'GET, HEAD, PUT, DELETE')
     const found = await store.get(id)
-    if (!found) return sendJson(res, 404, { error: 'jeu introuvable' })
+    if (!found) return sendJson(res, 404, { error: 'game not found' })
     const resolved = await audio.resolve(id, kind, assetId)
-    if (!resolved) return sendJson(res, 404, { error: 'audio introuvable' })
+    if (!resolved) return sendJson(res, 404, { error: 'audio not found' })
     res.writeHead(200, {
       'content-type': MIME[extname(resolved.meta.source.file).toLowerCase()] ?? 'application/octet-stream',
       'content-length': resolved.bytes.length,
@@ -1017,24 +1017,24 @@ async function handleApi(
   const effectListMatch = pathname.match(/^\/api\/games\/([^/]+)\/effects$/)
   if (effectListMatch) {
     if (req.method !== 'GET' && req.method !== 'POST') return methodNotAllowed(res, 'GET, POST')
-    if (!assets) return sendJson(res, 503, { error: 'assets du jeu non disponibles' })
+    if (!assets) return sendJson(res, 503, { error: 'game assets unavailable' })
     const id = decodeGameId(effectListMatch[1])
     if (req.method === 'GET') {
       const found = await store.get(id)
-      if (!found) return sendJson(res, 404, { error: 'jeu introuvable' })
+      if (!found) return sendJson(res, 404, { error: 'game not found' })
       return sendJson(res, 200, { effects: await assets.listEffects(id) })
     }
-    if (!player) return sendJson(res, 401, { error: 'token requis' })
+    if (!player) return sendJson(res, 401, { error: 'token required' })
     const found = await store.get(id)
-    if (!found) return sendJson(res, 404, { error: 'jeu introuvable' })
+    if (!found) return sendJson(res, 404, { error: 'game not found' })
     if (!canEditGame(found.game, player)) {
-      return sendJson(res, 403, { error: 'jeu non modifiable' })
+      return sendJson(res, 403, { error: 'game not editable' })
     }
     const body = await readBody(req)
     const meta = body?.meta
     const png = meta?.kind === 'image' ? pngFromDataUrl(body?.png) : null
     if (png && png.length > MAX_BODY) {
-      return sendJson(res, 413, { error: 'PNG trop volumineux' })
+      return sendJson(res, 413, { error: 'PNG too large' })
     }
     const saved = await assets.writeEffect(id, meta?.id, meta, png)
     return sendJson(res, 200, { effect: saved })
@@ -1043,17 +1043,17 @@ async function handleApi(
   const effectElementMatch = pathname.match(/^\/api\/games\/([^/]+)\/effects\/([A-Za-z_][A-Za-z0-9_]*)$/)
   if (effectElementMatch) {
     if (req.method !== 'DELETE') return methodNotAllowed(res, 'DELETE')
-    if (!player) return sendJson(res, 401, { error: 'token requis' })
-    if (!assets) return sendJson(res, 503, { error: 'assets du jeu non disponibles' })
+    if (!player) return sendJson(res, 401, { error: 'token required' })
+    if (!assets) return sendJson(res, 503, { error: 'game assets unavailable' })
     const id = decodeGameId(effectElementMatch[1])
     const effectId = effectElementMatch[2]
     const found = await store.get(id)
-    if (!found) return sendJson(res, 404, { error: 'jeu introuvable' })
+    if (!found) return sendJson(res, 404, { error: 'game not found' })
     if (!canEditGame(found.game, player)) {
-      return sendJson(res, 403, { error: 'jeu non modifiable' })
+      return sendJson(res, 403, { error: 'game not editable' })
     }
     const removed = await assets.deleteEffect(id, effectId)
-    if (!removed) return sendJson(res, 404, { error: 'effet introuvable' })
+    if (!removed) return sendJson(res, 404, { error: 'effect not found' })
     return sendJson(res, 200, { effectId })
   }
 
@@ -1062,7 +1062,7 @@ async function handleApi(
     if (req.method !== 'POST') return methodNotAllowed(res, 'POST')
     const id = decodeGameId(assetSyncMatch[1])
     const found = await store.get(id)
-    if (!found) return sendJson(res, 404, { error: 'jeu introuvable' })
+    if (!found) return sendJson(res, 404, { error: 'game not found' })
     const body = await readBody(req)
     const requested = Array.isArray(body?.files) ? body.files.slice(0, 2000) : []
     const files = []
@@ -1108,10 +1108,10 @@ async function handleApi(
   const assetListMatch = pathname.match(/^\/api\/games\/([^/]+)\/assets$/)
   if (assetListMatch) {
     if (req.method !== 'GET') return methodNotAllowed(res, 'GET')
-    if (!assets) return sendJson(res, 503, { error: 'assets du jeu non disponibles' })
+    if (!assets) return sendJson(res, 503, { error: 'game assets unavailable' })
     const id = decodeGameId(assetListMatch[1])
     const found = await store.get(id)
-    if (!found) return sendJson(res, 404, { error: 'jeu introuvable' })
+    if (!found) return sendJson(res, 404, { error: 'game not found' })
     return sendJson(res, 200, { assets: await assets.list(id) })
   }
 
@@ -1130,26 +1130,26 @@ async function handleApi(
     if (req.method !== 'PUT' && req.method !== 'DELETE') {
       return methodNotAllowed(res, 'PUT, DELETE')
     }
-    if (!player) return sendJson(res, 401, { error: 'token requis' })
-    if (!assets) return sendJson(res, 503, { error: 'assets du jeu non disponibles' })
+    if (!player) return sendJson(res, 401, { error: 'token required' })
+    if (!assets) return sendJson(res, 503, { error: 'game assets unavailable' })
     const id = decodeGameId(assetWriteMatch[1])
     const assetId = assetWriteMatch[2]
     const found = await store.get(id)
-    if (!found) return sendJson(res, 404, { error: 'jeu introuvable' })
+    if (!found) return sendJson(res, 404, { error: 'game not found' })
     if (!canEditGame(found.game, player)) {
-      return sendJson(res, 403, { error: 'jeu non modifiable' })
+      return sendJson(res, 403, { error: 'game not editable' })
     }
     if (req.method === 'DELETE') {
       const removed = await assets.remove(id, assetId)
       if (!removed) {
-        return sendJson(res, 404, { error: 'asset du jeu introuvable' })
+        return sendJson(res, 404, { error: 'game asset not found' })
       }
       return sendJson(res, 200, { removed: true })
     }
     const body = await readBody(req, MAX_ASSET_BODY * 2)
     const png = pngFromDataUrl(body?.png)
     if (png.length > MAX_ASSET_BODY) {
-      const error = new Error('PNG trop volumineux')
+      const error = new Error('PNG too large')
       error.status = 413
       throw error
     }
@@ -1165,7 +1165,7 @@ async function handleApi(
     try {
       relative = decodeURIComponent(assetMatch[2])
     } catch {
-      throw new ValidationError('chemin d’asset invalide')
+      throw new ValidationError('invalid asset path')
     }
     let asset = null
     try {
@@ -1173,7 +1173,7 @@ async function handleApi(
     } catch {
       asset = null
     }
-    if (!asset) return sendJson(res, 404, { error: 'asset introuvable' })
+    if (!asset) return sendJson(res, 404, { error: 'asset not found' })
     res.writeHead(200, {
       'content-type': MIME[extname(relative).toLowerCase()] ?? 'application/octet-stream',
       'content-length': asset.bytes.length,
@@ -1205,12 +1205,12 @@ async function handleApi(
   const unpublishMatch = pathname.match(/^\/api\/games\/([^/]+)\/unpublish$/)
   if (unpublishMatch) {
     if (req.method !== 'POST') return methodNotAllowed(res, 'POST')
-    if (!player) return sendJson(res, 401, { error: 'token requis' })
+    if (!player) return sendJson(res, 401, { error: 'token required' })
     const id = decodeGameId(unpublishMatch[1])
     const found = await store.get(id)
-    if (!found) return sendJson(res, 404, { error: 'jeu introuvable' })
+    if (!found) return sendJson(res, 404, { error: 'game not found' })
     if (!canEditGame(found.game, player)) {
-      return sendJson(res, 403, { error: 'jeu non modifiable' })
+      return sendJson(res, 403, { error: 'game not editable' })
     }
     const publication = await store.unpublish(id)
     return sendJson(res, 200, { publication })
@@ -1219,12 +1219,12 @@ async function handleApi(
   const publishMatch = pathname.match(/^\/api\/games\/([^/]+)\/publish$/)
   if (publishMatch) {
     if (req.method !== 'POST') return methodNotAllowed(res, 'POST')
-    if (!player) return sendJson(res, 401, { error: 'token requis' })
+    if (!player) return sendJson(res, 401, { error: 'token required' })
     const id = decodeGameId(publishMatch[1])
     const found = await store.get(id)
-    if (!found) return sendJson(res, 404, { error: 'jeu introuvable' })
+    if (!found) return sendJson(res, 404, { error: 'game not found' })
     if (!canEditGame(found.game, player)) {
-      return sendJson(res, 403, { error: 'jeu non modifiable' })
+      return sendJson(res, 403, { error: 'game not editable' })
     }
     const body = await readBody(req)
     const snapshot = await store.publish(id, { pegi: body?.pegi })
@@ -1246,7 +1246,7 @@ async function handleApi(
     if (req.method !== 'GET') return methodNotAllowed(res, 'GET')
     const id = decodeGameId(programMatch[1])
     const found = await store.get(id)
-    if (!found) return sendJson(res, 404, { error: 'jeu introuvable' })
+    if (!found) return sendJson(res, 404, { error: 'game not found' })
     return sendJson(res, 200, await store.getScriptWorlds(id))
   }
 
@@ -1255,10 +1255,10 @@ async function handleApi(
     const id = decodeGameId(gameMatch[1])
     if (req.method === 'GET') {
       const found = await store.get(id)
-      if (!found) return sendJson(res, 404, { error: 'jeu introuvable' })
+      if (!found) return sendJson(res, 404, { error: 'game not found' })
       const publication = await store.getPublication(id)
       if (!canPlayGame(found.game, player, publication)) {
-        return sendJson(res, 403, { error: 'jeu non publié' })
+        return sendJson(res, 403, { error: 'game not published' })
       }
       return sendJson(res, 200, {
         ...found,
@@ -1266,11 +1266,11 @@ async function handleApi(
       })
     }
     if (req.method === 'PUT') {
-      if (!player) return sendJson(res, 401, { error: 'token requis' })
+      if (!player) return sendJson(res, 401, { error: 'token required' })
       const found = await store.get(id)
-      if (!found) return sendJson(res, 404, { error: 'jeu introuvable' })
+      if (!found) return sendJson(res, 404, { error: 'game not found' })
       if (!canEditGame(found.game, player)) {
-        return sendJson(res, 403, { error: 'jeu non modifiable' })
+        return sendJson(res, 403, { error: 'game not editable' })
       }
       const ownerUid = found.game.ownerUid ?? found.game.ownerPuid
       if (!ownerUid || ownerUid === 'local') await store.setOwner(id, player.uid)
@@ -1280,16 +1280,16 @@ async function handleApi(
     return methodNotAllowed(res, 'GET, PUT')
   }
 
-  return sendJson(res, 404, { error: 'route inconnue' })
+  return sendJson(res, 404, { error: 'unknown route' })
 }
 
 
 function parseRequestedVersion(raw) {
   if (raw === null || raw === '') return null
-  if (!/^\d+$/.test(raw)) throw new ValidationError('version publiée invalide')
+  if (!/^\d+$/.test(raw)) throw new ValidationError('invalid published version')
   const version = Number(raw)
   if (!Number.isInteger(version) || version < 1) {
-    throw new ValidationError('version publiée invalide')
+    throw new ValidationError('invalid published version')
   }
   return version
 }
@@ -1307,7 +1307,7 @@ function decodeGameId(raw) {
   try {
     return decodeURIComponent(raw)
   } catch {
-    throw new ValidationError('identifiant de jeu invalide')
+    throw new ValidationError('invalid game id')
   }
 }
 
@@ -1326,7 +1326,7 @@ async function readPngBody(req) {
   for await (const chunk of req) {
     size += chunk.length
     if (size > MAX_CHAR_BODY) {
-      const error = new Error('PNG trop volumineux')
+      const error = new Error('PNG too large')
       error.status = 413
       throw error
     }
@@ -1341,7 +1341,7 @@ async function handleStatic(req, res, pathname, distDir) {
   }
 
   if (!distDir) {
-    sendText(res, 503, 'Build absent : lance « pnpm build », puis « pnpm start ».\n')
+    sendText(res, 503, 'Build missing: run "pnpm build", then "pnpm start".\n')
     return
   }
 
@@ -1349,9 +1349,9 @@ async function handleStatic(req, res, pathname, distDir) {
   try {
     decoded = decodeURIComponent(pathname)
   } catch {
-    return sendText(res, 400, 'chemin invalide\n')
+    return sendText(res, 400, 'invalid path\n')
   }
-  if (decoded.includes('\0')) return sendText(res, 400, 'chemin invalide\n')
+  if (decoded.includes('\0')) return sendText(res, 400, 'invalid path\n')
 
   const relative = decoded === '/' ? 'index.html' : decoded.slice(1)
   const withIndex = relative.endsWith('/') ? `${relative}index.html` : relative
@@ -1359,7 +1359,7 @@ async function handleStatic(req, res, pathname, distDir) {
   let file = resolve(root, withIndex)
 
   if (file !== root && !file.startsWith(root + sep)) {
-    return sendText(res, 403, 'interdit\n')
+    return sendText(res, 403, 'forbidden\n')
   }
 
   let info
@@ -1377,10 +1377,10 @@ async function handleStatic(req, res, pathname, distDir) {
       try {
         info = await stat(file)
       } catch {
-        return sendText(res, 404, 'build introuvable\n')
+        return sendText(res, 404, 'build not found\n')
       }
     } else {
-      return sendText(res, 404, 'introuvable\n')
+      return sendText(res, 404, 'not found\n')
     }
   }
 

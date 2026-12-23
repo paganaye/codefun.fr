@@ -73,7 +73,7 @@ export async function loadCodefunTile(
   const metadata: unknown = await metaResponse.json()
   const meta = normalizeTileMeta(metadata)
   if (!isTileMeta(meta) || meta.id !== id) {
-    throw new Error(`Métadonnées Codefun invalides pour ${id}`)
+    throw new Error(`Invalid Codefun metadata for ${id}`)
   }
   const blob = await response.blob()
   const image = await createImageBitmap(blob)

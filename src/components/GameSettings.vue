@@ -194,7 +194,7 @@ async function publishCurrentGame(): Promise<void> {
     }
     const result = await GameData.publishGameFor(currentGameId.value, publishPegi.value)
     if (!result) {
-      publishError.value = 'Publication impossible.'
+      publishError.value = 'Unable to publish.'
       return
     }
     if (result.noChanges) {
@@ -209,7 +209,7 @@ async function publishCurrentGame(): Promise<void> {
     await loadPublication()
     emit('publicationChanged')
   } catch (cause) {
-    publishError.value = cause instanceof Error ? cause.message : 'Publication impossible.'
+    publishError.value = cause instanceof Error ? cause.message : 'Unable to publish.'
   } finally {
     publishing.value = false
   }
@@ -539,7 +539,7 @@ onMounted(() => void loadMaps())
             <span class="editor-pref-label">Layout</span>
             <div class="editor-pref-options">
               <button
-                v-for="option in [{ id: 'dense', label: 'Dense' }, { id: 'medium', label: 'Medium' }, { id: 'airy', label: 'Aéré' }]"
+                v-for="option in [{ id: 'dense', label: 'Dense' }, { id: 'medium', label: 'Medium' }, { id: 'airy', label: 'Airy' }]"
                 :key="option.id" type="button" class="ui-filter-button"
                 :class="{ 'ui-filter-button--active': preferences.layout === option.id }"
                 @click="preferences.layout = option.id as 'dense' | 'medium' | 'airy'">

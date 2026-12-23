@@ -232,8 +232,8 @@ export class NpcVisual {
 
   async resetToHome(restartMovement = true): Promise<void> {
     this.movementRun += 1
-    if (this.path) this.finishPath(new Error('PNJ replacé'))
-    if (this.stepAway) this.finishStepAway(new Error('PNJ replacé'))
+    if (this.path) this.finishPath(new Error('NPC repositioned'))
+    if (this.stepAway) this.finishStepAway(new Error('NPC repositioned'))
     this.clearPause()
     const wasDead = this.dead || this.vars.dead === true
     const nextVars: VarRecord = { ...this.vars, dead: false }

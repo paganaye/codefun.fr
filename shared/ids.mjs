@@ -19,7 +19,7 @@ export function isValidIconRef(value) {
   return isValidId(id) && /^\d+$/.test(variant)
 }
 
-export function idError(value, label = 'identifiant') {
+export function idError(value, label = 'id') {
   if (isValidId(value)) return null
-  return `${label} invalide : utiliser lettres, chiffres et _, sans tiret ni espace.`
+  return `${label} invalid: use letters, digits and _, without hyphens or spaces.`
 }

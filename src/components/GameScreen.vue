@@ -1764,14 +1764,14 @@ onMounted(async () => {
   const hostEl = host.value
   if (!hostEl) return
   try {
-    bootProgress(48, 'Chargement du joueur…')
+    bootProgress(48, 'Loading player…')
     const me = await traceBootPhase('Loading player profile', GameData.loadPlayerProfile())
     // Pendant un HMR, le composant peut être démonté avant la fin du chargement.
     if (!hostEl.isConnected) return
-    bootProgress(62, 'Création du personnage…')
+    bootProgress(62, 'Creating character…')
     const appearance = await traceBootPhase('Loading character appearance', GameData.loadPlayerAppearance())
     if (!hostEl.isConnected) return
-    bootProgress(88, 'Démarrage de la partie…')
+    bootProgress(88, 'Starting game…')
     runtimeGame = await traceBootPhase('Starting game session', createGame(hostEl, {
       saveId: props.saveId,
       game: gameId.value,
@@ -1826,7 +1826,7 @@ onMounted(async () => {
     console.error(reason)
     error.value = reason instanceof Error
       ? reason.message
-      : 'Impossible de lancer le jeu (WebGL indisponible ?).'
+      : 'Unable to start the game (WebGL unavailable?).'
     bootDone()
   }
 })
@@ -1911,7 +1911,7 @@ async function openIde(_initialScreen = 'workspace'): Promise<void> {
   }
   const editorMapId = runtimeGame?.getCurrentMap() ?? codeMap.value
   if (!(await ensureEditorDocument(editorMapId))) {
-    window.alert('Impossible de charger cette carte.')
+    window.alert('Unable to load this map.')
     return
   }
   const wasEditing = assetEditorOpen.value
@@ -1983,13 +1983,13 @@ async function onEditMap(map: string): Promise<void> {
     if (editorDocument && editorDocument.id !== map && editorDocument.hasUnsavedMapChanges()) {
       const saved = await editorDocument.saveMapNow()
       if (!saved) {
-        window.alert('Impossible de sauvegarder la carte.')
+        window.alert('Unable to save the map.')
         return
       }
     }
     const document = await ensureEditorDocument(map)
     if (!document) {
-      window.alert("Impossible de charger cette carte.")
+      window.alert("Unable to load this map.")
       return
     }
     game.setPaintFloor(0)
@@ -2059,7 +2059,7 @@ async function onDeleteMap(mapId?: string): Promise<void> {
   const deletingCurrent = map === game.getCurrentMap()
   flushScripts()
   if (!(await game.deleteMapOption(map))) {
-    window.alert("Impossible de supprimer cette carte.")
+    window.alert("Unable to delete this map.")
     return
   }
   codeMaps.value = game.getMaps()
@@ -2174,7 +2174,7 @@ async function closeCode(): Promise<void> {
   await flushUserCode()
   if (previewingEffectId) stopEffect(previewingEffectId)
   if (game && !(await game.closeEditingMap())) {
-    window.alert("Impossible de revenir sur la carte du joueur.")
+    window.alert("Unable to return to the player's map.")
     return
   }
   hideIdeSurface()
@@ -3821,7 +3821,7 @@ onBeforeUnmount(() => {
   >
     <div v-if="error" class="game-error">
       <p>{{ error }}</p>
-      <button type="button" @click="backToGames">Retour à la liste des jeux</button>
+      <button type="button" @click="backToGames">Back to the game list</button>
     </div>
   </div>
 

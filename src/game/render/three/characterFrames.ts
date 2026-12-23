@@ -84,7 +84,7 @@ function loadImage(url: string): Promise<HTMLImageElement> {
     promise = new Promise((resolve, reject) => {
       const image = new Image()
       image.onload = () => resolve(image)
-      image.onerror = () => reject(new Error(`Image introuvable : ${url}`))
+      image.onerror = () => reject(new Error(`Image not found: ${url}`))
       image.src = url
     })
     imageCache.set(url, promise)
@@ -97,7 +97,7 @@ function loadJson<T>(url: string): Promise<T> {
   let promise = jsonCache.get(url)
   if (!promise) {
     promise = fetch(url, { cache: 'no-store' }).then(async (response) => {
-      if (!response.ok) throw new Error(`JSON introuvable : ${url}`)
+      if (!response.ok) throw new Error(`JSON not found: ${url}`)
       return (await response.json()) as T
     })
     jsonCache.set(url, promise)
@@ -298,7 +298,7 @@ export function renderLayerFrame(
   source.width = sourceWidth
   source.height = sourceHeight
   const sourceContext = source.getContext('2d')
-  if (!sourceContext) throw new Error('Canvas 2D indisponible')
+  if (!sourceContext) throw new Error('Canvas 2D unavailable')
   sourceContext.imageSmoothingEnabled = false
   sourceContext.drawImage(
     image,
@@ -318,7 +318,7 @@ export function renderLayerFrame(
   canvas.width = outputWidth
   canvas.height = outputHeight
   const context = canvas.getContext('2d')
-  if (!context) throw new Error('Canvas 2D indisponible')
+  if (!context) throw new Error('Canvas 2D unavailable')
   context.imageSmoothingEnabled = false
 
   const output = context.createImageData(outputWidth, outputHeight)
@@ -379,14 +379,14 @@ export async function composeAppearanceFrame(
     canvas.height = 32
     return canvas
   }
-  if (!set.geometry) throw new Error(`Profil de géométrie manquant : ${appearance.set}`)
+  if (!set.geometry) throw new Error(`Missing geometry profile: ${appearance.set}`)
 
   const direction = options.direction ?? 0
   const frame = options.frame ?? 0
   const layers = await Promise.all(
     orderedLayers(set, appearance).map(async (layer) => {
       const file = appearance.layers[layer.folder]
-      if (!file) throw new Error(`Fichier manquant pour ${layer.folder}`)
+      if (!file) throw new Error(`Missing file for ${layer.folder}`)
       return { layer, asset: await resolveLayer(gameId, set.id, layer.folder, file, layer.backed) }
     }),
   )
@@ -395,7 +395,7 @@ export async function composeAppearanceFrame(
   canvas.width = set.geometry.to[0]
   canvas.height = set.geometry.to[1]
   const context = canvas.getContext('2d')
-  if (!context) throw new Error('Canvas 2D indisponible')
+  if (!context) throw new Error('Canvas 2D unavailable')
   context.imageSmoothingEnabled = false
 
   const drawAsset = (asset: ResolvedLayer, side: 'front' | 'back'): void => {
@@ -453,7 +453,7 @@ async function compose(appearance: NpcAppearance, gameId: string): Promise<Loade
   const setId = appearance.set
   const set = sets.find((entry) => entry.id === setId)
   if (!set) return emptyPlayerFrames()
-  if (!set.geometry) throw new Error(`Profil de géométrie manquant : ${appearance.set}`)
+  if (!set.geometry) throw new Error(`Missing geometry profile: ${appearance.set}`)
   const skinFile = appearance.layers['00Skin']
   const skin = skinFile
     ? await loadCharSkinMeta(gameId, set.id, '00Skin', skinFile)
@@ -475,7 +475,7 @@ async function compose(appearance: NpcAppearance, gameId: string): Promise<Loade
     }),
   )
   const layers = resolved.filter((entry): entry is NonNullable<typeof entry> => entry !== null)
-  if (!layers.length) throw new Error(`Aucune couche chargée pour ${appearance.set}`)
+  if (!layers.length) throw new Error(`No layers loaded for ${appearance.set}`)
 
   const shadow = layers.find(({ layer }) => SHADOW_LAYERS.has(layer.folder))
   const backed = layers.filter(({ asset }) => asset.back)
@@ -496,7 +496,7 @@ async function compose(appearance: NpcAppearance, gameId: string): Promise<Loade
       canvas.width = frameWidth
       canvas.height = frameHeight
       const context = canvas.getContext('2d')
-      if (!context) throw new Error('Canvas 2D indisponible')
+      if (!context) throw new Error('Canvas 2D unavailable')
       context.imageSmoothingEnabled = false
 
       const draw = (asset: ResolvedLayer, side: 'front' | 'back'): void => {
@@ -569,7 +569,7 @@ export function loadCharacterPortrait(
     canvas.width = 64
     canvas.height = 64
     const context = canvas.getContext('2d')
-    if (!context) throw new Error('Canvas 2D indisponible')
+    if (!context) throw new Error('Canvas 2D unavailable')
     context.imageSmoothingEnabled = false
     context.drawImage(frame, 0, 0, sourceWidth, sourceHeight, 0, 0, 64, 64)
     return canvas.toDataURL('image/png')

@@ -11,8 +11,8 @@ const props = withDefaults(defineProps<{
   danger?: boolean
   hideCancel?: boolean
 }>(), {
-  confirmLabel: 'Confirmer',
-  cancelLabel: 'Annuler',
+  confirmLabel: 'Confirm',
+  cancelLabel: 'Cancel',
   discardLabel: '',
   danger: false,
   hideCancel: false,

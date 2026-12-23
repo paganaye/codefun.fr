@@ -75,12 +75,12 @@ class ParserBase {
   }
 
   protected expect(value: string): Token {
-    if (!this.is(value)) this.fail(`Attendu ${value}`)
+    if (!this.is(value)) this.fail(`Expected ${value}`)
     return this.consume()
   }
 
   protected expectKind(kind: TokenKind): Token {
-    if (this.current().kind !== kind) this.fail(`Attendu ${kind}`)
+    if (this.current().kind !== kind) this.fail(`Expected ${kind}`)
     return this.consume()
   }
 
@@ -349,7 +349,7 @@ class ParserBase {
       while (!this.is('}')) {
         const keyToken = this.current()
         if (keyToken.kind !== 'identifier' && keyToken.kind !== 'string') {
-          this.fail('Clé d’objet attendue')
+          this.fail('Object key expected')
         }
         this.consumeExpressionToken()
         const key = keyToken.value
@@ -363,7 +363,7 @@ class ParserBase {
       this.expect('}')
       return this.finish({ kind: 'ObjectLiteral', properties }, token.start, this.previousEnd)
     }
-    this.fail(`Expression attendue, reçu ${token.value || token.kind}`, token)
+    this.fail(`Expression expected, got ${token.value || token.kind}`, token)
   }
 }
 
@@ -548,7 +548,7 @@ class JsParser extends ParserBase {
         const body = this.parseCaseBody()
         const last = body.statements.at(-1)
         if (last && last.kind !== 'BreakStatement' && last.kind !== 'ReturnStatement') {
-          this.fail('break attendu à la fin de chaque case non vide')
+          this.fail('break expected at the end of each non-empty case')
         }
         cases.push({ tests: [...pendingTests, test], body })
         pendingTests = []
@@ -561,12 +561,12 @@ class JsParser extends ParserBase {
         const body = this.parseCaseBody()
         const last = body.statements.at(-1)
         if (last && last.kind !== 'BreakStatement' && last.kind !== 'ReturnStatement') {
-          this.fail('break attendu à la fin de chaque case non vide')
+          this.fail('break expected at the end of each non-empty case')
         }
         cases.push({ tests: [], body })
         continue
       }
-      this.fail('case ou default attendu')
+      this.fail('case or default expected')
     }
     this.expect('}')
     return this.finish({ kind: 'SwitchStatement', expression, cases }, start)
@@ -612,7 +612,7 @@ class JsParser extends ParserBase {
     let iterable: Expression
     if (this.match('=')) {
       const from = this.parseExpression()
-      if (!this.is('to')) this.fail('« to » attendu')
+      if (!this.is('to')) this.fail('expected `to`')
       this.consume()
       const to = this.parseExpression()
       iterable = {

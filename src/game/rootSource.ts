@@ -75,7 +75,7 @@ export function extractRootVars(source: string, kind: string): ExtractRootVarsRe
     const raw = match[3]!
     const lineNumber = index + 1
     if (isScriptBuiltinName(name)) {
-      return { source, vars: {}, consts: {}, declarations: [], error: `Ligne ${lineNumber} : nom réservé : ${formatScriptBuiltinName(name)}` }
+      return { source, vars: {}, consts: {}, declarations: [], error: `Line ${lineNumber}: reserved name: ${formatScriptBuiltinName(name)}` }
     }
     let value: unknown
     const tile = TILE_VALUE.exec(raw)
@@ -84,7 +84,7 @@ export function extractRootVars(source: string, kind: string): ExtractRootVarsRe
       const y = Number(tile[2])
       const floor = tile[3] === undefined ? 0 : Number(tile[3])
       if (!Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(floor)) {
-        return { source, vars: {}, consts: {}, declarations: [], error: `Ligne ${lineNumber} : valeur de ${kind} invalide : ${name}` }
+        return { source, vars: {}, consts: {}, declarations: [], error: `Line ${lineNumber}: invalid ${kind} value: ${name}` }
       }
       let map: string | number | undefined
       if (tile[4] !== undefined) {
@@ -97,17 +97,17 @@ export function extractRootVars(source: string, kind: string): ExtractRootVarsRe
       try {
         value = JSON.parse(raw)
       } catch {
-        return { source, vars: {}, consts: {}, declarations: [], error: `Ligne ${lineNumber} : valeur de ${kind} invalide : ${name}` }
+        return { source, vars: {}, consts: {}, declarations: [], error: `Line ${lineNumber}: invalid ${kind} value: ${name}` }
       }
     }
     if (!isVarValue(value)) {
-      return { source, vars: {}, consts: {}, declarations: [], error: `Ligne ${lineNumber} : valeur de ${kind} invalide : ${name}` }
+      return { source, vars: {}, consts: {}, declarations: [], error: `Line ${lineNumber}: invalid ${kind} value: ${name}` }
     }
     if (
       Object.prototype.hasOwnProperty.call(vars, name) ||
       Object.prototype.hasOwnProperty.call(consts, name)
     ) {
-      return { source, vars: {}, consts: {}, declarations: [], error: `Ligne ${lineNumber} : ${name} déclaré en double.` }
+      return { source, vars: {}, consts: {}, declarations: [], error: `Line ${lineNumber}: ${name} is declared twice.` }
     }
     if (declarationKind === 'const') consts[name] = value as VarValue
     else vars[name] = value as VarValue
@@ -129,7 +129,7 @@ export function rootCollision(
     for (const scope of ['game', 'player', 'map'] as const) {
       if (!Object.prototype.hasOwnProperty.call(reserved[scope] ?? {}, declaration.name)) continue
       const label = labels[scope] ?? scope
-      return `Ligne ${declaration.line} : ${declaration.name} existe déjà dans ${label}.`
+      return `Line ${declaration.line}: ${declaration.name} already exists in ${label}.`
     }
   }
   return null

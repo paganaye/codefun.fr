@@ -88,7 +88,7 @@ export class ScreenEffects {
     host.appendChild(this.view)
 
     const ctx = this.view.getContext('2d')
-    if (!ctx) throw new Error('Canvas 2D indisponible pour les effets d’écran')
+    if (!ctx) throw new Error('Canvas 2D unavailable for screen effects')
     this.ctx = ctx
     this.registerBuiltinTemplates()
     for (const effect of gameEffects) this.registerGameEffect(effect)

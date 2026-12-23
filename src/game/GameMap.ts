@@ -470,13 +470,13 @@ function readNpcData(value: unknown): MapNpc | null {
 /** Construit le modèle interne (cases + piles) depuis le fichier. */
 function modelFromFile(raw: MapData): MapModel {
   if (raw?.format !== 'codefun-map@5' || !raw.cells || typeof raw.cells !== 'object') {
-    throw new Error('Carte invalide : format codefun-map@5 attendu')
+    throw new Error('Invalid map: expected codefun-map@5 format')
   }
   if (typeof raw.game !== 'string' || !isValidId(raw.game)) {
-    throw new Error('Carte invalide : identifiant de jeu attendu')
+    throw new Error('Invalid map: game id expected')
   }
   if (typeof raw.id !== 'string' || !isValidId(raw.id)) {
-    throw new Error('Carte invalide : identifiant de carte attendu')
+    throw new Error('Invalid map: map id expected')
   }
   const w = Math.max(1, Math.floor(raw.size?.x ?? 0))
   const h = Math.max(1, Math.floor(raw.size?.y ?? 0))
@@ -848,12 +848,12 @@ export class GameMap {
     this.gameH = this.height * TILE
 
     if (!Array.isArray(data.cells) || data.cells.length !== this.height) {
-      throw new Error(`Invalid map : ${data.cells?.length ?? 0} lignes au lieu de ${this.height}`)
+      throw new Error(`Invalid map: ${data.cells?.length ?? 0} rows instead of ${this.height}`)
     }
     for (let y = 0; y < this.height; y++) {
       const row = data.cells[y]
       if (!Array.isArray(row) || row.length !== this.width) {
-        throw new Error(`Invalid, map ${y} : ${row?.length ?? 0} colonnes au lieu de ${this.width}`)
+        throw new Error(`Invalid map ${y}: ${row?.length ?? 0} columns instead of ${this.width}`)
       }
     }
     this.cells = data.cells
@@ -949,13 +949,13 @@ export class GameMap {
     const count = [...this.assets.values()].filter((asset) => asset.kind === kind).length
     const asset = normalizeGameAsset({
       id: input.id,
-      name: (input.name?.trim() || `${kind === 'ground' ? 'Sol' : 'Décor'} ${count + 1}`).slice(0, 40),
+      name: (input.name?.trim() || `${kind === 'ground' ? 'Ground' : 'Decor'} ${count + 1}`).slice(0, 40),
       tags: input.tags,
       colors: input.colors,
       solid: kind === 'ground' ? false : (input.solid ?? false),
       kind,
     })
-    if (!asset) throw new Error('Asset invalide')
+    if (!asset) throw new Error('Invalid asset')
     this.assets.set(asset.id, asset)
     return { ...asset }
   }
@@ -973,7 +973,7 @@ export class GameMap {
       colors: input.colors ?? current.colors,
       solid: current.kind === 'ground' ? false : (input.solid ?? current.solid),
     })
-    if (!next) throw new Error('Asset invalide')
+    if (!next) throw new Error('Invalid asset')
     this.assets.set(id, next)
     return { ...next }
   }

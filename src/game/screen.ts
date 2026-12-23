@@ -18,7 +18,7 @@ export interface Screen {
  * Il remplit le host et partage le même viewport logique que la scène 3D.
  */
 export async function createScreen(host: HTMLElement): Promise<Screen> {
-  if (!host || !host.isConnected) throw new Error('Hôte du jeu absent ou démonté')
+  if (!host || !host.isConnected) throw new Error('Game host missing or unmounted')
   const canvas = document.createElement('canvas')
   canvas.style.position = 'absolute'
   canvas.style.inset = '0'
@@ -33,7 +33,7 @@ export async function createScreen(host: HTMLElement): Promise<Screen> {
   canvas.style.imageRendering = PIXEL_ART ? 'pixelated' : 'auto'
   host.insertBefore(canvas, host.firstChild)
   const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('Canvas 2D indisponible')
+  if (!ctx) throw new Error('Canvas 2D unavailable')
 
   const viewport: Viewport = { width: VIEW_W, height: VIEW_H }
   canvas.width = VIEW_W

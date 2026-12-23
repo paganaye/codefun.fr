@@ -119,7 +119,7 @@ function tokenize(source: string, language: SourceLanguage): Token[] {
       case '`': return '`'
       case 'x': {
         const hex = source.slice(index, index + 2)
-        if (!/^[0-9a-fA-F]{2}$/.test(hex)) throw new Error('\\xNN attendu')
+        if (!/^[0-9a-fA-F]{2}$/.test(hex)) throw new Error('\\xNN expected')
         index += 2
         column += 2
         return String.fromCharCode(Number.parseInt(hex, 16))
@@ -127,21 +127,21 @@ function tokenize(source: string, language: SourceLanguage): Token[] {
       case 'u': {
         if (source[index] === '{') {
           const close = source.indexOf('}', index + 1)
-          if (close < 0) throw new Error('\\u{...} non terminé')
+          if (close < 0) throw new Error('\\u{...} unterminated')
           const hex = source.slice(index + 1, close)
-          if (!/^[0-9a-fA-F]{1,6}$/.test(hex)) throw new Error('\\u{...} invalide')
+          if (!/^[0-9a-fA-F]{1,6}$/.test(hex)) throw new Error('\\u{...} invalid')
           index = close + 1
           column += hex.length + 2
           return String.fromCodePoint(Number.parseInt(hex, 16))
         }
         const hex = source.slice(index, index + 4)
-        if (!/^[0-9a-fA-F]{4}$/.test(hex)) throw new Error('\\uNNNN attendu')
+        if (!/^[0-9a-fA-F]{4}$/.test(hex)) throw new Error('\\uNNNN expected')
         index += 4
         column += 4
         return String.fromCharCode(Number.parseInt(hex, 16))
       }
       default:
-        throw new Error(`Échappement inconnu : \\${escaped ?? ''}`)
+        throw new Error(`Unknown escape: \\${escaped ?? ''}`)
     }
   }
 

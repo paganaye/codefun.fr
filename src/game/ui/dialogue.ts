@@ -176,7 +176,7 @@ export class Dialogue {
     this.choices.replaceChildren()
     this.choices.style.display = 'flex'
     this.choices.style.flexDirection = 'column'
-    const options = choices ?? ['Oui', 'Non']
+    const options = choices ?? [t('Yes', 'common.yes'), t('No', 'common.no')]
     let selected = 0
     const buttons: HTMLButtonElement[] = []
     const render = (): void => {

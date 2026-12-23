@@ -37,7 +37,7 @@ export function parseMapSource(
     if (!isTileValue(declaration.value) || declaration.value.map !== undefined) continue
     const { x, y } = declaration.value
     if (x < 0 || y < 0 || x >= width || y >= height) {
-      return { error: `Ligne ${declaration.line} : tuile hors carte : ${declaration.name}` }
+      return { error: `Line ${declaration.line}: tile out of map: ${declaration.name}` }
     }
   }
   const constLines = new Map(
@@ -49,7 +49,7 @@ export function parseMapSource(
   for (const [name, value] of Object.entries(extracted.consts)) {
     const line = constLines.get(name) ?? 0
     if (!isTileValue(value) || value.map !== undefined) {
-      return { error: `Ligne ${line} : const de carte doit être une tuile de cette carte : ${name}` }
+      return { error: `Line ${line}: map const must be a tile of this map: ${name}` }
     }
     namedTiles[name] = { x: value.x, y: value.y, floor: value.floor }
   }
@@ -62,13 +62,13 @@ export function parseMapSource(
     const message = error instanceof Error ? error.message : String(error)
     const line = (error as { line?: number }).line
     const column = (error as { column?: number }).column
-    const where = line ? `Ligne ${line}${column ? `, colonne ${column}` : ''} : ` : ''
-    return { error: `${where}Erreur de syntaxe : ${message}` }
+    const where = line ? `Line ${line}${column ? `, column ${column}` : ''}: ` : ''
+    return { error: `${where}Syntax error: ${message}` }
   }
   const invalid = findInvalidStatement(file.statements)
   if (invalid) {
     const line = invalid.span ? lineAt(cleaned, invalid.span.start) : 1
-    return { error: `Ligne ${line} : ${(invalid as { text?: string }).text ?? 'ligne invalide'}` }
+    return { error: `Line ${line}: ${(invalid as { text?: string }).text ?? 'invalid line'}` }
   }
 
   const root: Statement[] = []
@@ -80,7 +80,7 @@ export function parseMapSource(
     raw ? (raw.startsWith('m') ? -Number(raw.slice(1)) : Number(raw)) : 0
   const validPosition = (name: string, x: number, y: number): string | null => {
     if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= width || y >= height) {
-      return `Case hors carte dans ${name}`
+      return `Cell out of map in ${name}`
     }
     return null
   }
@@ -105,7 +105,7 @@ export function parseMapSource(
     if (!printed) continue
     if (statement.kind !== 'FunctionDeclaration') {
       const line = statement.span ? lineAt(cleaned, statement.span.start) : 1
-      return { error: `Ligne ${line} : Code à la racine interdit : ${printed}` }
+      return { error: `Line ${line}: root code not allowed: ${printed}` }
     }
 
     const npcMatch = NPC_FUNCTION.exec(statement.name)
@@ -117,7 +117,7 @@ export function parseMapSource(
       const invalid = validPosition(statement.name, x, y)
       if (invalid) return { error: invalid }
       const key = `${x},${y},${floor},npc,${on}`
-      if (seen.has(key)) return { error: `Fonction en double : ${statement.name}` }
+      if (seen.has(key)) return { error: `Duplicate function: ${statement.name}` }
       seen.add(key)
       npcs.push({ at: [x, y], on, floor, code: bodyOf(statement) })
       continue
@@ -135,7 +135,7 @@ export function parseMapSource(
     const invalid = validPosition(statement.name, x, y)
     if (invalid) return { error: invalid }
     const key = `${x},${y},${floor},${on}`
-    if (seen.has(key)) return { error: `Fonction en double : ${statement.name}` }
+    if (seen.has(key)) return { error: `Duplicate function: ${statement.name}` }
     seen.add(key)
     scripts.push({ at: [x, y], on, floor, code: bodyOf(statement) })
   }

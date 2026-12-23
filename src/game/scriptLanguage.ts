@@ -314,7 +314,7 @@ export type ScriptAst = ScriptStatement[]
 /** Le script a continué après un changement de contexte (PNJ déchargé, map changée). */
 export class ScriptContextCancelled extends Error {
   constructor() {
-    super('Contexte du script invalide')
+    super('Invalid script context')
     this.name = 'ScriptContextCancelled'
   }
 }
@@ -537,7 +537,7 @@ export interface ScriptClosure {
 
 function syntaxError(source: string, index: number, message: string): never {
   const line = source.slice(0, index).split('\n').length
-  throw new Error(`Script ligne ${line} : ${message}`)
+  throw new Error(`Script line ${line}: ${message}`)
 }
 
 function skip(source: string, index: number): number {
@@ -559,7 +559,7 @@ function skip(source: string, index: number): number {
 
 function readString(source: string, index: number): { value: string; next: number } {
   const quote = source[index]!
-  if (quote !== "'" && quote !== '"' && quote !== '`') syntaxError(source, index, 'chaîne attendue')
+  if (quote !== "'" && quote !== '"' && quote !== '`') syntaxError(source, index, 'string expected')
   index++
   let value = ''
   while (index < source.length) {
@@ -567,7 +567,7 @@ function readString(source: string, index: number): { value: string; next: numbe
     if (char === quote) return { value, next: index + 1 }
     if (char === '\\') {
       const escaped = source[index + 1]
-      if (escaped === undefined) syntaxError(source, index, 'échappement incomplet')
+      if (escaped === undefined) syntaxError(source, index, 'incomplete escape')
       if (escaped === 'n') { value += '\n'; index += 2; continue }
       if (escaped === 'r') { value += '\r'; index += 2; continue }
       if (escaped === 't') { value += '\t'; index += 2; continue }
@@ -580,7 +580,7 @@ function readString(source: string, index: number): { value: string; next: numbe
       }
       if (escaped === 'x') {
         const hex = source.slice(index + 2, index + 4)
-        if (!/^[0-9a-fA-F]{2}$/.test(hex)) syntaxError(source, index, '\\xNN attendu')
+        if (!/^[0-9a-fA-F]{2}$/.test(hex)) syntaxError(source, index, '\\xNN expected')
         value += String.fromCharCode(Number.parseInt(hex, 16))
         index += 4
         continue
@@ -588,30 +588,30 @@ function readString(source: string, index: number): { value: string; next: numbe
       if (escaped === 'u') {
         if (source[index + 2] === '{') {
           const close = source.indexOf('}', index + 3)
-          if (close < 0) syntaxError(source, index, '\\u{...} non terminé')
+          if (close < 0) syntaxError(source, index, '\\u{...} unterminated')
           const hex = source.slice(index + 3, close)
-          if (!/^[0-9a-fA-F]{1,6}$/.test(hex)) syntaxError(source, index, '\\u{...} invalide')
+          if (!/^[0-9a-fA-F]{1,6}$/.test(hex)) syntaxError(source, index, '\\u{...} invalid')
           value += String.fromCodePoint(Number.parseInt(hex, 16))
           index = close + 1
           continue
         }
         const hex = source.slice(index + 2, index + 6)
-        if (!/^[0-9a-fA-F]{4}$/.test(hex)) syntaxError(source, index, '\\uNNNN attendu')
+        if (!/^[0-9a-fA-F]{4}$/.test(hex)) syntaxError(source, index, '\\uNNNN expected')
         value += String.fromCharCode(Number.parseInt(hex, 16))
         index += 6
         continue
       }
-      syntaxError(source, index, `échappement inconnu : \\${escaped}`)
+      syntaxError(source, index, `unknown escape: \\${escaped}`)
     }
     value += char
     index++
   }
-  syntaxError(source, index, 'chaîne non terminée')
+  syntaxError(source, index, 'unterminated string')
 }
 
 function readNumber(source: string, index: number): { value: number; next: number } {
   const match = /^-?(?:\d+\.?\d*|\.\d+)/.exec(source.slice(index))
-  if (!match) syntaxError(source, index, 'nombre attendu')
+  if (!match) syntaxError(source, index, 'number expected')
   return { value: Number(match[0]), next: index + match[0].length }
 }
 
@@ -623,7 +623,7 @@ function startsWithWord(source: string, index: number, word: string): boolean {
 
 function readIdentifier(source: string, index: number): { value: string; next: number } {
   const match = /^[A-Za-z_$][A-Za-z0-9_$]*/.exec(source.slice(index))
-  if (!match) syntaxError(source, index, 'identifiant attendu')
+  if (!match) syntaxError(source, index, 'identifier expected')
   return { value: match[0], next: index + match[0].length }
 }
 
@@ -644,7 +644,7 @@ function readLiteralPrefix(
 function readValue(source: string, index: number): { value: ScriptValue; next: number } {
   const literal = readLiteralPrefix(source, index)
   if (literal) return literal
-  syntaxError(source, index, 'valeur littérale attendue')
+  syntaxError(source, index, 'literal value expected')
 }
 
 function parseArray(source: string, index: number): { value: string[]; next: number } {
@@ -654,7 +654,7 @@ function parseArray(source: string, index: number): { value: string[]; next: num
     index = skip(source, index)
     const char = source[index]
     if (char !== "'" && char !== '"' && char !== '`') {
-      syntaxError(source, index, 'chaîne attendue dans le tableau')
+      syntaxError(source, index, 'string expected in array')
     }
     const value = readString(source, index)
     values.push(value.value)
@@ -663,9 +663,9 @@ function parseArray(source: string, index: number): { value: string[]; next: num
       index = skip(source, index + 1)
       continue
     }
-    if (source[index] !== ']') syntaxError(source, index, '« , » ou « ] » attendu')
+    if (source[index] !== ']') syntaxError(source, index, 'expected `,` or `]`')
   }
-  if (source[index] !== ']') syntaxError(source, index, '« ] » attendu')
+  if (source[index] !== ']') syntaxError(source, index, 'expected `]`')
   return { value: values, next: index + 1 }
 }
 
@@ -685,7 +685,7 @@ function parseObject(source: string, index: number): { value: ScriptOptions; nex
       key = parsed.value
       index = skip(source, parsed.next)
     }
-    if (source[index] !== ':') syntaxError(source, index, '« : » attendu dans l’objet')
+    if (source[index] !== ':') syntaxError(source, index, 'expected `:` in object')
     index = skip(source, index + 1)
     const parsedValue = readValue(source, index)
     value[key] = parsedValue.value
@@ -694,9 +694,9 @@ function parseObject(source: string, index: number): { value: ScriptOptions; nex
       index = skip(source, index + 1)
       continue
     }
-    if (source[index] !== '}') syntaxError(source, index, '« , » ou « } » attendu')
+    if (source[index] !== '}') syntaxError(source, index, 'expected `,` or `}`')
   }
-  if (source[index] !== '}') syntaxError(source, index, '« } » attendu')
+  if (source[index] !== '}') syntaxError(source, index, 'expected `}`')
   return { value, next: index + 1 }
 }
 
@@ -734,7 +734,7 @@ function parsePrimaryExpression(source: string, index: number): { expr: ScriptEx
   if (char === '(') {
     const inner = parseExpression(source, index + 1)
     cursor = skip(source, inner.next)
-    if (source[cursor] !== ')') syntaxError(source, cursor, '« ) » attendu')
+    if (source[cursor] !== ')') syntaxError(source, cursor, 'expected `)`')
     expr = inner.expr
     cursor += 1
   } else if (char === '[') {
@@ -752,7 +752,7 @@ function parsePrimaryExpression(source: string, index: number): { expr: ScriptEx
         break
       }
     }
-    if (source[cursor] !== ']') syntaxError(source, cursor, '« ] » attendu')
+    if (source[cursor] !== ']') syntaxError(source, cursor, 'expected `]`')
     expr = { kind: 'array', items }
     cursor += 1
   } else if (char === '{') {
@@ -770,7 +770,7 @@ function parsePrimaryExpression(source: string, index: number): { expr: ScriptEx
         key = parsed.value
         cursor = skip(source, parsed.next)
       }
-      if (source[cursor] !== ':') syntaxError(source, cursor, '« : » attendu dans l’objet')
+      if (source[cursor] !== ':') syntaxError(source, cursor, 'expected `:` in object')
       const value = parseExpression(source, cursor + 1)
       properties.push({ key, value: value.expr })
       cursor = skip(source, value.next)
@@ -780,7 +780,7 @@ function parsePrimaryExpression(source: string, index: number): { expr: ScriptEx
       }
       break
     }
-    if (source[cursor] !== '}') syntaxError(source, cursor, '« } » attendu')
+    if (source[cursor] !== '}') syntaxError(source, cursor, 'expected `}`')
     expr = { kind: 'object', properties }
     cursor += 1
   } else if (char === "'" || char === '"' || char === '`') {
@@ -851,7 +851,7 @@ function parsePrimaryExpression(source: string, index: number): { expr: ScriptEx
     if (source[cursor] === '[') {
       const indexExpr = parseExpression(source, cursor + 1)
       cursor = skip(source, indexExpr.next)
-      if (source[cursor] !== ']') syntaxError(source, cursor, '« ] » attendu')
+      if (source[cursor] !== ']') syntaxError(source, cursor, 'expected `]`')
       expr = { kind: 'index', object: expr, index: indexExpr.expr }
       cursor += 1
       continue
@@ -876,7 +876,7 @@ function parseCallArgs(source: string, open: number): { args: ScriptExpr[]; next
       break
     }
   }
-  if (source[cursor] !== ')') syntaxError(source, cursor, '« ) » attendu')
+  if (source[cursor] !== ')') syntaxError(source, cursor, 'expected `)`')
   return { args, next: cursor + 1 }
 }
 
@@ -887,7 +887,7 @@ function parseExpression(source: string, index: number, minPrecedence = 0): { ex
     if (minPrecedence === 0 && source[cursor] === '?') {
       const consequent = parseExpression(source, cursor + 1)
       let after = skip(source, consequent.next)
-      if (source[after] !== ':') syntaxError(source, after, '« : » attendu dans le ternaire')
+      if (source[after] !== ':') syntaxError(source, after, 'expected `:` in ternary')
       const alternate = parseExpression(source, after + 1)
       left = {
         expr: {
@@ -930,10 +930,10 @@ function parseFunction(
   index = skip(source, index + 'function'.length)
   const name = readIdentifier(source, index)
   if (isScriptBuiltinName(name.value)) {
-    syntaxError(source, index, `nom réservé par le langage : ${formatScriptBuiltinName(name.value)}`)
+    syntaxError(source, index, `name reserved by the language: ${formatScriptBuiltinName(name.value)}`)
   }
   index = skip(source, name.next)
-  if (source[index] !== '(') syntaxError(source, index, '« ( » attendu après function')
+  if (source[index] !== '(') syntaxError(source, index, 'expected `(` after function')
   index = skip(source, index + 1)
   const params: string[] = []
   while (index < source.length && source[index] !== ')') {
@@ -944,11 +944,11 @@ function parseFunction(
       index = skip(source, index + 1)
       continue
     }
-    if (source[index] !== ')') syntaxError(source, index, '« , » ou « ) » attendu')
+    if (source[index] !== ')') syntaxError(source, index, 'expected `,` or `)`')
   }
-  if (source[index] !== ')') syntaxError(source, index, '« ) » attendu')
+  if (source[index] !== ')') syntaxError(source, index, 'expected `)`')
   index = skip(source, index + 1)
-  if (source[index] !== '{') syntaxError(source, index, '« { » attendu après function')
+  if (source[index] !== '{') syntaxError(source, index, 'expected `{` after function')
   const body = parseStatements(source, index + 1, true)
   return {
     fn: { type: 'function', name: name.value, params, body: body.statements },
@@ -964,16 +964,16 @@ function parseBody(
   index = skip(source, index)
   if (source[index] === '{') return parseStatements(source, index + 1, true)
   const body = parseStatements(source, index, false, false, 1)
-  if (!body.statements.length) syntaxError(source, index, `instruction attendue après ${context}`)
+  if (!body.statements.length) syntaxError(source, index, `statement expected after ${context}`)
   return body
 }
 
 function parseIfStatement(source: string, index: number): { statement: ScriptIf; next: number } {
   index = skip(source, index + 2)
-  if (source[index] !== '(') syntaxError(source, index, '« ( » attendu après if')
+  if (source[index] !== '(') syntaxError(source, index, 'expected `(` after if')
   const condition = parseExpression(source, index + 1)
   index = skip(source, condition.next)
-  if (source[index] !== ')') syntaxError(source, index, '« ) » attendu après la condition')
+  if (source[index] !== ')') syntaxError(source, index, 'expected `)` after condition')
   index = skip(source, index + 1)
   const thenBlock = parseBody(source, index, 'if')
   index = skip(source, thenBlock.next)
@@ -1101,12 +1101,12 @@ function parseStatements(
     }
     if (startsWithWord(source, index, 'switch')) {
       index = skip(source, index + 6)
-      if (source[index] !== '(') syntaxError(source, index, '« ( » attendu après switch')
+      if (source[index] !== '(') syntaxError(source, index, 'expected `(` after switch')
       const value = parseExpression(source, index + 1)
       index = skip(source, value.next)
-      if (source[index] !== ')') syntaxError(source, index, '« ) » attendu après switch')
+      if (source[index] !== ')') syntaxError(source, index, 'expected `)` after switch')
       index = skip(source, index + 1)
-      if (source[index] !== '{') syntaxError(source, index, '« { » attendu après switch')
+      if (source[index] !== '{') syntaxError(source, index, 'expected `{` after switch')
       index = skip(source, index + 1)
       const cases: ScriptSwitchCase[] = []
       let pendingTests: ScriptExpr[] = []
@@ -1116,7 +1116,7 @@ function parseStatements(
           index = skip(source, index + 4)
           const test = parseExpression(source, index)
           index = skip(source, test.next)
-          if (source[index] !== ':') syntaxError(source, index, '« : » attendu après case')
+          if (source[index] !== ':') syntaxError(source, index, 'expected `:` after case')
           index = skip(source, index + 1)
           pendingTests.push(test.expr)
           if (startsWithWord(source, index, 'case') || startsWithWord(source, index, 'default') || source[index] === '}') {
@@ -1126,7 +1126,7 @@ function parseStatements(
           const statements = body.statements
           const last = statements.at(-1)
           if (last && (!('type' in last) || (last.type !== 'break' && last.type !== 'return'))) {
-            syntaxError(source, body.next, 'break attendu à la fin de chaque case non vide')
+            syntaxError(source, body.next, 'break expected at the end of each non-empty case')
           }
           cases.push({ tests: pendingTests, body: statements })
           pendingTests = []
@@ -1135,30 +1135,30 @@ function parseStatements(
         }
         if (startsWithWord(source, index, 'default')) {
           index = skip(source, index + 7)
-          if (source[index] !== ':') syntaxError(source, index, '« : » attendu après default')
+          if (source[index] !== ':') syntaxError(source, index, 'expected `:` after default')
           index = skip(source, index + 1)
           const body = parseStatements(source, index, false, true)
           const last = body.statements.at(-1)
           if (last && (!('type' in last) || (last.type !== 'break' && last.type !== 'return'))) {
-            syntaxError(source, body.next, 'break attendu à la fin de chaque case non vide')
+            syntaxError(source, body.next, 'break expected at the end of each non-empty case')
           }
           cases.push({ tests: [], body: body.statements })
           index = skip(source, body.next)
           continue
         }
-        syntaxError(source, index, '« case » ou « default » attendu')
+        syntaxError(source, index, 'expected `case` or `default`')
       }
-      if (source[index] !== '}') syntaxError(source, index, '« } » attendu après switch')
+      if (source[index] !== '}') syntaxError(source, index, 'expected `}` after switch')
       pushStatement({ type: 'switch', value: value.expr, cases })
       index = skip(source, index + 1)
       continue
     }
     if (startsWithWord(source, index, 'while')) {
       index = skip(source, index + 5)
-      if (source[index] !== '(') syntaxError(source, index, '« ( » attendu après while')
+      if (source[index] !== '(') syntaxError(source, index, 'expected `(` after while')
       const condition = parseExpression(source, index + 1)
       index = skip(source, condition.next)
-      if (source[index] !== ')') syntaxError(source, index, '« ) » attendu après while')
+      if (source[index] !== ')') syntaxError(source, index, 'expected `)` after while')
       index = skip(source, index + 1)
       const body = parseBody(source, index, 'while')
       pushStatement({ type: 'while', condition: condition.expr, body: body.statements })
@@ -1174,10 +1174,10 @@ function parseStatements(
       index = skip(source, index + declaration.length)
       const name = readIdentifier(source, index)
       if (isScriptBuiltinName(name.value)) {
-        syntaxError(source, index, `nom réservé par le langage : ${formatScriptBuiltinName(name.value)}`)
+        syntaxError(source, index, `name reserved by the language: ${formatScriptBuiltinName(name.value)}`)
       }
       index = skip(source, name.next)
-      if (source[index] !== '=') syntaxError(source, index, '« = » attendu après la déclaration')
+      if (source[index] !== '=') syntaxError(source, index, 'expected `=` after declaration')
       const value = parseExpression(source, index + 1)
       pushStatement({ type: 'declare', declaration, name: name.value, value: value.expr })
       index = skip(source, value.next)
@@ -1188,11 +1188,11 @@ function parseStatements(
       const property = readIdentifier(source, skip(source, cursor + 1))
       cursor = skip(source, property.next)
       if (property.value === 'data') {
-        if (source[cursor] !== '.') syntaxError(source, cursor, '« . » attendu après tile.data')
+        if (source[cursor] !== '.') syntaxError(source, cursor, 'expected `.` after tile.data')
         const key = readIdentifier(source, skip(source, cursor + 1))
         cursor = skip(source, key.next)
         if (source[cursor] !== '=' || source[cursor + 1] === '=') {
-          syntaxError(source, cursor, '« = » attendu après tile.data')
+          syntaxError(source, cursor, 'expected `=` after tile.data')
         }
         const value = parseExpression(source, skip(source, cursor + 1))
         pushStatement({ type: 'assignTileData', key: key.value, value: value.expr })
@@ -1201,7 +1201,7 @@ function parseStatements(
       }
       if (source[cursor] === '(') {
         cursor = skip(source, cursor + 1)
-        if (source[cursor] !== ')') syntaxError(source, cursor, '« ) » attendu après tile')
+        if (source[cursor] !== ')') syntaxError(source, cursor, 'expected `)` after tile')
         pushStatement({
           type: 'expr',
           expr: { kind: 'method', object: { kind: 'tile' }, method: property.value, args: [] },
@@ -1210,7 +1210,7 @@ function parseStatements(
         continue
       }
       if (source[cursor] !== '=' || source[cursor + 1] === '=') {
-        syntaxError(source, cursor, '« = » attendu après la propriété')
+        syntaxError(source, cursor, 'expected `=` after property')
       }
       const value = parseExpression(source, skip(source, cursor + 1))
       pushStatement({ type: 'assignTile', property: property.value, value: value.expr })
@@ -1219,7 +1219,7 @@ function parseStatements(
     }
     if (startsWithWord(source, index, 'for')) {
       index = skip(source, index + 3)
-      if (source[index] !== '(') syntaxError(source, index, '« ( » attendu après for')
+      if (source[index] !== '(') syntaxError(source, index, 'expected `(` after for')
       index = skip(source, index + 1)
       if (startsWithWord(source, index, 'const') || startsWithWord(source, index, 'let')) {
         index = skip(source, index + (startsWithWord(source, index, 'const') ? 5 : 3))
@@ -1230,7 +1230,7 @@ function parseStatements(
       if (source[index] === '=') {
         const from = parseExpression(source, index + 1)
         index = skip(source, from.next)
-        if (!startsWithWord(source, index, 'to')) syntaxError(source, index, '« to » attendu dans for')
+        if (!startsWithWord(source, index, 'to')) syntaxError(source, index, 'expected `to` in for')
         index = skip(source, index + 2)
         const to = parseExpression(source, index)
         index = skip(source, to.next)
@@ -1248,13 +1248,13 @@ function parseStatements(
           ],
         }
       } else {
-        if (!startsWithWord(source, index, 'of')) syntaxError(source, index, '« of » ou « = … to … » attendu dans for')
+        if (!startsWithWord(source, index, 'of')) syntaxError(source, index, 'expected `of` or `= ... to ...` in for')
         index = skip(source, index + 2)
         const parsed = parseExpression(source, index)
         iterable = parsed.expr
         index = skip(source, parsed.next)
       }
-      if (source[index] !== ')') syntaxError(source, index, '« ) » attendu après for')
+      if (source[index] !== ')') syntaxError(source, index, 'expected `)` after for')
       index = skip(source, index + 1)
       const body = parseBody(source, index, 'for')
       pushStatement({ type: 'forOf', variable: variable.value, iterable, body: body.statements })
@@ -1354,7 +1354,7 @@ function parseStatements(
     pushStatement({ type: 'expr', expr: expr.expr })
     index = skip(source, expr.next)
   }
-  if (untilBrace) syntaxError(source, index, '« } » attendu')
+  if (untilBrace) syntaxError(source, index, 'expected `}`')
   return { statements, next: index }
 }
 
@@ -1402,11 +1402,11 @@ function resolveArg(
 ): ScriptRuntimeValue {
   if (isScriptRef(arg)) {
     if (arg.ref === 'tile') {
-      if (!env.tile) throw new Error('`tile` n’est pas disponible dans ce script.')
+      if (!env.tile) throw new Error('`tile` is not available in this script.')
       return env.tile
     }
     const binding = findEnvBinding(env, arg.ref)
-    if (!binding || binding.value === undefined) throw new Error(`Variable inconnue : ${arg.ref}`)
+    if (!binding || binding.value === undefined) throw new Error(`Unknown variable: ${arg.ref}`)
     return binding.value
   }
   return arg as ScriptValue
@@ -1420,7 +1420,7 @@ function activeTile(env: ScriptEnvironment): TileRef {
     current = current.parent
   }
   if (env.tile) return env.tile
-  throw new Error('`tile` n’est pas disponible dans ce script.')
+  throw new Error('`tile` is not available in this script.')
 }
 
 function isScriptAsset(value: unknown): value is ScriptAsset {
@@ -1524,7 +1524,7 @@ async function interpolateText(
       else if (text[cursor] === '}') depth--
       cursor++
     }
-    if (depth !== 0) throw new Error('Interpolation non terminée')
+    if (depth !== 0) throw new Error('Unterminated interpolation')
     const source = text.slice(start + 2, cursor - 1)
     const expr = parseExpression(source, 0)
     const value = await evaluateExpression(expr.expr, runtime, env, functions)
@@ -1576,13 +1576,13 @@ async function evaluateWatchDependencies(
     const deps: ScriptVarFlow[] = []
     for (const item of expr.items) {
       const flow = await evaluateWatchDependency(item, runtime, env, functions)
-      if (!flow) throw new Error('watch attend uniquement des variables.')
+      if (!flow) throw new Error('watch expects variables only.')
       deps.push(flow)
     }
     return deps
   }
   const flow = await evaluateWatchDependency(expr, runtime, env, functions)
-  if (!flow) throw new Error('watch attend uniquement des variables.')
+  if (!flow) throw new Error('watch expects variables only.')
   return [flow]
 }
 
@@ -1690,7 +1690,7 @@ async function evaluateExpression(
         expr.object.kind === 'variable' &&
         runtime.resolveLibraryAlias?.(expr.object.name)
       ) {
-        if (!runtime.getLibraryVar) throw new Error('Les librairies sont indisponibles dans ce contexte.')
+        if (!runtime.getLibraryVar) throw new Error('Libraries are unavailable in this context.')
         try {
           const value = runtime.getLibraryVar(expr.object.name, expr.property)
           if (value !== undefined) return unboxValue(value) as ScriptValue
@@ -1703,7 +1703,7 @@ async function evaluateExpression(
         }
         const fn = runtime.getLibraryFunction?.(expr.object.name, expr.property)
         if (fn) return createClosure(fn, { values: new Map() }) as unknown as ScriptValue
-        throw new Error(`Variable inconnue : ${expr.object.name}.${expr.property}`)
+        throw new Error(`Unknown variable: ${expr.object.name}.${expr.property}`)
       }
       // `player.x` lit la position, mais `player.nom` lit un playervar.
       // Il ne faut donc pas traiter l'objet fusionné comme une TileRef.
@@ -1718,7 +1718,7 @@ async function evaluateExpression(
         return runtime.playerVariables?.()[expr.property] ?? null
       }
       if (expr.object.kind === 'variable' && expr.object.name === 'pnj') {
-        if (!runtime.npcGetProperty) throw new Error('pnj est indisponible dans ce contexte.')
+        if (!runtime.npcGetProperty) throw new Error('pnj is unavailable in this context.')
         return (runtime.npcGetProperty(expr.property) ?? null) as ScriptValue
       }
       const object = await evaluateExpression(expr.object, runtime, env, functions)
@@ -1798,7 +1798,7 @@ async function evaluateExpression(
         case '*': return asNumber(left) * asNumber(right)
         case '/': return asNumber(left) / asNumber(right)
         case '%': return asNumber(left) % asNumber(right)
-        default: throw new Error(`Opérateur inconnu : ${expr.operator}`)
+        default: throw new Error(`Unknown operator: ${expr.operator}`)
       }
     }
     case 'call': {
@@ -1807,11 +1807,11 @@ async function evaluateExpression(
       if (expr.name === 't') {
         const source = expr.args[0]
         if (!source || source.kind !== 'literal' || typeof source.value !== 'string') {
-          throw new Error('t attend une chaîne littérale en premier argument.')
+          throw new Error('t expects a string literal as first argument.')
         }
         const keyArg = expr.args[1]
         if (keyArg && (keyArg.kind !== 'literal' || typeof keyArg.value !== 'string')) {
-          throw new Error('La clé de t doit être une chaîne littérale.')
+          throw new Error('The t key must be a string literal.')
         }
         const key = keyArg && keyArg.kind === 'literal' ? String(keyArg.value) : undefined
         const translated = runtime.translate?.(source.value, key, source.start, 'message') ?? source.value
@@ -1828,14 +1828,14 @@ async function evaluateExpression(
       // automatiquement. Une variable déjà traduite passe telle quelle.
       if (expr.name === 'say') {
         const { text, options } = await evaluateBubbleArgs(expr.args, runtime, env, functions)
-        if (!runtime.say) throw new Error('say est indisponible dans ce contexte.')
+        if (!runtime.say) throw new Error('say is unavailable in this context.')
         runtime.say(text, options)
         return undefined
       }
 
       if (expr.name === 'notice') {
         const { text, options } = await evaluateBubbleArgs(expr.args, runtime, env, functions)
-        if (!runtime.notice) throw new Error('notice est indisponible dans ce contexte.')
+        if (!runtime.notice) throw new Error('notice is unavailable in this context.')
         runtime.notice(text, options)
         return undefined
       }
@@ -1866,7 +1866,7 @@ async function evaluateExpression(
 
       if (expr.name === 'think') {
         const { text, options } = await evaluateBubbleArgs(expr.args, runtime, env, functions)
-        if (!runtime.think) throw new Error('think est indisponible dans ce contexte.')
+        if (!runtime.think) throw new Error('think is unavailable in this context.')
         runtime.think(text, options)
         return undefined
       }
@@ -1910,12 +1910,12 @@ async function evaluateExpression(
 
       if (expr.name === 'watch') {
         if (!runtime.watch || !runtime.getVarFlow) {
-          throw new Error('watch est indisponible dans ce contexte.')
+          throw new Error('watch is unavailable in this context.')
         }
         const depsExpr = expr.args[0]
         const callbackExpr = expr.args[1]
         if (!depsExpr || !callbackExpr) {
-          throw new Error('watch attend une liste de variables et une fonction.')
+          throw new Error('watch expects a list of variables and a function.')
         }
         const deps = await evaluateWatchDependencies(depsExpr, runtime, env, functions)
         let callback: ScriptRuntimeValue | undefined
@@ -1929,7 +1929,7 @@ async function evaluateExpression(
         }
         if (!callback) callback = await evaluateExpression(callbackExpr, runtime, env, functions)
         if (!isScriptClosure(callback)) {
-          throw new Error('watch attend une fonction en second argument.')
+          throw new Error('watch expects a function as second argument.')
         }
         const closure = callback
         return runtime.watch(deps, async () => {
@@ -1942,7 +1942,7 @@ async function evaluateExpression(
         if (value !== undefined) args.push(value)
       }
       if (expr.name === 'hud') {
-        if (!runtime.createHud) throw new Error('hud est indisponible dans ce contexte.')
+        if (!runtime.createHud) throw new Error('hud is unavailable in this context.')
         const options = args[0]
         return runtime.createHud(
           options && typeof options === 'object' && !Array.isArray(options)
@@ -1951,7 +1951,7 @@ async function evaluateExpression(
         )
       }
       if (expr.name === 'dialog') {
-        if (!runtime.createDialog) throw new Error('dialog est indisponible dans ce contexte.')
+        if (!runtime.createDialog) throw new Error('dialog is unavailable in this context.')
         const first = expr.args[0]
         const title = first?.kind === 'literal' && first.value === null
           ? null
@@ -1967,12 +1967,12 @@ async function evaluateExpression(
         )
       }
       if (expr.name === 'send') {
-        if (!runtime.send) throw new Error('send est indisponible dans ce contexte.')
+        if (!runtime.send) throw new Error('send is unavailable in this context.')
         await runtime.send(asText(args[0] ?? ''))
         return undefined
       }
       if (expr.name === 'readEvent') {
-        if (!runtime.readEvent) throw new Error('readEvent est indisponible dans ce contexte.')
+        if (!runtime.readEvent) throw new Error('readEvent is unavailable in this context.')
         return runtime.readEvent(...args.map((arg) => asText(arg)))
       }
       if (expr.name === 'IDE') {
@@ -1984,19 +1984,19 @@ async function evaluateExpression(
         return undefined
       }
       if (expr.name === 'save') {
-        if (!runtime.saveSlot) throw new Error('save est indisponible dans ce contexte.')
+        if (!runtime.saveSlot) throw new Error('save is unavailable in this context.')
         return runtime.saveSlot(asText(args[0] ?? ''))
       }
       if (expr.name === 'load') {
-        if (!runtime.loadSlot) throw new Error('load est indisponible dans ce contexte.')
+        if (!runtime.loadSlot) throw new Error('load is unavailable in this context.')
         return runtime.loadSlot(asText(args[0] ?? ''))
       }
       if (expr.name === 'deleteSave') {
-        if (!runtime.deleteSave) throw new Error('deleteSave est indisponible dans ce contexte.')
+        if (!runtime.deleteSave) throw new Error('deleteSave is unavailable in this context.')
         return runtime.deleteSave(asText(args[0] ?? ''))
       }
       if (expr.name === 'spawnNpc') {
-        if (!runtime.spawnNpc) throw new Error('spawnNpc est indisponible dans ce contexte.')
+        if (!runtime.spawnNpc) throw new Error('spawnNpc is unavailable in this context.')
         return await runtime.spawnNpc(
           asNumber(args[0]),
           asNumber(args[1]),
@@ -2004,11 +2004,11 @@ async function evaluateExpression(
         )
       }
       if (expr.name === 'despawnNpc') {
-        if (!runtime.despawnNpc) throw new Error('despawnNpc est indisponible dans ce contexte.')
+        if (!runtime.despawnNpc) throw new Error('despawnNpc is unavailable in this context.')
         return runtime.despawnNpc(asText(args[0] ?? ''))
       }
       if (expr.name === 'setNpcPaused') {
-        if (!runtime.setNpcPaused) throw new Error('setNpcPaused est indisponible dans ce contexte.')
+        if (!runtime.setNpcPaused) throw new Error('setNpcPaused is unavailable in this context.')
         const rawOptions = args[2]
         const options =
           rawOptions && typeof rawOptions === 'object' && !Array.isArray(rawOptions)
@@ -2017,46 +2017,46 @@ async function evaluateExpression(
         return runtime.setNpcPaused(asText(args[0] ?? ''), Boolean(args[1]), options)
       }
       if (expr.name === 'stepNpcAway') {
-        if (!runtime.stepNpcAway) throw new Error('stepNpcAway est indisponible dans ce contexte.')
+        if (!runtime.stepNpcAway) throw new Error('stepNpcAway is unavailable in this context.')
         return await runtime.stepNpcAway(
           asText(args[0] ?? ''),
           args[1] === undefined ? 16 : asNumber(args[1]),
         )
       }
       if (expr.name === 'facePlayerToward') {
-        if (!runtime.facePlayerToward) throw new Error('facePlayerToward est indisponible dans ce contexte.')
+        if (!runtime.facePlayerToward) throw new Error('facePlayerToward is unavailable in this context.')
         return runtime.facePlayerToward(asText(args[0] ?? ''))
       }
       if (expr.name === 'faceNpcTowardPlayer') {
-        if (!runtime.faceNpcTowardPlayer) throw new Error('faceNpcTowardPlayer est indisponible dans ce contexte.')
+        if (!runtime.faceNpcTowardPlayer) throw new Error('faceNpcTowardPlayer is unavailable in this context.')
         return runtime.faceNpcTowardPlayer(asText(args[0] ?? ''))
       }
       if (expr.name === 'approachNpcToPlayer') {
-        if (!runtime.approachNpcToPlayer) throw new Error('approachNpcToPlayer est indisponible dans ce contexte.')
+        if (!runtime.approachNpcToPlayer) throw new Error('approachNpcToPlayer is unavailable in this context.')
         return await runtime.approachNpcToPlayer(asText(args[0] ?? ''))
       }
       if (expr.name === 'resetNpcHome') {
-        if (!runtime.resetNpcHome) throw new Error('resetNpcHome est indisponible dans ce contexte.')
+        if (!runtime.resetNpcHome) throw new Error('resetNpcHome is unavailable in this context.')
         return await runtime.resetNpcHome(asText(args[0] ?? ''))
       }
       if (expr.name === 'tiltNpc') {
-        if (!runtime.tiltNpc) throw new Error('tiltNpc est indisponible dans ce contexte.')
+        if (!runtime.tiltNpc) throw new Error('tiltNpc is unavailable in this context.')
         return runtime.tiltNpc(asText(args[0] ?? ''), asNumber(args[1] ?? 0))
       }
       if (expr.name === 'setNpcDead') {
-        if (!runtime.setNpcDead) throw new Error('setNpcDead est indisponible dans ce contexte.')
+        if (!runtime.setNpcDead) throw new Error('setNpcDead is unavailable in this context.')
         return await runtime.setNpcDead(asText(args[0] ?? ''), Boolean(args[1]))
       }
       if (expr.name === 'getNpcVars') {
-        if (!runtime.getNpcVars) throw new Error('getNpcVars est indisponible dans ce contexte.')
+        if (!runtime.getNpcVars) throw new Error('getNpcVars is unavailable in this context.')
         return runtime.getNpcVars(asText(args[0] ?? ''))
       }
       if (expr.name === 'getNpcName') {
-        if (!runtime.getNpcName) throw new Error('getNpcName est indisponible dans ce contexte.')
+        if (!runtime.getNpcName) throw new Error('getNpcName is unavailable in this context.')
         return runtime.getNpcName(asText(args[0] ?? ''))
       }
       if (expr.name === 'setNpcVar') {
-        if (!runtime.setNpcVar) throw new Error('setNpcVar est indisponible dans ce contexte.')
+        if (!runtime.setNpcVar) throw new Error('setNpcVar is unavailable in this context.')
         return await runtime.setNpcVar(
           asText(args[0] ?? ''),
           asText(args[1] ?? ''),
@@ -2072,11 +2072,11 @@ async function evaluateExpression(
         return await invokeUserFunction(userFunction, runtime, args, functions)
       }
       if (expr.name === 'playerPortrait') {
-        if (!runtime.playerPortrait) throw new Error('playerPortrait est indisponible dans ce contexte.')
+        if (!runtime.playerPortrait) throw new Error('playerPortrait is unavailable in this context.')
         return await runtime.playerPortrait()
       }
       if (expr.name === 'npcPortrait') {
-        if (!runtime.npcPortrait) throw new Error('npcPortrait est indisponible dans ce contexte.')
+        if (!runtime.npcPortrait) throw new Error('npcPortrait is unavailable in this context.')
         return await runtime.npcPortrait(args[0] === undefined ? undefined : asText(args[0]))
       }
       if (expr.name === 'now') return runtime.now()
@@ -2099,7 +2099,7 @@ async function evaluateExpression(
       }
       if (expr.name === 'setDecor') {
         const tile = args[0]
-        if (!isTileRef(tile)) throw new Error('setDecor attend une tuile en premier argument.')
+        if (!isTileRef(tile)) throw new Error('setDecor expects a tile as first argument.')
         await runtime.setTileProperty(tile, 'decor', asText(args[1] ?? ''))
         return undefined
       }
@@ -2166,13 +2166,13 @@ async function evaluateExpression(
       if (expr.name === 'volume') {
         const kind = asText(args[0] ?? '')
         if (kind !== 'music' && kind !== 'sound') {
-          throw new Error('volume attend "music" ou "sound".')
+          throw new Error('volume expects "music" or "sound".')
         }
         if (args.length < 2) {
-          if (!runtime.getVolume) throw new Error('volume est indisponible dans ce contexte.')
+          if (!runtime.getVolume) throw new Error('volume is unavailable in this context.')
           return runtime.getVolume(kind)
         }
-        if (!runtime.setVolume) throw new Error('volume est indisponible dans ce contexte.')
+        if (!runtime.setVolume) throw new Error('volume is unavailable in this context.')
         runtime.setVolume(kind, asNumber(args[1]))
         return undefined
       }
@@ -2185,17 +2185,17 @@ async function evaluateExpression(
         return undefined
       }
       if (expr.name === 'pause') {
-        if (!runtime.npcPause) throw new Error('pause est disponible uniquement dans un script de PNJ.')
+        if (!runtime.npcPause) throw new Error('pause is available only in an NPC script.')
         runtime.npcPause()
         return undefined
       }
       if (expr.name === 'resume') {
-        if (!runtime.npcResume) throw new Error('resume est disponible uniquement dans un script de PNJ.')
+        if (!runtime.npcResume) throw new Error('resume is available only in an NPC script.')
         runtime.npcResume()
         return undefined
       }
       if (expr.name === 'reboot') {
-        if (!runtime.npcReboot) throw new Error('reboot est disponible uniquement dans un script de PNJ.')
+        if (!runtime.npcReboot) throw new Error('reboot is available only in an NPC script.')
         await runtime.npcReboot()
         return undefined
       }
@@ -2227,12 +2227,12 @@ async function evaluateExpression(
         return undefined
       }
       if (expr.name === 'stepAway') {
-        if (!runtime.stepAway) throw new Error('stepAway est indisponible dans ce contexte.')
+        if (!runtime.stepAway) throw new Error('stepAway is unavailable in this context.')
         await runtime.stepAway(args[0] === undefined ? 16 : asNumber(args[0]))
         return undefined
       }
       if (expr.name === 'walk') {
-        if (!runtime.walk) throw new Error('walk est disponible uniquement dans un script de déplacement de PNJ.')
+        if (!runtime.walk) throw new Error('walk is available only in an NPC movement script.')
         await runtime.walk(
           asNumber(args[0] ?? 0),
           asNumber(args[1] ?? 0),
@@ -2241,7 +2241,7 @@ async function evaluateExpression(
         return undefined
       }
       if (expr.name === 'walkTo') {
-        if (!runtime.walkTo) throw new Error('walkTo est disponible uniquement dans un script de déplacement de PNJ.')
+        if (!runtime.walkTo) throw new Error('walkTo is available only in an NPC movement script.')
         const target = args[0]
         if (isTileRef(target)) {
           const rawOptions = args[1]
@@ -2300,7 +2300,7 @@ async function evaluateExpression(
         }
         return Math.random()
       }
-      throw new Error(`Fonction inconnue : ${expr.name}()`)
+      throw new Error(`Unknown function: ${expr.name}()`)
     }
     case 'method': {
       // `libA.foo()` appelle une fonction exposée par la librairie A.
@@ -2308,9 +2308,9 @@ async function evaluateExpression(
         expr.object.kind === 'variable' &&
         runtime.resolveLibraryAlias?.(expr.object.name)
       ) {
-        if (!runtime.getLibraryFunction) throw new Error('Les librairies sont indisponibles dans ce contexte.')
+        if (!runtime.getLibraryFunction) throw new Error('Libraries are unavailable in this context.')
         const fn = runtime.getLibraryFunction(expr.object.name, expr.method)
-        if (!fn) throw new Error(`Fonction inconnue : ${expr.object.name}.${expr.method}()`)
+        if (!fn) throw new Error(`Unknown function: ${expr.object.name}.${expr.method}()`)
         const args: ScriptRuntimeValue[] = []
         for (const arg of expr.args) {
           const value = unboxValue(await evaluateExpression(arg, runtime, env, functions))
@@ -2321,10 +2321,10 @@ async function evaluateExpression(
       // `game.foo()` appelle une fonction du monde racine, pas une variable.
       if (expr.object.kind === 'variable' && expr.object.name === 'game') {
         if (!runtime.getGameFunction) {
-          throw new Error('game.foo() est indisponible dans ce contexte.')
+          throw new Error('game.foo() is unavailable in this context.')
         }
         const fn = runtime.getGameFunction(expr.method)
-        if (!fn) throw new Error(`Fonction de jeu inconnue : game.${expr.method}()`)
+        if (!fn) throw new Error(`Unknown game function: game.${expr.method}()`)
         const args: ScriptRuntimeValue[] = []
         for (const arg of expr.args) {
           const value = unboxValue(await evaluateExpression(arg, runtime, env, functions))
@@ -2336,7 +2336,7 @@ async function evaluateExpression(
       if (isScriptHandle(handle)) {
         const member = (handle as unknown as Record<string, unknown>)[expr.method]
         if (typeof member !== 'function') {
-          throw new Error(`Méthode inconnue sur ${expr.method}()`)
+          throw new Error(`Unknown method on ${expr.method}()`)
         }
         const args: ScriptRuntimeValue[] = []
         for (const arg of expr.args) {
@@ -2379,9 +2379,9 @@ async function evaluateExpression(
             floor: runtime.currentFloor(),
           }
         }
-        if (!target) throw new Error('player.walkTo attend une tile ou x, y.')
+        if (!target) throw new Error('player.walkTo expects a tile or x, y.')
         if (!runtime.playerWalkTo) {
-          throw new Error('player.walkTo est indisponible dans ce contexte.')
+          throw new Error('player.walkTo is unavailable in this context.')
         }
         const rawOptions = args[first && typeof first === 'object' ? 1 : 2]
         const options =
@@ -2402,7 +2402,7 @@ async function evaluateExpression(
           if (value !== undefined) args.push(value)
         }
         if (!runtime.playerStepAway) {
-          throw new Error('player.stepAway est indisponible dans ce contexte.')
+          throw new Error('player.stepAway is unavailable in this context.')
         }
         await runtime.playerStepAway(args[0] === undefined ? 16 : asNumber(args[0]))
         return undefined
@@ -2415,7 +2415,7 @@ async function evaluateExpression(
         expr.method === 'say'
       ) {
         const { text, options } = await evaluateBubbleArgs(expr.args, runtime, env, functions)
-        if (!runtime.playerSay) throw new Error('player.say est indisponible dans ce contexte.')
+        if (!runtime.playerSay) throw new Error('player.say is unavailable in this context.')
         runtime.playerSay(text, options)
         return undefined
       }
@@ -2433,7 +2433,7 @@ async function evaluateExpression(
               functions,
             )
           : asText(await evaluateExpression(first!, runtime, env, functions))
-        if (!runtime.playerMessage) throw new Error('player.message est indisponible dans ce contexte.')
+        if (!runtime.playerMessage) throw new Error('player.message is unavailable in this context.')
         await runtime.playerMessage(text)
         return undefined
       }
@@ -2443,7 +2443,7 @@ async function evaluateExpression(
         expr.method === 'think'
       ) {
         const { text, options } = await evaluateBubbleArgs(expr.args, runtime, env, functions)
-        if (!runtime.playerThink) throw new Error('player.think est indisponible dans ce contexte.')
+        if (!runtime.playerThink) throw new Error('player.think is unavailable in this context.')
         runtime.playerThink(text, options)
         return undefined
       }
@@ -2461,7 +2461,7 @@ async function evaluateExpression(
               functions,
             )
           : asText(await evaluateExpression(first!, runtime, env, functions))
-        if (!runtime.playerInput) throw new Error('player.input est indisponible dans ce contexte.')
+        if (!runtime.playerInput) throw new Error('player.input is unavailable in this context.')
         return runtime.playerInput(text)
       }
       if (
@@ -2474,7 +2474,7 @@ async function evaluateExpression(
           const value = await evaluateExpression(arg, runtime, env, functions)
           if (value !== undefined) args.push(value)
         }
-        if (!runtime.tiltPlayer) throw new Error('player.tilt est indisponible dans ce contexte.')
+        if (!runtime.tiltPlayer) throw new Error('player.tilt is unavailable in this context.')
         runtime.tiltPlayer(Number(args[0] ?? 0))
         return undefined
       }
@@ -2488,7 +2488,7 @@ async function evaluateExpression(
           const value = await evaluateExpression(arg, runtime, env, functions)
           if (value !== undefined) args.push(value)
         }
-        if (!runtime.playerPlay) throw new Error('player.play est indisponible dans ce contexte.')
+        if (!runtime.playerPlay) throw new Error('player.play is unavailable in this context.')
         const options = args[1]
         runtime.playerPlay(
           asText(args[0] ?? ''),
@@ -2502,7 +2502,7 @@ async function evaluateExpression(
       // déplacement. Il ne représente pas une variable utilisateur.
       if (expr.object.kind === 'variable' && expr.object.name === 'pnj') {
         if (expr.method === 'tilt') {
-          if (!runtime.npcTilt) throw new Error('pnj.tilt est disponible uniquement dans un script de PNJ.')
+          if (!runtime.npcTilt) throw new Error('pnj.tilt is available only in an NPC script.')
           const args: ScriptRuntimeValue[] = []
           for (const arg of expr.args) {
             const value = await evaluateExpression(arg, runtime, env, functions)
@@ -2512,7 +2512,7 @@ async function evaluateExpression(
           return undefined
         }
         if (expr.method === 'play') {
-          if (!runtime.npcPlay) throw new Error('pnj.play est disponible uniquement dans un script de PNJ.')
+          if (!runtime.npcPlay) throw new Error('pnj.play is available only in an NPC script.')
           const args: ScriptRuntimeValue[] = []
           for (const arg of expr.args) {
             const value = await evaluateExpression(arg, runtime, env, functions)
@@ -2540,11 +2540,11 @@ async function evaluateExpression(
           return undefined
         }
         if (expr.method === 'remove') {
-          if (!runtime.npcRemove) throw new Error('pnj.remove est disponible uniquement dans un script de PNJ.')
+          if (!runtime.npcRemove) throw new Error('pnj.remove is available only in an NPC script.')
           runtime.npcRemove()
           return undefined
         }
-        throw new Error(`Méthode pnj inconnue : ${expr.method}()`)
+        throw new Error(`Unknown pnj method: ${expr.method}()`)
       }
       const object = await evaluateExpression(expr.object, runtime, env, functions)
       if (
@@ -2553,13 +2553,13 @@ async function evaluateExpression(
       ) {
         const { text, options } = await evaluateBubbleArgs(expr.args, runtime, env, functions)
         if (expr.method === 'say') {
-          if (!runtime.tileSay) throw new Error('tile.say est indisponible dans ce contexte.')
+          if (!runtime.tileSay) throw new Error('tile.say is unavailable in this context.')
           runtime.tileSay(object, text, options)
         } else if (expr.method === 'think') {
-          if (!runtime.tileThink) throw new Error('tile.think est indisponible dans ce contexte.')
+          if (!runtime.tileThink) throw new Error('tile.think is unavailable in this context.')
           runtime.tileThink(object, text, options)
         } else {
-          if (!runtime.tileNotice) throw new Error('tile.notice est indisponible dans ce contexte.')
+          if (!runtime.tileNotice) throw new Error('tile.notice is unavailable in this context.')
           runtime.tileNotice(object, text, options)
         }
         return undefined
@@ -2622,7 +2622,7 @@ async function evaluateExpression(
         if (expr.method === 'values') return Object.values(object) as ScriptValue[]
         if (expr.method === 'has') return Object.prototype.hasOwnProperty.call(object, asText(args[0] ?? ''))
       }
-      throw new Error(`Méthode inconnue : ${expr.method}()`)
+      throw new Error(`Unknown method: ${expr.method}()`)
     }
   }
 }
@@ -2684,7 +2684,7 @@ async function runStatements(
       if (statement.type === 'assignTile') {
         const value = await evaluateExpression(statement.value, runtime, env, functions)
         if (value === undefined || Array.isArray(value) || (typeof value === 'object' && value !== null)) {
-          throw new Error('Valeur scalaire attendue pour tile.' + statement.property)
+          throw new Error('Expected scalar value for tile.' + statement.property)
         }
         await runtime.setTileProperty(activeTile(env), statement.property, value)
         continue
@@ -2692,14 +2692,14 @@ async function runStatements(
       if (statement.type === 'assignTileData') {
         const value = await evaluateExpression(statement.value, runtime, env, functions)
         if (value === undefined || Array.isArray(value) || (typeof value === 'object' && value !== null)) {
-          throw new Error('Valeur scalaire attendue pour tile.data.' + statement.key)
+          throw new Error('Expected scalar value for tile.data.' + statement.key)
         }
         await runtime.setTileData(activeTile(env), statement.key, value)
         continue
       }
       if (statement.type === 'assignVar') {
         const value = await evaluateExpression(statement.value, runtime, env, functions)
-        if (value === undefined) throw new Error('Valeur attendue pour ' + statement.name)
+        if (value === undefined) throw new Error('Expected value for ' + statement.name)
         const binding = statement.scope === undefined ? findEnvBinding(env, statement.name) : undefined
         if (binding) {
           binding.env.values.set(statement.name, value as ScriptRuntimeValue)
@@ -2710,8 +2710,8 @@ async function runStatements(
       }
       if (statement.type === 'assignNpc') {
         const value = await evaluateExpression(statement.value, runtime, env, functions)
-        if (value === undefined) throw new Error('Valeur attendue pour pnj.' + statement.property)
-        if (!runtime.npcSetProperty) throw new Error('pnj est indisponible dans ce contexte.')
+        if (value === undefined) throw new Error('Expected value for pnj.' + statement.property)
+        if (!runtime.npcSetProperty) throw new Error('pnj is unavailable in this context.')
         await runtime.npcSetProperty(statement.property, value as ScriptValue)
         continue
       }
@@ -2724,7 +2724,7 @@ async function runStatements(
             : null
         if (libraryMember) {
           if (!runtime.getLibraryVar || !runtime.setLibraryVar) {
-            throw new Error('Les librairies sont indisponibles dans ce contexte.')
+            throw new Error('Libraries are unavailable in this context.')
           }
           const libraryAlias = (libraryMember.object as { name: string }).name
           const key = libraryMember.property
@@ -2733,7 +2733,7 @@ async function runStatements(
               const local = findEnvBinding(env, statement.value.name)
               if (local && isScriptClosure(local.value)) {
                 if (!runtime.setLibraryFunction) {
-                  throw new Error('Les surcharges de librairie sont indisponibles dans ce contexte.')
+                  throw new Error('Library overrides are unavailable in this context.')
                 }
                 runtime.setLibraryFunction(
                   libraryAlias,
@@ -2746,7 +2746,7 @@ async function runStatements(
                 const fn = functions.get(statement.value.name)
                 if (fn) {
                   if (!runtime.setLibraryFunction) {
-                    throw new Error('Les surcharges de librairie sont indisponibles dans ce contexte.')
+                    throw new Error('Library overrides are unavailable in this context.')
                   }
                   runtime.setLibraryFunction(libraryAlias, key, fn)
                   continue
@@ -2756,7 +2756,7 @@ async function runStatements(
             const operand = await evaluateExpression(statement.value, runtime, env, functions)
             if (isScriptClosure(operand)) {
               if (!runtime.setLibraryFunction) {
-                throw new Error('Les surcharges de librairie sont indisponibles dans ce contexte.')
+                throw new Error('Library overrides are unavailable in this context.')
               }
               runtime.setLibraryFunction(
                 libraryAlias,
@@ -2765,7 +2765,7 @@ async function runStatements(
               )
               continue
             }
-            if (operand === undefined) throw new Error('Valeur attendue pour une affectation.')
+            if (operand === undefined) throw new Error('Expected value for assignment.')
             await runtime.setLibraryVar(libraryAlias, key, operand as ScriptValue | TileRef)
             continue
           }
@@ -2789,7 +2789,7 @@ async function runStatements(
                     : base / number
             }
           }
-          if (next === undefined) throw new Error('Valeur attendue pour une affectation.')
+          if (next === undefined) throw new Error('Expected value for assignment.')
           await runtime.setLibraryVar(libraryAlias, key, next as ScriptValue | TileRef)
           continue
         }
@@ -2832,13 +2832,13 @@ async function runStatements(
                   : base / number
           }
         }
-        if (next === undefined) throw new Error('Valeur attendue pour une affectation.')
+        if (next === undefined) throw new Error('Expected value for assignment.')
         if (Array.isArray(object)) {
           object[asNumber(key)] = next as ScriptValue
         } else if (object && typeof object === 'object') {
           ;(object as ScriptOptions)[key] = next as ScriptValue
         } else {
-          throw new Error('Cible d’affectation invalide.')
+          throw new Error('Invalid assignment target.')
         }
         continue
       }
@@ -2938,13 +2938,13 @@ async function runStatements(
         }
         const text = args.slice(start).map((arg) => asText(arg)).join('\n')
         if (statement.name === 'say') {
-          if (!runtime.say) throw new Error('say est indisponible dans ce contexte.')
+          if (!runtime.say) throw new Error('say is unavailable in this context.')
           runtime.say(text, options)
         } else if (statement.name === 'think') {
-          if (!runtime.think) throw new Error('think est indisponible dans ce contexte.')
+          if (!runtime.think) throw new Error('think is unavailable in this context.')
           runtime.think(text, options)
         } else {
-          if (!runtime.notice) throw new Error('notice est indisponible dans ce contexte.')
+          if (!runtime.notice) throw new Error('notice is unavailable in this context.')
           runtime.notice(text, options)
         }
         break
@@ -2999,10 +2999,10 @@ async function runStatements(
       case 'volume': {
         const kind = asText(args[0] ?? '')
         if (kind !== 'music' && kind !== 'sound') {
-          throw new Error('volume attend "music" ou "sound".')
+          throw new Error('volume expects "music" or "sound".')
         }
         if (args.length >= 2) {
-          if (!runtime.setVolume) throw new Error('volume est indisponible dans ce contexte.')
+          if (!runtime.setVolume) throw new Error('volume is unavailable in this context.')
           runtime.setVolume(kind, Number(args[1]))
         }
         break
@@ -3017,22 +3017,22 @@ async function runStatements(
         runtime.quit?.()
         break
       case 'pause':
-        if (!runtime.npcPause) throw new Error('pause est disponible uniquement dans un script de PNJ.')
+        if (!runtime.npcPause) throw new Error('pause is available only in an NPC script.')
         runtime.npcPause()
         break
       case 'resume':
-        if (!runtime.npcResume) throw new Error('resume est disponible uniquement dans un script de PNJ.')
+        if (!runtime.npcResume) throw new Error('resume is available only in an NPC script.')
         runtime.npcResume()
         break
       case 'reboot':
-        if (!runtime.npcReboot) throw new Error('reboot est disponible uniquement dans un script de PNJ.')
+        if (!runtime.npcReboot) throw new Error('reboot is available only in an NPC script.')
         await runtime.npcReboot()
         break
       case 'wait':
         await runtime.wait(Number(args[0] ?? 0))
         break
       case 'stepAway':
-        if (!runtime.stepAway) throw new Error('stepAway est indisponible dans ce contexte.')
+        if (!runtime.stepAway) throw new Error('stepAway is unavailable in this context.')
         await runtime.stepAway(args[0] === undefined ? 16 : Number(args[0]))
         break
       case 'take':
@@ -3049,12 +3049,12 @@ async function runStatements(
         break
       case 'setDecor': {
         const tile = args[0]
-        if (!isTileRef(tile)) throw new Error('setDecor attend une tuile en premier argument.')
+        if (!isTileRef(tile)) throw new Error('setDecor expects a tile as first argument.')
         await runtime.setTileProperty(tile, 'decor', asText(args[1] ?? ''))
         break
       }
       default:
-        throw new Error(`Fonction inconnue : ${statement.name}()`)
+        throw new Error(`Unknown function: ${statement.name}()`)
     }
   }
   return { type: 'normal' }
@@ -3516,7 +3516,7 @@ export async function interpretExpression(
 ): Promise<unknown> {
   const ast = parseScript(`function __consoleExpression__() {\nreturn (${source})\n}`)
   const fn = collectFunctions(ast).get('__consoleExpression__')
-  if (!fn) throw new Error('Expression invalide.')
+  if (!fn) throw new Error('Invalid expression.')
   return interpretFunction(fn, runtime, [], functions)
 }
 

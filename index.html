@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" href="/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>codefun.fr - POC île</title>
+    <title>Codefun</title>
     <style>
       html,
       body {
@@ -105,7 +105,7 @@
       <div class="boot-card">
         <div class="boot-logo">codefun.fr</div>
         <div class="boot-track"><span id="boot-fill" class="boot-fill"></span></div>
-        <p id="boot-label" class="boot-label">Chargement…</p>
+        <p id="boot-label" class="boot-label">Loading…</p>
         <p id="boot-detail" class="boot-detail"></p>
       </div>
     </div>
@@ -152,7 +152,7 @@
           done = true
           value = 100
           render()
-          if (label) label.textContent = 'Prêt'
+          if (label) label.textContent = 'Ready'
           if (detailFrame) {
             window.cancelAnimationFrame(detailFrame)
             detailFrame = 0

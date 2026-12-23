@@ -2169,7 +2169,7 @@ function sheetToPng(cells: Frame[], background?: string): string {
   canvas.width = cellW.value * wide
   canvas.height = cellH.value * high
   const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('Canvas 2D indisponible')
+  if (!ctx) throw new Error('Canvas 2D unavailable')
   ctx.imageSmoothingEnabled = false
   cells.forEach((cell, index) => {
     ctx.putImageData(
@@ -3559,10 +3559,10 @@ onBeforeUnmount(() => {
 
   <ConfirmDialog
     :open="Boolean(deleteItemTarget)"
-    title="Supprimer l'objet ?"
-    :message="deleteItemTarget ? `L'objet « ${deleteItemTarget.name || deleteItemTarget.id} » sera supprimé définitivement.` : ''"
-    confirm-label="Supprimer"
-    cancel-label="Annuler"
+    title="Delete item?"
+    :message="deleteItemTarget ? `The item “${deleteItemTarget.name || deleteItemTarget.id}” will be permanently deleted.` : ''"
+    confirm-label="Delete"
+    cancel-label="Cancel"
     danger
     @confirm="confirmDeleteItem"
     @cancel="deleteItemTarget = null"

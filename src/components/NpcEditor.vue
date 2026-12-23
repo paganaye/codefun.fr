@@ -272,9 +272,9 @@ onMounted(async () => {
       </div>
     </template>
 
-    <ConfirmDialog :open="Boolean(deleteTarget)" title="Supprimer le PNJ ?"
-      :message="deleteTarget ? `Le PNJ « ${deleteTarget.name || deleteTarget.id} » sera supprimé définitivement.` : ''"
-      confirm-label="Supprimer" cancel-label="Annuler" danger @confirm="confirmDelete" @cancel="deleteTarget = null" />
+    <ConfirmDialog :open="Boolean(deleteTarget)" title="Delete NPC?"
+      :message="deleteTarget ? `The NPC “${deleteTarget.name || deleteTarget.id}” will be permanently deleted.` : ''"
+      confirm-label="Delete" cancel-label="Cancel" danger @confirm="confirmDelete" @cancel="deleteTarget = null" />
   </section>
 </template>
 

@@ -279,7 +279,7 @@ export class ScriptHudGroup {
   }
 
   private assertOpen(): void {
-    if (this.removed) throw new Error('HUD supprimé.')
+    if (this.removed) throw new Error('HUD removed.')
   }
 }
 
@@ -418,7 +418,7 @@ export class ScriptHud {
   }
 
   private assertOpen(): void {
-    if (this.removed) throw new Error('HUD supprimé.')
+    if (this.removed) throw new Error('HUD removed.')
   }
 }
 

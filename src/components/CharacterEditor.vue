@@ -579,7 +579,7 @@ onMounted(async () => {
     if (props.appearance) applyAppearance(props.appearance)
     else if (first) selectSet(first.id)
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : 'Impossible de charger la bibliothèque de personnages.'
+    error.value = cause instanceof Error ? cause.message : 'Unable to load the character library.'
   } finally {
     loading.value = false
   }

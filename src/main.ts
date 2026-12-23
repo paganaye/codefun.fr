@@ -8,9 +8,9 @@ import './style.css'
 
 limitStackTraces()
 initEditorPreferences()
-bootProgress(18, 'Chargement du moteur…')
+bootProgress(18, 'Loading engine…')
 
 const endMount = bootPhase('Mounting application')
 createApp(App).mount('#app')
 endMount()
-bootProgress(34, 'Préparation de la partie…')
+bootProgress(34, 'Preparing the game…')

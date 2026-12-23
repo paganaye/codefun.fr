@@ -19,24 +19,24 @@ function isPlainObject(value) {
 const UNSAFE_PATCH_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 
 function readPatchKey(key, label) {
-  assert(typeof key === 'string' && key.length > 0, `${label} : clé invalide`)
-  assert(!UNSAFE_PATCH_KEYS.has(key), `${label} : clé interdite`)
+  assert(typeof key === 'string' && key.length > 0, `${label}: invalid key`)
+  assert(!UNSAFE_PATCH_KEYS.has(key), `${label}: forbidden key`)
   return key
 }
 
 function readPatchKeys(value, label) {
   if (value === undefined) return undefined
-  assert(Array.isArray(value), `${label} : liste de clés invalide`)
+  assert(Array.isArray(value), `${label}: invalid key list`)
   return [...new Set(value.map((key) => readPatchKey(key, label)))]
 }
 
 function readPatchObjects(value, label) {
   if (value === undefined) return undefined
-  assert(isPlainObject(value), `${label} : objet invalide`)
+  assert(isPlainObject(value), `${label}: invalid object`)
   const result = {}
   for (const [key, entry] of Object.entries(value)) {
     readPatchKey(key, label)
-    assert(isPlainObject(entry), `${label} : valeur invalide`)
+    assert(isPlainObject(entry), `${label}: invalid value`)
     result[key] = entry
   }
   return result
@@ -44,7 +44,7 @@ function readPatchObjects(value, label) {
 
 function readPatchValues(value, label) {
   if (value === undefined) return undefined
-  assert(isPlainObject(value), `${label} : objet invalide`)
+  assert(isPlainObject(value), `${label}: invalid object`)
   const result = {}
   for (const [key, entry] of Object.entries(value)) {
     readPatchKey(key, label)
@@ -54,22 +54,22 @@ function readPatchValues(value, label) {
 }
 
 function normalizeMapPatch(input) {
-  assert(isPlainObject(input), 'partie : patch de map invalide')
+  assert(isPlainObject(input), 'save: invalid map patch')
   const allowed = new Set([
     'tiles', 'deleteTiles',
     'vars', 'deleteVars',
     'npcs', 'deleteNpcs',
   ])
   for (const key of Object.keys(input)) {
-    assert(allowed.has(key), 'partie : champ de patch de map inconnu')
+    assert(allowed.has(key), 'save: unknown map patch field')
   }
   const patch = {
-    ...(input.tiles !== undefined ? { tiles: readPatchObjects(input.tiles, 'partie : tiles') } : {}),
-    ...(input.deleteTiles !== undefined ? { deleteTiles: readPatchKeys(input.deleteTiles, 'partie : deleteTiles') } : {}),
-    ...(input.vars !== undefined ? { vars: readPatchValues(input.vars, 'partie : vars') } : {}),
-    ...(input.deleteVars !== undefined ? { deleteVars: readPatchKeys(input.deleteVars, 'partie : deleteVars') } : {}),
-    ...(input.npcs !== undefined ? { npcs: readPatchObjects(input.npcs, 'partie : npcs') } : {}),
-    ...(input.deleteNpcs !== undefined ? { deleteNpcs: readPatchKeys(input.deleteNpcs, 'partie : deleteNpcs') } : {}),
+    ...(input.tiles !== undefined ? { tiles: readPatchObjects(input.tiles, 'save: tiles') } : {}),
+    ...(input.deleteTiles !== undefined ? { deleteTiles: readPatchKeys(input.deleteTiles, 'save: deleteTiles') } : {}),
+    ...(input.vars !== undefined ? { vars: readPatchValues(input.vars, 'save: vars') } : {}),
+    ...(input.deleteVars !== undefined ? { deleteVars: readPatchKeys(input.deleteVars, 'save: deleteVars') } : {}),
+    ...(input.npcs !== undefined ? { npcs: readPatchObjects(input.npcs, 'save: npcs') } : {}),
+    ...(input.deleteNpcs !== undefined ? { deleteNpcs: readPatchKeys(input.deleteNpcs, 'save: deleteNpcs') } : {}),
   }
   const empty = !(
     Object.keys(patch.tiles ?? {}).length ||
@@ -97,43 +97,43 @@ function applyMapPatchToEntry(entry, patch) {
 }
 
 function normalizeReplace(input) {
-  assert(isPlainObject(input), 'partie : remplacement d’instance invalide')
+  assert(isPlainObject(input), 'save: invalid instance replacement')
   const allowed = new Set(['gamevars', 'maps', 'npcs', 'libraries'])
   for (const key of Object.keys(input)) {
-    assert(allowed.has(key), 'partie : champ de remplacement d’instance inconnu')
+    assert(allowed.has(key), 'save: unknown instance replacement field')
   }
   const replace = {}
   if (input.gamevars !== undefined) {
-    assert(isPlainObject(input.gamevars), 'partie : gamevars invalides')
+    assert(isPlainObject(input.gamevars), 'save: invalid gamevars')
     replace.gamevars = { ...input.gamevars }
   }
   if (input.maps !== undefined) {
-    assert(isPlainObject(input.maps), 'partie : maps invalides')
+    assert(isPlainObject(input.maps), 'save: invalid maps')
     replace.maps = {}
     for (const [mapId, map] of Object.entries(input.maps)) {
-      assert(isValidId(mapId), 'partie : identifiant de map invalide')
-      assert(isPlainObject(map), 'partie : map invalide')
+      assert(isValidId(mapId), 'save: invalid map id')
+      assert(isPlainObject(map), 'save: invalid map')
       const vars = map.vars ?? {}
       const tiles = map.tiles ?? {}
-      assert(isPlainObject(vars), 'partie : vars de map invalides')
-      assert(isPlainObject(tiles), 'partie : tiles de map invalides')
+      assert(isPlainObject(vars), 'save: invalid map vars')
+      assert(isPlainObject(tiles), 'save: invalid map tiles')
       const entry = { vars: { ...vars }, tiles: { ...tiles } }
       if (map.npcs !== undefined) {
-        assert(isPlainObject(map.npcs), 'partie : npcs de map invalides')
-        entry.npcs = readPatchObjects(map.npcs, 'partie : npcs de map')
+        assert(isPlainObject(map.npcs), 'save: invalid map npcs')
+        entry.npcs = readPatchObjects(map.npcs, 'save: map npcs')
       }
       replace.maps[mapId] = entry
     }
   }
-  if (input.npcs !== undefined) replace.npcs = readPatchObjects(input.npcs, 'partie : npcs')
+  if (input.npcs !== undefined) replace.npcs = readPatchObjects(input.npcs, 'save: npcs')
   if (input.libraries !== undefined) {
-    replace.libraries = readLibraryState(input.libraries, 'partie : libraries')
+    replace.libraries = readLibraryState(input.libraries, 'save: libraries')
   }
   return replace
 }
 
 function normalizeInstancePatch(input) {
-  assert(isPlainObject(input), 'partie : patch d’instance invalide')
+  assert(isPlainObject(input), 'save: invalid instance patch')
   const allowed = new Set([
     'maps',
     'gamevars', 'deleteGamevars',
@@ -142,50 +142,50 @@ function normalizeInstancePatch(input) {
     'replace',
   ])
   for (const key of Object.keys(input)) {
-    assert(allowed.has(key), 'partie : champ de patch d’instance inconnu')
+    assert(allowed.has(key), 'save: unknown instance patch field')
   }
   const patch = {}
   if (input.replace !== undefined) {
-    assert(Object.keys(input).length === 1, 'partie : remplacement exclusif')
+    assert(Object.keys(input).length === 1, 'save: replacement must be exclusive')
     patch.replace = normalizeReplace(input.replace)
     return { patch, empty: Object.keys(patch.replace).length === 0 }
   }
   if (input.maps !== undefined) {
-    assert(isPlainObject(input.maps), 'partie : maps invalides')
+    assert(isPlainObject(input.maps), 'save: invalid maps')
     patch.maps = {}
     for (const [mapId, mapPatch] of Object.entries(input.maps)) {
-      assert(isValidId(mapId), 'partie : identifiant de map invalide')
+      assert(isValidId(mapId), 'save: invalid map id')
       const normalized = normalizeMapPatch(mapPatch)
       if (!normalized.empty) patch.maps[mapId] = normalized.patch
     }
     if (!Object.keys(patch.maps).length) delete patch.maps
   }
-  if (input.gamevars !== undefined) patch.gamevars = readPatchValues(input.gamevars, 'partie : gamevars')
+  if (input.gamevars !== undefined) patch.gamevars = readPatchValues(input.gamevars, 'save: gamevars')
   if (input.deleteGamevars !== undefined) {
-    patch.deleteGamevars = readPatchKeys(input.deleteGamevars, 'partie : deleteGamevars')
+    patch.deleteGamevars = readPatchKeys(input.deleteGamevars, 'save: deleteGamevars')
   }
-  if (input.npcs !== undefined) patch.npcs = readPatchObjects(input.npcs, 'partie : npcs')
+  if (input.npcs !== undefined) patch.npcs = readPatchObjects(input.npcs, 'save: npcs')
   if (input.deleteNpcs !== undefined) {
-    patch.deleteNpcs = readPatchKeys(input.deleteNpcs, 'partie : deleteNpcs')
+    patch.deleteNpcs = readPatchKeys(input.deleteNpcs, 'save: deleteNpcs')
   }
   if (input.libraries !== undefined) {
-    assert(isPlainObject(input.libraries), 'partie : libraries invalides')
+    assert(isPlainObject(input.libraries), 'save: invalid libraries')
     patch.libraries = {}
     for (const [libraryId, libraryPatch] of Object.entries(input.libraries)) {
-      assert(isValidId(libraryId), 'partie : nom de librairie invalide')
-      assert(isPlainObject(libraryPatch), 'partie : patch de librairie invalide')
+      assert(isValidId(libraryId), 'save: invalid library name')
+      assert(isPlainObject(libraryPatch), 'save: invalid library patch')
       for (const key of Object.keys(libraryPatch)) {
         assert(
           key === 'vars' || key === 'deleteVars',
-          'partie : champ de patch de librairie inconnu',
+          'save: unknown library patch field',
         )
       }
       const normalized = {
         ...(libraryPatch.vars !== undefined
-          ? { vars: readPatchValues(libraryPatch.vars, `partie : variables de ${libraryId}`) }
+          ? { vars: readPatchValues(libraryPatch.vars, `save: variables of ${libraryId}`) }
           : {}),
         ...(libraryPatch.deleteVars !== undefined
-          ? { deleteVars: readPatchKeys(libraryPatch.deleteVars, `partie : deleteVars de ${libraryId}`) }
+          ? { deleteVars: readPatchKeys(libraryPatch.deleteVars, `save: deleteVars of ${libraryId}`) }
           : {}),
       }
       if (
@@ -208,13 +208,13 @@ function normalizeInstancePatch(input) {
   return { patch, empty }
 }
 
-function readLibraryState(value, label = 'partie') {
+function readLibraryState(value, label = 'save') {
   if (value === undefined) return {}
-  assert(isPlainObject(value), `${label} : libraries invalides`)
+  assert(isPlainObject(value), `${label}: invalid libraries`)
   const libraries = {}
   for (const [name, vars] of Object.entries(value)) {
-    assert(isValidId(name), `${label} : nom de librairie invalide`)
-    assert(isPlainObject(vars), `${label} : variables de librairie invalides`)
+    assert(isValidId(name), `${label}: invalid library name`)
+    assert(isPlainObject(vars), `${label}: invalid library variables`)
     libraries[name] = vars
   }
   return libraries
@@ -250,7 +250,7 @@ export class SaveStore {
   async init() {}
 
   path(id) {
-    assert(typeof id === 'string' && SAVE_ID.test(id), 'partie : identifiant invalide')
+    assert(typeof id === 'string' && SAVE_ID.test(id), 'save: invalid id')
     return `saves/${id}.json`
   }
 
@@ -288,7 +288,7 @@ export class SaveStore {
   }
 
   async create(gameId, ownerUid) {
-    assert(isValidId(gameId), 'partie : jeu invalide')
+    assert(isValidId(gameId), 'save: invalid game')
     const owner = playerId(ownerUid)
     const prefix = `${gameId}_${owner}_g`
     const listing = await this.deltaStore.listDirectory('saves').catch((error) => {
@@ -352,14 +352,14 @@ export class SaveStore {
       const data = await this.get(id)
       if (!data) return null
       const pid = playerId(uid)
-      assert(data.players && typeof data.players === 'object' && data.players[pid], 'partie : joueur non membre')
+      assert(data.players && typeof data.players === 'object' && data.players[pid], 'save: player is not a member')
       const shared = input?.shared
-      assert(shared && typeof shared === 'object' && !Array.isArray(shared), 'partie : état partagé invalide')
+      assert(shared && typeof shared === 'object' && !Array.isArray(shared), 'save: invalid shared state')
       const player = input?.player
-      assert(player && typeof player === 'object' && !Array.isArray(player), 'partie : état joueur invalide')
+      assert(player && typeof player === 'object' && !Array.isArray(player), 'save: invalid player state')
       data.shared = {
         gamevars: shared.gamevars && typeof shared.gamevars === 'object' ? shared.gamevars : {},
-        libraries: readLibraryState(shared.libraries, 'partie'),
+        libraries: readLibraryState(shared.libraries, 'save'),
         maps: shared.maps && typeof shared.maps === 'object' ? shared.maps : {},
         npcs: shared.npcs && typeof shared.npcs === 'object' ? shared.npcs : {},
       }
@@ -384,7 +384,7 @@ export class SaveStore {
   }
 
   async patchPlayer(id, uid, playervars) {
-    assert(playervars && typeof playervars === 'object' && !Array.isArray(playervars), 'partie : playervars invalides')
+    assert(playervars && typeof playervars === 'object' && !Array.isArray(playervars), 'save: invalid playervars')
     return this.patch(id, uid, { player: { playervars } })
   }
 
@@ -399,7 +399,7 @@ export class SaveStore {
       if (!data.shared.npcs || typeof data.shared.npcs !== 'object') data.shared.npcs = {}
       if (!data.shared.libraries || typeof data.shared.libraries !== 'object') data.shared.libraries = {}
       const pid = playerId(uid)
-      assert(data.players && typeof data.players === 'object' && data.players[pid], 'partie : joueur non membre')
+      assert(data.players && typeof data.players === 'object' && data.players[pid], 'save: player is not a member')
       if (empty) {
         return {
           id: data.id,
@@ -461,9 +461,9 @@ export class SaveStore {
       const data = await this.get(id)
       if (!data) return null
       const pid = playerId(uid)
-      assert(data.players && typeof data.players === 'object' && data.players[pid], 'partie : joueur non membre')
+      assert(data.players && typeof data.players === 'object' && data.players[pid], 'save: player is not a member')
       const player = input?.player
-      assert(player && typeof player === 'object' && !Array.isArray(player), 'partie : état joueur invalide')
+      assert(player && typeof player === 'object' && !Array.isArray(player), 'save: invalid player state')
       data.players[pid] = {
         playervars: player.playervars && typeof player.playervars === 'object' ? player.playervars : {},
       }
@@ -483,7 +483,7 @@ export class SaveStore {
     const data = await this.get(id)
     if (!data) return null
     const pid = playerId(uid)
-    assert(data.players[pid], 'partie : joueur non membre')
+    assert(data.players[pid], 'save: player is not a member')
     return {
       id: data.id,
       game: data.game,
