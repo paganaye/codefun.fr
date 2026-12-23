@@ -44,3 +44,10 @@ build/
 # état serveur local (jeux, sauvegardes)
 # data/
 .tmp/
+
+# Game ids g1..g9 are repository games; g10+ are runtime-only.
+/deltastore/store/games/g[0-9][0-9]*/
+/deltastore/snapshots/g[0-9][0-9]*/
+/deltastore/store/i18n/g[0-9][0-9]*/
+/deltastore/store/publication/g[0-9][0-9]*.json
+/deltastore/store/saves/g[0-9][0-9]*_*.json

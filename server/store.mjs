@@ -653,7 +653,8 @@ export class GameStore {
     }
 
     const listing = await this.deltaStore.listDirectory('games')
-    let nextId = 1
+    // Game ids g1..g9 are reserved for repository games; runtime games start at g10.
+    let nextId = 10
     for (const entry of listing.entries) {
       if (entry.kind !== 'directory') continue
       const match = /^g(\d+)$/.exec(entry.name)
