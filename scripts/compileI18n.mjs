@@ -4,7 +4,8 @@ import { collectTranslationOccurrences } from '../src/game/scriptLanguage.ts'
 
 const gameId = process.argv[2] ?? 'g2'
 const root = process.cwd()
-const delta = new DeltaStore(join(root, 'deltastore', 'store'))
+const deltastoreRoot = process.env.DELTASTORE_DIR ?? join(root, 'deltastore')
+const delta = new DeltaStore(join(deltastoreRoot, 'store'))
 await delta.init()
 
 const GAME_RELATIVE = `games/${gameId}`

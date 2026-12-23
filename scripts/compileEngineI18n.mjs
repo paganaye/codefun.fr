@@ -3,9 +3,10 @@ import { join, relative } from 'node:path'
 import { DeltaStore } from '../server/deltastore.ts'
 
 const root = process.cwd()
+const deltastoreRoot = process.env.DELTASTORE_DIR ?? join(root, 'deltastore')
 const srcDir = join(root, 'src')
 const overlayFile = join(root, 'src', 'i18n', 'fr.json')
-const delta = new DeltaStore(join(root, 'deltastore', 'store'))
+const delta = new DeltaStore(join(deltastoreRoot, 'store'))
 await delta.init()
 
 function walk(dir) {

@@ -20,11 +20,9 @@
     "vitest": "vitest run",
     "#### 🧪 TEST ####": "",
     "open:test": "xdg-open https://test.codefun.fr",
-    "push-test": "pnpm build && ssh debian@ganaye.com 'mkdir -p apps/codefun-test/dist apps/codefun-test/server apps/codefun-test/deltastore' && rsync -az --info=progress2 --delete dist/ debian@ganaye.com:apps/codefun-test/dist/ && rsync -az --info=progress2 --delete server/ debian@ganaye.com:apps/codefun-test/server/ && rsync -az --info=progress2 --delete shared/ debian@ganaye.com:apps/codefun-test/shared/ && rsync -az --info=progress2 deltastore/ debian@ganaye.com:apps/codefun-test/deltastore/ && rsync -az --info=progress2 package.json pnpm-lock.yaml pnpm-workspace.yaml debian@ganaye.com:apps/codefun-test/ && ssh debian@ganaye.com 'cd apps/codefun-test && PATH=$HOME/.local/node/bin:$HOME/.local/bin:$PATH pnpm install --frozen-lockfile && sudo systemctl restart codefun-test'",
     "test:remote": "vite --config vite.test.config.ts",
     "#### 🚀 PROD ####": "",
     "open:prod": "xdg-open https://codefun.fr",
-    "push-prod": "pnpm build && rsync -az --info=progress2 --delete dist/ debian@ganaye.com:apps/codefun-main/dist/ && rsync -az --info=progress2 --delete server/ debian@ganaye.com:apps/codefun-main/server/ && rsync -az --info=progress2 --delete shared/ debian@ganaye.com:apps/codefun-main/shared/ && rsync -az --info=progress2 deltastore/ debian@ganaye.com:apps/codefun-main/deltastore/ && rsync -az --info=progress2 package.json pnpm-lock.yaml pnpm-workspace.yaml debian@ganaye.com:apps/codefun-main/ && ssh debian@ganaye.com 'cd apps/codefun-main && PATH=$HOME/.local/node/bin:$HOME/.local/bin:$PATH pnpm install --frozen-lockfile && sudo systemctl restart codefun-main'",
     "extract:i18n": "pnpm compile:i18n"
   },
   "dependencies": {
