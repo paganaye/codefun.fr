@@ -85,7 +85,10 @@ function setAllPreviewLayers(visible: boolean): void {
 </script>
 
 <template>
-              <div class="paint-toolbar">
+              <div
+                class="paint-toolbar"
+                :class="{ 'paint-toolbar--eraser': paintTool === 'erase' }"
+              >
                 <div class="paint-toolbar-tool map-multi-tool-picker">
                   <UiBarButton
                     class="map-multi-tool-button"
@@ -344,6 +347,7 @@ function setAllPreviewLayers(visible: boolean): void {
                   </template>
                 </div>
                 <UiBarButton
+                  class="map-eraser-button"
                   label="Eraser"
                   :active="paintTool === 'erase'"
                   :title="eraserTool?.title"
@@ -411,6 +415,7 @@ function setAllPreviewLayers(visible: boolean): void {
                   </template>
                 </div>
                 <UiBarButton
+                  class="map-info-tool"
                   label="Info"
                   :active="paintTool === 'info'"
                   :title="infoTool?.title"
@@ -425,6 +430,7 @@ function setAllPreviewLayers(visible: boolean): void {
                   </svg>
                 </UiBarButton>
                 <UiBarButton
+                  class="map-undo-tool"
                   label="Undo"
                   :disabled="!paintCanUndo"
                   title="Undo the last stroke (Ctrl+Z)"
@@ -436,6 +442,7 @@ function setAllPreviewLayers(visible: boolean): void {
                   </svg>
                 </UiBarButton>
                 <UiBarButton
+                  class="map-redo-tool"
                   label="Redo"
                   :disabled="!paintCanRedo"
                   title="Redo the last undone stroke (Ctrl+Shift+Z)"

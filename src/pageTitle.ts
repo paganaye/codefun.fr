@@ -36,12 +36,28 @@ export function setAppTitle(page?: string): void {
   document.title = appTitle(page)
 }
 
-export function idePageTitle(route: IdeRoute, gameName: string, mapName = ''): string {
+export interface IdePageTitleOptions {
+  mapName?: string
+  documentName?: string
+  documentKind?: string
+}
+
+export function idePageTitle(
+  route: IdeRoute,
+  gameName: string,
+  options: IdePageTitleOptions = {},
+): string {
   if (route.screen === 'list') {
     return `${IDE_LIST_PAGE_NAMES[route.list]} - ${gameName}`
   }
   if (route.screen === 'map') {
-    return `Map - ${mapName || route.mapId} - ${gameName}`
+    return `Map - ${options.mapName || route.mapId} - ${gameName}`
+  }
+  if (route.screen === 'effect') {
+    const name = options.documentName || route.effectId
+    return options.documentKind
+      ? `${name} - ${options.documentKind} - ${gameName}`
+      : `${name} - ${gameName}`
   }
   return `IDE - ${gameName}`
 }

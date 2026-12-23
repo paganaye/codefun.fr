@@ -1050,6 +1050,12 @@ const ideVisibleRoute = computed<IdeRoute>(() => {
   if (active && isMapPreviewTabId(active)) {
     return { screen: 'map', mapId: mapPreviewMapId(active) }
   }
+  if (active && isVisualEffectTabId(active)) {
+    return { screen: 'effect', effectId: visualEffectTabPresetId(active) }
+  }
+  if (active && isFilterTabId(active)) {
+    return { screen: 'effect', effectId: filterTabPresetId(active) }
+  }
   return { screen: 'workspace' }
 })
 let floatingDrag: {
@@ -6850,12 +6856,27 @@ function sameIdeRoute(a: IdeRoute, b: IdeRoute): boolean {
   if (a.screen !== b.screen) return false
   if (a.screen === 'list' && b.screen === 'list') return a.list === b.list
   if (a.screen === 'map' && b.screen === 'map') return a.mapId === b.mapId
+  if (a.screen === 'effect' && b.screen === 'effect') return a.effectId === b.effectId
   return true
 }
 
 async function applyIdeRoute(route: IdeRoute): Promise<void> {
   if (route.screen === 'list') {
     openLeftScreen(IDE_LIST_SCREEN_TABS[route.list])
+    return
+  }
+  if (route.screen === 'effect') {
+    if (visualEffectMetaForId(route.effectId) || visualEffectPresetSummary(route.effectId)) {
+      await openVisualEffectTab(route.effectId)
+      leftSidebarOpen.value = false
+      return
+    }
+    if (filterPresetSummary(route.effectId)) {
+      await openFilterTab(route.effectId)
+      leftSidebarOpen.value = false
+      return
+    }
+    openLeftScreen('library-effects')
     return
   }
   if (route.screen === 'map') {

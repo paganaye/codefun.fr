@@ -25,6 +25,7 @@ export type IdeRoute =
   | { screen: 'workspace' }
   | { screen: 'list'; list: IdeListScreen }
   | { screen: 'map'; mapId: string }
+  | { screen: 'effect'; effectId: string }
 
 export type AppRoute =
   | { kind: 'menu' }
@@ -72,6 +73,8 @@ export function buildIdePath(ide: IdeRoute): string {
       return `/ide/${ide.list}`
     case 'map':
       return `/ide/maps/${encodeURIComponent(ide.mapId)}`
+    case 'effect':
+      return `/ide/effects/${encodeURIComponent(ide.effectId)}`
   }
 }
 
@@ -90,6 +93,11 @@ function parseIdeRoute(rest: string[]): IdeRoute | null {
   if (first === 'maps') {
     if (rest.length === 1) return { screen: 'list', list: 'maps' }
     if (rest.length === 2 && second) return { screen: 'map', mapId: second }
+    return null
+  }
+  if (first === 'effects') {
+    if (rest.length === 1) return { screen: 'list', list: 'effects' }
+    if (rest.length === 2 && second) return { screen: 'effect', effectId: second }
     return null
   }
   if (rest.length === 1 && IDE_LIST_SCREENS.includes(first as IdeListScreen)) {
@@ -196,5 +204,7 @@ export function ideViewKey(route: IdeRoute): string {
       return `list:${route.list}`
     case 'map':
       return `map:${route.mapId}`
+    case 'effect':
+      return `effect:${route.effectId}`
   }
 }

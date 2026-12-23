@@ -37,6 +37,46 @@
   background: var(--ed-surface-2);
 }
 
+.paint-toolbar > .map-multi-tool-picker {
+  order: 1;
+}
+
+.paint-toolbar > .map-shape-picker {
+  order: 2;
+}
+
+.paint-toolbar > .map-eraser-button {
+  order: 3;
+}
+
+.paint-toolbar > .map-info-tool {
+  order: 4;
+}
+
+.paint-toolbar > .map-undo-tool {
+  order: 5;
+}
+
+.paint-toolbar > .map-redo-tool {
+  order: 6;
+}
+
+.paint-toolbar > .map-storey-picker {
+  order: 7;
+}
+
+.paint-toolbar > .map-visible-layers-picker {
+  order: 8;
+}
+
+.paint-toolbar.paint-toolbar--eraser > .map-eraser-button {
+  order: 2;
+}
+
+.paint-toolbar.paint-toolbar--eraser > .map-shape-picker {
+  order: 3;
+}
+
 .paint-toolbar--flat {
   flex: 0 1 auto;
   flex-wrap: wrap;

@@ -245,7 +245,14 @@ const pageTitle = computed(() => {
     const mapName = route.screen === 'map'
       ? codeMaps.value.find((entry) => entry.id === route.mapId)?.name ?? ''
       : ''
-    return idePageTitle(route, pageGameName.value, mapName)
+    let documentName = ''
+    let documentKind = ''
+    if (route.screen === 'effect') {
+      const effect = codeEffects.value.find((entry) => entry.id === route.effectId)
+      documentName = effect?.name ?? route.effectId
+      documentKind = effect?.kind === 'filter' ? 'Image filter' : 'Visual effect'
+    }
+    return idePageTitle(route, pageGameName.value, { mapName, documentName, documentKind })
   }
   return `Play - ${pageGameName.value}`
 })
@@ -290,7 +297,7 @@ const paintScreen = computed(
       ideScreen.value === 'script' ||
       ideScreen.value === 'workspace'),
 )
-const paintTool = ref<EditTool>('ground')
+const paintTool = ref<EditTool>('info')
 const mapPreviewScriptCells = computed(() => {
   const cells = new Map<string, { x: number; y: number }>()
   for (const tile of codeSourceTiles.value) {
@@ -1937,7 +1944,7 @@ async function openIde(_initialScreen = 'workspace'): Promise<void> {
   charEditorOpen.value = false
   charEditTarget.value = null
   if (wasEditing) refreshGameAssets()
-  paintTool.value = 'ground'
+  selectPaintTool('info')
   loadTile(game.getPlayerCell())
   ideScreen.value = 'workspace'
   ideMounted.value = true
