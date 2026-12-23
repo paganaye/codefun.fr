@@ -1,0 +1,41 @@
+name: Deploy
+
+on:
+  push:
+    branches:
+      - main
+      - test
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Configure SSH
+        env:
+          DEPLOY_KEY: ${{ secrets.CODEFUN_DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.CODEFUN_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_KEY" > "$HOME/.ssh/codefun_deploy"
+          chmod 600 "$HOME/.ssh/codefun_deploy"
+          printf '%s\n' "$KNOWN_HOSTS" > "$HOME/.ssh/codefun_known_hosts"
+          chmod 600 "$HOME/.ssh/codefun_known_hosts"
+
+      - name: Deploy to server
+        run: |
+          set -euo pipefail
+          ssh -T \
+            -i "$HOME/.ssh/codefun_deploy" \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/codefun_known_hosts" \
+            debian@ganaye.com "deploy ${GITHUB_REF_NAME}"
