@@ -7035,6 +7035,16 @@ watch(
   },
 )
 
+watch(
+  () => props.headless,
+  (headless) => {
+    if (headless !== false) return
+    void loadLibraryScriptOptions()
+    void loadCharacterLibrary()
+    void refreshGameNpcs()
+  },
+)
+
 onMounted(() => {
   const libraryTabId = activeLibraryTabId.value
   if (DEBUG.VERBOSE_STARTUP) {

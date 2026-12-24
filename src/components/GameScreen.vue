@@ -78,11 +78,16 @@ const host = ref<HTMLDivElement | null>(null)
 const saveIdent = computed<SaveIdent | null>(() => parseSaveId(props.saveId ?? ''))
 const ideRoute = ref<IdeRoute | null>(null)
 const headlessIde = ref(false)
+let gameRuntimePromise: Promise<void> | null = null
 let applyingRoute = false
 let mapTransitionTarget: string | null = null
 
 function isImagesIdeRoute(route: IdeRoute | null): boolean {
   return route?.screen === 'image' || (route?.screen === 'list' && route.list === 'images')
+}
+
+function isPlaygroundIdeRoute(route: IdeRoute | null): boolean {
+  return route?.screen === 'list' && route.list === 'playground'
 }
 
 function initialHeadlessIdeRoute(): IdeRoute | null {
@@ -177,6 +182,7 @@ const charRevision = ref(0)
 const ideOpen = ref(false)
 const floating = ref(false)
 const gameplayHostAttached = ref(false)
+let gameplayHostElement: HTMLElement | null = null
 const ideMounted = ref(false)
 const codeTile = ref({ x: 0, y: 0 })
 const codeTileInfo = ref<TileInfo | null>(null)
@@ -686,6 +692,7 @@ function createMapPreviewRendererForMap(
 
 function attachGameplay(host: HTMLElement | null): void {
   gameplayHostAttached.value = host !== null
+  gameplayHostElement = host
   if (!game) return
   game.setGameplayHost(host)
   if (!host) game.setIdeOpen(ideOpen.value)
@@ -1804,6 +1811,12 @@ async function openIdeForRoute(route: IdeRoute, options: { sync?: boolean } = {}
 function onIdeViewChange(route: IdeRoute): void {
   if (applyingRoute) return
   if (headlessIde.value && !isImagesIdeRoute(route)) {
+    if (isPlaygroundIdeRoute(route)) {
+      ideRoute.value = route
+      syncLocationUrl()
+      void ensureGameRuntime()
+      return
+    }
     navigateToFullRoute(route)
     return
   }
@@ -1855,6 +1868,57 @@ function onBrowserPopState(): void {
   void applyLocationRoute(route.ide)
 }
 
+async function createRuntimeGame(
+  hostEl: HTMLElement,
+  me: Awaited<ReturnType<typeof GameData.loadPlayerProfile>>,
+  appearance: NpcAppearance,
+): Promise<GameHandle> {
+  return createGame(hostEl, {
+    saveId: props.saveId,
+    game: gameId.value,
+    version: props.version,
+    appearance,
+    playerName: me?.name,
+    musicVolume: me?.settings?.musicVolume,
+    soundVolume: me?.settings?.soundVolume,
+    darkenTileEdges: me?.settings?.darkenTileEdges,
+    onVolumesChange: (volumes) => {
+      void GameData.savePlayerProfile({ settings: volumes })
+    },
+    onDarkenTileEdgesChange: (enabled) => {
+      void GameData.savePlayerProfile({ settings: { darkenTileEdges: enabled } })
+    },
+    onOpenEditor: () => {
+      openAssetEditor(null, null, 'decor')
+    },
+    onMapReloaded: () => reloadIdeFromServer(),
+    onExitToStart: backToGames,
+    onOpenIde: () => {
+      void openIde('paint')
+    },
+    onFloatingChange,
+    onTileTargeted: inspectTileFromFloatingGame,
+    onScriptLog: (entry) => pushScriptLog(entry.level, entry.message),
+    onScriptBreakpointChange: (pause) => {
+      scriptBreakpointPause.value = pause
+      if (pause) {
+        pushScriptLog(
+          'info',
+          `Paused at line ${pause.editorLine ?? pause.line}`,
+        )
+      }
+    },
+    onFatalError: (message) => {
+      error.value = message
+      game?.destroy()
+      game = null
+      runtimeGame = null
+      setEditorDocument(null)
+      bootDone()
+    },
+  })
+}
+
 async function bootHeadlessIde(route: IdeRoute): Promise<void> {
   headlessIde.value = true
   bootProgress(48, 'Loading editor…')
@@ -1898,6 +1962,41 @@ async function bootHeadlessIde(route: IdeRoute): Promise<void> {
   }
 }
 
+async function ensureGameRuntime(): Promise<void> {
+  if (game || gameRuntimePromise) return gameRuntimePromise ?? undefined
+  const hostEl = host.value
+  if (!hostEl) return
+  gameRuntimePromise = (async () => {
+    try {
+      const me = await traceBootPhase('Loading player profile', GameData.loadPlayerProfile())
+      const appearance = await traceBootPhase(
+        'Loading character appearance',
+        GameData.loadPlayerAppearance(),
+      )
+      const started = await traceBootPhase(
+        'Starting game session',
+        createRuntimeGame(hostEl, me, appearance),
+      )
+      runtimeGame = started
+      gameData.value = started.getGameData()
+      game = createEditorGameProxy(started, () => editorDocument)
+      void refreshAudioAssets()
+      loadTile(started.getPlayerCell())
+      refreshGameAssets()
+      loadPaintPalette()
+      if (gameplayHostElement) started.setGameplayHost(gameplayHostElement)
+      else started.setIdeOpen(ideOpen.value)
+      headlessIde.value = false
+    } catch (reason) {
+      console.error('[ide] unable to start the game runtime', reason)
+      error.value = reason instanceof Error ? reason.message : 'Unable to start the game.'
+    } finally {
+      gameRuntimePromise = null
+    }
+  })()
+  return gameRuntimePromise
+}
+
 onMounted(async () => {
   window.addEventListener('popstate', onBrowserPopState)
   window.addEventListener('pagehide', onPageHide)
@@ -1925,50 +2024,10 @@ onMounted(async () => {
     const appearance = await traceBootPhase('Loading character appearance', GameData.loadPlayerAppearance())
     if (!hostEl.isConnected) return
     bootProgress(88, 'Starting game…')
-    runtimeGame = await traceBootPhase('Starting game session', createGame(hostEl, {
-      saveId: props.saveId,
-      game: gameId.value,
-      version: props.version,
-      appearance,
-      playerName: me?.name,
-      musicVolume: me?.settings?.musicVolume,
-      soundVolume: me?.settings?.soundVolume,
-      darkenTileEdges: me?.settings?.darkenTileEdges,
-      onVolumesChange: (volumes) => {
-        void GameData.savePlayerProfile({ settings: volumes })
-      },
-      onDarkenTileEdgesChange: (enabled) => {
-        void GameData.savePlayerProfile({ settings: { darkenTileEdges: enabled } })
-      },
-      onOpenEditor: () => {
-        openAssetEditor(null, null, 'decor')
-      },
-      onMapReloaded: () => reloadIdeFromServer(),
-      onExitToStart: backToGames,
-      onOpenIde: () => {
-        void openIde('paint')
-      },
-      onFloatingChange,
-      onTileTargeted: inspectTileFromFloatingGame,
-      onScriptLog: (entry) => pushScriptLog(entry.level, entry.message),
-      onScriptBreakpointChange: (pause) => {
-        scriptBreakpointPause.value = pause
-        if (pause) {
-          pushScriptLog(
-            'info',
-            `Paused at line ${pause.editorLine ?? pause.line}`,
-          )
-        }
-      },
-      onFatalError: (message) => {
-        error.value = message
-        game?.destroy()
-        game = null
-        runtimeGame = null
-        setEditorDocument(null)
-        bootDone()
-      },
-    }))
+    runtimeGame = await traceBootPhase(
+      'Starting game session',
+      createRuntimeGame(hostEl, me, appearance),
+    )
     gameData.value = runtimeGame?.getGameData() ?? null
     game = runtimeGame ? createEditorGameProxy(runtimeGame, () => editorDocument) : null
     void refreshAudioAssets()
