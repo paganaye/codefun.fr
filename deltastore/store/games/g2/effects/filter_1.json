@@ -1,9 +1,9 @@
 {
-  "revision": 12,
+  "revision": 14,
   "content": {
     "format": "codefun-effect@1",
     "id": "filter_1",
-    "name": "Filter1",
+    "name": "Red to Green",
     "kind": "filter",
     "duration": 0,
     "ops": [

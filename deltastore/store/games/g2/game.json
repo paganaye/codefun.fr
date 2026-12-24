@@ -1,5 +1,5 @@
 {
-  "revision": 265,
+  "revision": 275,
   "content": {
     "format": "codefun-game@1",
     "language": "en",
@@ -9,8 +9,8 @@
     "ownerUid": "8bd09317-0eeb-4323-8d39-6a0431ee97fe",
     "visibility": "public",
     "createdAt": "2026-12-02T14:14:35.494Z",
-    "updatedAt": "2026-12-24T14:55:07.463Z",
-    "version": 5146,
+    "updatedAt": "2026-12-24T17:07:58.705Z",
+    "version": 5156,
     "mapChanges": "personal",
     "defaultMap": "m1",
     "gamevars": {

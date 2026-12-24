@@ -1,5 +1,5 @@
 {
-  "revision": 19,
+  "revision": 20,
   "content": {
     "format": "codefun-effect@1",
     "id": "filter_2",
@@ -12,6 +12,10 @@
         "hue": 54,
         "contrast": 0,
         "luminance": 0
+      },
+      {
+        "type": "pixelate",
+        "size": 2
       }
     ]
   }

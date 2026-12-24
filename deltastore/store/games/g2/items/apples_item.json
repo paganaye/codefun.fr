@@ -1,0 +1,13 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "apples_item",
+    "name": "Apples usage",
+    "desc": "",
+    "icon": "apples",
+    "category": "material",
+    "tags": [],
+    "price": 0
+  }
+}
