@@ -127,7 +127,8 @@ function isHeadlessIdeRoute(route: IdeRoute | null): boolean {
     isCharacterIdeRoute(route) ||
     isItemIdeRoute(route) ||
     isAudioIdeRoute(route) ||
-    isEffectIdeRoute(route)
+    isEffectIdeRoute(route) ||
+    isWorkspaceIdeRoute(route)
   )
 }
 
@@ -147,6 +148,36 @@ function navigateToFullRoute(route: IdeRoute | null): void {
     ...(props.version && props.version > 0 ? { version: props.version } : {}),
   }
   window.location.href = buildAppUrl(target)
+}
+
+function createHeadlessEditorGame(store: GameData): GameHandle {
+  return createEditorOnlyGame(store, () => editorDocument, {
+    openDocument: (mapId) => ensureEditorDocument(mapId),
+  })
+}
+
+async function preloadHeadlessImages(store: GameData): Promise<void> {
+  if (preloadedImageStores.has(store)) return
+  preloadedImageStores.add(store)
+  const ids = store.assetManager.images.map((meta) => meta.id)
+  await store.preloadCachedImages(ids)
+}
+
+function syncHeadlessImageCache(): void {
+  const store = gameData.value
+  if (!store || syncedImageStores.has(store)) return
+  syncedImageStores.add(store)
+  void (async () => {
+    try {
+      await preloadHeadlessImages(store)
+      if (gameData.value === store) refreshGameAssets()
+      const ids = store.assetManager.images.map((meta) => meta.id)
+      await store.syncImages(ids)
+      if (gameData.value === store) refreshGameAssets()
+    } catch (error) {
+      console.warn('[assets] image cache sync failed', error)
+    }
+  })()
 }
 
 function currentIdeLocationRoute(): IdeRoute | null {
@@ -227,6 +258,8 @@ let gameplayHostElement: HTMLElement | null = null
 let mapPlaygroundHostElement: HTMLElement | null = null
 let mapPlaygroundSession: MapTestSession | null = null
 let mapPlaygroundToken = 0
+const preloadedImageStores = new WeakSet<GameData>()
+const syncedImageStores = new WeakSet<GameData>()
 const ideMounted = ref(false)
 const codeTile = ref({ x: 0, y: 0 })
 const codeTileInfo = ref<TileInfo | null>(null)
@@ -1968,7 +2001,7 @@ function onIdeViewChange(route: IdeRoute): void {
     }
     if (isWorkspaceIdeRoute(route)) {
       if (!game && gameData.value) {
-        game = createEditorOnlyGame(gameData.value, () => editorDocument)
+        game = createHeadlessEditorGame(gameData.value)
       }
       if (game) {
         codeGlobal.value = game.getGameScript()
@@ -1984,6 +2017,7 @@ function onIdeViewChange(route: IdeRoute): void {
     navigateToFullRoute(route)
     return
   }
+  if (headlessIde.value && isImagesIdeRoute(route)) syncHeadlessImageCache()
   ideRoute.value = route
   syncLocationUrl()
 }
@@ -2091,6 +2125,7 @@ async function bootHeadlessIde(route: IdeRoute): Promise<void> {
     gameData.value = store
     codeMaps.value = store.maps
     codeMap.value = store.maps[0]?.id ?? ''
+    if (isImagesIdeRoute(route)) await preloadHeadlessImages(store)
     codeGameTilesData.value = store.getTileCatalog()
     codeGameAssets.value = store.gameAssets
     codeGameTiles.value = []
@@ -2109,15 +2144,15 @@ async function bootHeadlessIde(route: IdeRoute): Promise<void> {
     codeTitleTiles.value = []
     codeTitle.value = ''
     codeMapSpawn.value = null
-    if (isMapIdeRoute(route)) {
-      game = createEditorOnlyGame(store, () => editorDocument)
+    if (isMapIdeRoute(route) || isWorkspaceIdeRoute(route)) {
+      game = createHeadlessEditorGame(store)
       const mapId = route.screen === 'map' ? route.mapId : store.maps[0]?.id
       const document = mapId ? await ensureEditorDocument(mapId) : null
       if (document) {
         await loadHeadlessScriptCatalogs()
         codeMap.value = document.id
         refreshGameAssets()
-        if (route.screen === 'map') {
+        if (route.screen === 'map' || route.screen === 'workspace') {
           const spawn = document.getMapSpawn()
           loadTile({ x: spawn.x, y: spawn.y })
           loadPaintPalette()
@@ -2133,6 +2168,7 @@ async function bootHeadlessIde(route: IdeRoute): Promise<void> {
     ideOpen.value = true
     showIdeSurface()
     bootDone()
+    if (isImagesIdeRoute(route)) syncHeadlessImageCache()
     await nextTick()
     restoreIdeFocus()
   } catch (reason) {
@@ -2147,7 +2183,7 @@ async function bootHeadlessIde(route: IdeRoute): Promise<void> {
 async function ensureHeadlessMapEditor(route: IdeRoute): Promise<void> {
   const store = gameData.value
   if (!store) return
-  if (!game) game = createEditorOnlyGame(store, () => editorDocument)
+  if (!game) game = createHeadlessEditorGame(store)
   const requestedMap = route.screen === 'map'
     ? route.mapId
     : (codeMap.value || store.maps[0]?.id || store.map.data.id)

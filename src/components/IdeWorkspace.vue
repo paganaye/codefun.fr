@@ -800,7 +800,8 @@ interface ScriptTab {
   label: string
   readonly?: boolean
 }
-const initialMapId = props.headless ? '' : (props.maps[0]?.id ?? props.map)
+const showInitialMapTab = !props.headless || props.ideRoute?.screen === 'workspace'
+const initialMapId = showInitialMapTab ? (props.maps[0]?.id ?? props.map) : ''
 const initialMapTabId = initialMapId ? `map:${initialMapId}` : ''
 const openScriptTabs = ref<ScriptTab[]>(
   initialMapTabId

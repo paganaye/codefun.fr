@@ -75,7 +75,7 @@ import {
   type GameTileInfo,
 } from './codefunTiles'
 import { tileBlocks, type AssetUsage, type CodefunTileMeta } from './codefunPng'
-import { resolveAssetUrl, syncGameAssets, tileAssetPaths } from './assetCache'
+import { preloadGameAssets, resolveAssetUrl, syncGameAssets, tileAssetPaths } from './assetCache'
 import { withGameVersion } from './gameVersion'
 import { traceBootPhase } from '@/boot'
 import { authHeaders, loadMe, saveMe } from './identity'
@@ -773,6 +773,14 @@ export class GameData {
     this.map.setGameAssets(this.gameAssets)
     this.syncMapTileMetas()
     return true
+  }
+
+  async preloadCachedImages(ids: Iterable<string>): Promise<Set<string>> {
+    return preloadGameAssets(this.gameId, tileAssetPaths(ids))
+  }
+
+  async syncImages(ids: Iterable<string>): Promise<Set<string>> {
+    return syncGameAssets(this.gameId, tileAssetPaths(ids))
   }
 
   /** Complete tile catalog with current URLs. */

@@ -17,9 +17,14 @@ import {
  * Editor-only handle for the IDE. Map edits delegate to the current
  * MapDocument, while store operations use GameData directly.
  */
+export interface EditorOnlyGameOptions {
+  openDocument?: (mapId: string) => Promise<MapDocument | null>
+}
+
 export function createEditorOnlyGame(
   store: GameData,
   getDocument: () => MapDocument | null,
+  options: EditorOnlyGameOptions = {},
 ): GameHandle {
   const currentMapId = (): string => getDocument()?.id ?? store.map.data.id
   const currentSpawn = (): { x: number; y: number; floor: number } => {
@@ -266,7 +271,11 @@ export function createEditorOnlyGame(
       return store.createMapRecord(input)
     },
     async deleteMapOption(mapId: string): Promise<boolean> {
-      if (mapId === currentMapId()) return false
+      if (mapId !== currentMapId()) return store.deleteMapRecord(mapId)
+      const next = store.maps.find((entry) => entry.id !== mapId)
+      if (!next) return false
+      if (!(await store.switchMap(next.id))) return false
+      await options.openDocument?.(next.id)
       return store.deleteMapRecord(mapId)
     },
     duplicateMapOption,
