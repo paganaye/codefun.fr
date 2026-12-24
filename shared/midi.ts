@@ -1,17 +1,30 @@
 import { read } from 'midifile-ts'
+import type { AnyEvent } from 'midifile-ts'
 
 const SUPPORTED_FORMATS = new Set([0, 1])
 const MAX_MIDI_EVENTS = 200000
 
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
+
+export type MidiEvent = DistributiveOmit<AnyEvent, 'deltaTime'> & {
+  tick: number
+  trackId: number | null
+}
+
+export interface MidiSequence {
+  timebase: number
+  endOfSong: number
+  events: MidiEvent[]
+}
+
 /**
- * Converts a Standard MIDI File into the project's `codefun-midi@1` sequence:
- * tick-addressed events (note on/off, controllers, tempo changes) plus the
- * end tick used by the player. The original `.mid` file stays the source.
+ * Converts a Standard MIDI File into tick-addressed playback events. The `.mid`
+ * file stays the source; this result is derived when a player or editor loads it.
  */
-export function parseMidiSequence(bytes) {
+export function parseMidiSequence(bytes: Uint8Array | ArrayBuffer): MidiSequence {
   let midi
   try {
-    midi = read(new Uint8Array(bytes))
+    midi = read(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes))
   } catch {
     throw new Error('invalid midi file')
   }
@@ -23,7 +36,7 @@ export function parseMidiSequence(bytes) {
     throw new Error('invalid midi timebase')
   }
 
-  const events = []
+  const events: MidiEvent[] = []
   let lastTick = 0
   midi.tracks.forEach((track, trackId) => {
     let tick = 0
@@ -42,7 +55,6 @@ export function parseMidiSequence(bytes) {
 
   events.sort((a, b) => a.tick - b.tick)
   return {
-    format: 'codefun-midi@1',
     timebase,
     endOfSong: lastTick + Math.max(1, Math.round(timebase / 4)),
     events,

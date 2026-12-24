@@ -5,7 +5,7 @@ import { deflateSync } from 'node:zlib'
 import { GameAssetStore, GameAudioStore, GameStore, ValidationError } from './store.mjs'
 import { bearerToken, publicPlayer } from './players.mjs'
 import { handleDeltaStoreApi } from './deltastore.ts'
-import { parseMidiSequence } from './midi.mjs'
+import { parseMidiSequence } from '../shared/midi.ts'
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -967,10 +967,9 @@ async function handleApi(
     const license = (url.searchParams.get('license') ?? '').trim().slice(0, 80) || 'Uploaded'
     const bytes = await readRawBody(req, MAX_AUDIO_BODY)
     if (!bytes.length) return sendJson(res, 400, { error: 'empty audio file' })
-    let sequence
     if (ext === 'mid') {
       try {
-        sequence = parseMidiSequence(bytes)
+        parseMidiSequence(bytes)
       } catch (error) {
         return sendJson(res, 400, { error: error.message })
       }
@@ -984,7 +983,6 @@ async function handleApi(
       volume: 1,
       loop,
       license,
-      ...(sequence ? { sequence } : {}),
     }
     const saved = await audio.writeFile(id, kind, assetId, meta, fileName, bytes)
     return sendJson(res, 200, { audio: saved })

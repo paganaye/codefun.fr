@@ -8,14 +8,15 @@ import type {
 import type { MIDIController } from 'spessasynth_core'
 import { WorkletSynthesizer } from 'spessasynth_lib'
 import processorUrl from 'spessasynth_lib/dist/spessasynth_processor.min.js?url'
-import type { GameAudioAsset, GameMidiSequence } from './api'
+import type { GameAudioAsset } from './api'
+import { parseMidiSequence, type MidiEvent, type MidiSequence } from '../../shared/midi.ts'
 
 /** SoundFont used by signal's web player, loaded from the same pinned CDN copy. */
 const SOUNDFONT_URL =
   'https://cdn.jsdelivr.net/gh/ryohey/signal@4569a31/public/A320U.sf2'
 
 interface PendingStart {
-  sequence: GameMidiSequence
+  sequence: MidiSequence
   gain: number
   loop: boolean
   fadeIn: number
@@ -24,7 +25,7 @@ interface PendingStart {
 
 const DEFAULT_US_PER_BEAT = 500000
 
-function tempoEvents(sequence: GameMidiSequence): SetTempoEvent[] {
+function tempoEvents(sequence: MidiSequence): SetTempoEvent[] {
   const events: SetTempoEvent[] = []
   for (const event of sequence.events) {
     if (event.type === 'meta' && event.subtype === 'setTempo') {
@@ -34,10 +35,10 @@ function tempoEvents(sequence: GameMidiSequence): SetTempoEvent[] {
   return events
 }
 
-type SetTempoEvent = Extract<PlayerEvent, { type: 'meta'; subtype: 'setTempo' }>
+type SetTempoEvent = Extract<MidiEvent, { type: 'meta'; subtype: 'setTempo' }>
 
 /** Converts a playback position in seconds to a song tick. */
-export function tickAtSeconds(sequence: GameMidiSequence, seconds: number): number {
+export function tickAtSeconds(sequence: MidiSequence, seconds: number): number {
   if (seconds <= 0) return 0
   let tick = 0
   let elapsed = 0
@@ -59,7 +60,7 @@ export function tickAtSeconds(sequence: GameMidiSequence, seconds: number): numb
 }
 
 /** Converts a song tick to a position in seconds. */
-export function secondsAtTick(sequence: GameMidiSequence, targetTick: number): number {
+export function secondsAtTick(sequence: MidiSequence, targetTick: number): number {
   let tick = 0
   let elapsed = 0
   let usPerBeat = DEFAULT_US_PER_BEAT
@@ -72,7 +73,7 @@ export function secondsAtTick(sequence: GameMidiSequence, targetTick: number): n
   return elapsed + ((targetTick - tick) * usPerBeat) / 1e6 / sequence.timebase
 }
 
-function tempoAtTick(sequence: GameMidiSequence, targetTick: number): number {
+function tempoAtTick(sequence: MidiSequence, targetTick: number): number {
   let usPerBeat = DEFAULT_US_PER_BEAT
   for (const tempo of tempoEvents(sequence)) {
     if (tempo.tick > targetTick) break
@@ -89,8 +90,8 @@ function withoutTick(event: PlayerEvent): Omit<PlayerEvent, 'tick'> {
 
 /** Event source consumed by signal's Player, backed by our parsed sequence. */
 class MidiEventSource implements IEventSource {
-  sequence: GameMidiSequence | null = null
-  private cachedSequence: GameMidiSequence | null = null
+  sequence: MidiSequence | null = null
+  private cachedSequence: MidiSequence | null = null
   private cachedTempo: SetTempoEvent[] = []
 
   get timebase(): number {
@@ -268,6 +269,8 @@ export interface MidiStartOptions {
   loop: boolean
   fadeIn?: number
   startAt?: number
+  /** URL of the `.mid` file to parse when playback starts. */
+  url: string
 }
 
 /**
@@ -280,7 +283,7 @@ export class MidiMusicPlayback {
   private player: Player | null = null
   private pending: PendingStart | null = null
   private currentId = ''
-  private sequence: GameMidiSequence | null = null
+  private sequence: MidiSequence | null = null
   private generation = 0
   private stopTimer: ReturnType<typeof setTimeout> | undefined
   private destroyed = false
@@ -299,19 +302,27 @@ export class MidiMusicPlayback {
   }
 
   async start(
-    asset: Pick<GameAudioAsset, 'id' | 'source' | 'sequence'>,
+    asset: Pick<GameAudioAsset, 'id' | 'source'>,
     options: MidiStartOptions,
   ): Promise<boolean> {
     if (this.destroyed) return false
-    if (asset.source.type !== 'midi' || !asset.sequence) return false
-    const sequence = asset.sequence
+    if (asset.source.type !== 'midi') return false
     const generation = ++this.generation
     this.currentId = asset.id
-    this.sequence = sequence
-    this.source.sequence = sequence
     this.clearStopTimer()
     const synth = (this.synth ??= new MidiSynth())
     synth.setGain(0, 0)
+    let sequence: MidiSequence
+    try {
+      const response = await fetch(options.url)
+      if (!response.ok) throw new Error(`midi request failed: ${response.status}`)
+      sequence = parseMidiSequence(await response.arrayBuffer())
+    } catch (error) {
+      if (generation === this.generation) this.currentId = ''
+      console.warn(`[audio] midi unavailable: ${String(error)}`)
+      return false
+    }
+    if (generation !== this.generation || this.destroyed) return false
     try {
       await synth.ensure()
     } catch (error) {
@@ -320,6 +331,8 @@ export class MidiMusicPlayback {
       return false
     }
     if (generation !== this.generation || this.destroyed) return false
+    this.sequence = sequence
+    this.source.sequence = sequence
     await this.stopPlayer()
     if (generation !== this.generation || this.destroyed) return false
     this.player ??= this.createPlayer(synth)

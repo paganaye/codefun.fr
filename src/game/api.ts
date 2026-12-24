@@ -656,22 +656,12 @@ export type GameAudioSource =
   | { type: 'zzfx'; params: number[] }
   | { type: 'zzfx-sequence'; parts: number[][] }
 
-/** Parsed MIDI shared with the player, tick-addressed like the source file. */
-export interface GameMidiSequence {
-  format: 'codefun-midi@1'
-  timebase: number
-  endOfSong: number
-  events: import('@signal-app/player').PlayerEvent[]
-}
-
 export interface GameAudioAsset {
   format: 'codefun-audio@1'
   id: string
   name: string
   kind: GameAudioKind
   source: GameAudioSource
-  /** Present when `source.type` is `midi`. */
-  sequence?: GameMidiSequence
   volume: number
   loop: boolean
   license: string

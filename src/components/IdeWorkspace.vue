@@ -4151,7 +4151,7 @@ function toggleAudio(
   if (asset.source.type === 'midi') {
     const playback = (previewMidi ??= new MidiMusicPlayback())
     playingAudioId.value = asset.id
-    void playback.start(asset, { gain, loop: false }).then((started) => {
+    void playback.start(asset, { gain, loop: false, url: asset.url }).then((started) => {
       if (started) return
       void playback.resume().then((resumed) => {
         if (!resumed && playingAudioId.value === asset.id) stopPreviewAudio()

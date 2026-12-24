@@ -1119,8 +1119,9 @@ async function refreshAudioAssets(): Promise<void> {
     tags: asset.tags,
     custom: asset.custom,
     source: asset.source,
-    sequence: asset.sequence,
-    url: asset.source.type === 'file' ? (gameData.value?.audioUrl(asset) ?? '') : '',
+    url: asset.source.type === 'file' || asset.source.type === 'midi'
+      ? (gameData.value?.audioUrl(asset) ?? '')
+      : '',
   }))
 }
 

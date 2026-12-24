@@ -807,6 +807,7 @@ export class AudioManager {
       loop: asset.loop,
       fadeIn,
       startAt,
+      url: gameAudioUrl(this.gameId, asset),
     })
   }
 

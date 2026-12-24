@@ -2297,31 +2297,6 @@ function isAudioSource(source) {
   return false
 }
 
-function isMidiSequence(sequence) {
-  return (
-    sequence &&
-    typeof sequence === 'object' &&
-    !Array.isArray(sequence) &&
-    sequence.format === 'codefun-midi@1' &&
-    Number.isInteger(sequence.timebase) &&
-    sequence.timebase > 0 &&
-    Number.isInteger(sequence.endOfSong) &&
-    sequence.endOfSong > 0 &&
-    Array.isArray(sequence.events) &&
-    sequence.events.length > 0 &&
-    sequence.events.length <= 200000 &&
-    sequence.events.every(
-      (event) =>
-        event &&
-        typeof event === 'object' &&
-        !Array.isArray(event) &&
-        Number.isInteger(event.tick) &&
-        event.tick >= 0 &&
-        isJsonValue(event),
-    )
-  )
-}
-
 function isAudioMeta(meta, id, kind) {
   return (
     meta &&
@@ -2337,9 +2312,7 @@ function isAudioMeta(meta, id, kind) {
     meta.volume <= 1 &&
     typeof meta.loop === 'boolean' &&
     typeof meta.license === 'string' &&
-    meta.license.trim().length > 0 &&
-    (meta.source.type !== 'midi' ||
-      (kind === 'music' && isMidiSequence(meta.sequence)))
+    meta.license.trim().length > 0
   )
 }
 
