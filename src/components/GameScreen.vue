@@ -113,7 +113,11 @@ function isAudioIdeRoute(route: IdeRoute | null): boolean {
 }
 
 function isEffectIdeRoute(route: IdeRoute | null): boolean {
-  return route?.screen === 'list' && route.list === 'effects'
+  return route?.screen === 'effect' || (route?.screen === 'list' && route.list === 'effects')
+}
+
+function isWorkspaceIdeRoute(route: IdeRoute | null): boolean {
+  return route?.screen === 'workspace'
 }
 
 function isHeadlessIdeRoute(route: IdeRoute | null): boolean {
@@ -1962,6 +1966,21 @@ function onIdeViewChange(route: IdeRoute): void {
       void ensureHeadlessAudioEffects(route)
       return
     }
+    if (isWorkspaceIdeRoute(route)) {
+      if (!game && gameData.value) {
+        game = createEditorOnlyGame(gameData.value, () => editorDocument)
+      }
+      if (game) {
+        codeGlobal.value = game.getGameScript()
+        codeUser.value = game.getUserSource()
+        codeItems.value = game.getScriptItems()
+        codeScriptVariables.value = game.getScriptVariables()
+      }
+      ideRoute.value = route
+      syncLocationUrl()
+      void ensureHeadlessWorkspaceData()
+      return
+    }
     navigateToFullRoute(route)
     return
   }
@@ -2095,6 +2114,7 @@ async function bootHeadlessIde(route: IdeRoute): Promise<void> {
       const mapId = route.screen === 'map' ? route.mapId : store.maps[0]?.id
       const document = mapId ? await ensureEditorDocument(mapId) : null
       if (document) {
+        await loadHeadlessScriptCatalogs()
         codeMap.value = document.id
         refreshGameAssets()
         if (route.screen === 'map') {
@@ -2133,6 +2153,7 @@ async function ensureHeadlessMapEditor(route: IdeRoute): Promise<void> {
     : (codeMap.value || store.maps[0]?.id || store.map.data.id)
   const document = requestedMap ? await ensureEditorDocument(requestedMap) : null
   if (!document) return
+  await loadHeadlessScriptCatalogs()
   codeMap.value = document.id
   refreshGameAssets()
   if (route.screen === 'map') {
@@ -2145,6 +2166,16 @@ async function ensureHeadlessMapEditor(route: IdeRoute): Promise<void> {
   }
 }
 
+async function loadHeadlessScriptCatalogs(): Promise<void> {
+  const store = gameData.value
+  if (!store) return
+  await Promise.all([
+    store.loadItemsCatalog().catch(() => null),
+    store.loadNpcCatalog().catch(() => null),
+    store.loadProgram().catch(() => null),
+  ])
+}
+
 async function ensureHeadlessAudioEffects(route: IdeRoute): Promise<void> {
   const store = gameData.value
   if (!store) return
@@ -2153,6 +2184,19 @@ async function ensureHeadlessAudioEffects(route: IdeRoute): Promise<void> {
     codeEffects.value = summarizeGameEffects(gameId.value, store.effects)
   }
   await refreshAudioAssets()
+}
+
+async function ensureHeadlessWorkspaceData(): Promise<void> {
+  const store = gameData.value
+  if (!store || !game || !headlessIde.value) return
+  await Promise.all([
+    loadHeadlessScriptCatalogs(),
+    store.loadEffectsCatalog().catch(() => null),
+  ])
+  if (!headlessIde.value || !game) return
+  codeItems.value = game.getScriptItems()
+  codeEffects.value = summarizeGameEffects(gameId.value, store.effects)
+  codeScriptVariables.value = game.getScriptVariables()
 }
 
 async function ensureGameRuntime(): Promise<void> {

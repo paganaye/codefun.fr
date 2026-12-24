@@ -1,11 +1,17 @@
 import { editorFloor } from './editorFloor'
 import { createEditorGameProxy } from './editorGameProxy'
-import type { GameHandle } from './game'
-import type { GameData } from './gameData'
+import type { GameHandle, ScriptVariableOption } from './game'
+import { GameData } from './gameData'
 import type { MapDocument } from './mapDocument'
 import type { MapData } from './GameMap'
 import type { MapSettingsRequest } from './mapSettings'
 import { resizeMapData } from './mapResize'
+import {
+  buildGameSource,
+  buildUserSource,
+  parseGameSource,
+  parseUserSource,
+} from './gameSource'
 
 /**
  * Editor-only handle for the IDE. Map edits delegate to the current
@@ -85,6 +91,151 @@ export function createEditorOnlyGame(
     if (!remoteMap) return false
     return Boolean(await store.saveMapData(apply(remoteMap)))
   }
+  let gameSource = buildGameSource(
+    store.manifest?.gamevars ?? {},
+    store.manifest?.script?.join('\n') ?? '',
+  )
+  let userSource = buildUserSource(store.manifest?.playervars ?? {})
+  const sortedNames = (record: Record<string, unknown>): string[] =>
+    Object.keys(record).sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }))
+  const valuePreview = (value: unknown): string => {
+    const type = value === null
+      ? 'null'
+      : Array.isArray(value)
+        ? 'list'
+        : typeof value === 'number'
+          ? 'number'
+          : typeof value === 'string'
+            ? 'string'
+            : typeof value === 'boolean'
+              ? 'boolean'
+              : 'object'
+    let rendered: string
+    try {
+      rendered = JSON.stringify(value) ?? String(value)
+    } catch {
+      rendered = String(value)
+    }
+    if (rendered.length > 64) rendered = `${rendered.slice(0, 61)}...`
+    return `${type} ${rendered}`
+  }
+  const readScriptVariables = (): ScriptVariableOption[] => {
+    const variables: ScriptVariableOption[] = []
+    const add = (
+      group: string,
+      value: string,
+      label = value,
+      description?: string,
+      currentValue?: string,
+    ): void => {
+      variables.push({ group, value, label, description, currentValue })
+    }
+    const gameVars = store.manifest?.gamevars ?? {}
+    const playerVars = store.manifest?.playervars ?? {}
+    const mapData = getDocument()?.map.data
+    const mapVars = mapData?.mapvars ?? {}
+    for (const name of sortedNames(gameVars)) {
+      if (name === 'savedSlots') continue
+      const current = valuePreview(gameVars[name])
+      add('Game', `game.${name}`, name, `Game variable\nCurrent value: ${current}`, current)
+    }
+    for (const name of sortedNames(playerVars)) {
+      if (name === 'player') continue
+      const current = valuePreview(playerVars[name])
+      add('Player', `player.${name}`, name, `Player variable\nCurrent value: ${current}`, current)
+    }
+    for (const name of sortedNames(mapVars)) {
+      const current = valuePreview(mapVars[name])
+      add('Map', `map.${name}`, name, `Map variable\nCurrent value: ${current}`, current)
+    }
+    const gameConsts = { ...(store.manifest?.gameConsts ?? {}) }
+    for (const name of sortedNames(gameConsts)) {
+      const current = valuePreview(gameConsts[name])
+      add('Constants', `gameConsts.${name}`, name, `Game constant\nValue: ${current}`, current)
+    }
+    for (const [name, tile] of Object.entries(mapData?.namedTiles ?? {}).sort(([a], [b]) =>
+      a.localeCompare(b, 'en', { sensitivity: 'base' }),
+    )) {
+      add(
+        'Constants',
+        name,
+        name,
+        `Named tile\nPosition: (${tile.x}, ${tile.y}), floor ${tile.floor}`,
+      )
+    }
+    for (const npc of [...(store.npcs ?? [])].sort((a, b) =>
+      (a.name || a.id).localeCompare(b.name || b.id, 'en', { sensitivity: 'base' }),
+    )) {
+      if (!npc.id) continue
+      const kind = npc.kind === 'char' ? 'Unique character' : 'Monster / NPC'
+      add(
+        'Characters',
+        npc.id,
+        npc.name || npc.id,
+        `${kind} "${npc.name || npc.id}"\nId: ${npc.id}`,
+      )
+    }
+    for (const item of [...store.items].sort((a, b) =>
+      (a.name || a.id).localeCompare(b.name || b.id, 'en', { sensitivity: 'base' }),
+    )) {
+      const label = item.name || item.id
+      add('Items', `bag.${item.id}`, label, `bag.${item.id} (Item: ${item.desc || label})`)
+    }
+    const program = store.program
+    const rootWorld = program?.worlds[store.map.data.game]
+    for (const ref of rootWorld?.libraries ?? []) {
+      const world = program?.worlds[ref.name]
+      if (!world) continue
+      for (const name of sortedNames(world.gamevars ?? {})) {
+        const current = valuePreview(world.gamevars[name])
+        add(
+          `Library ${ref.as}`,
+          `${ref.as}.${name}`,
+          name,
+          `Library variable\nCurrent value: ${current}`,
+          current,
+        )
+      }
+    }
+    return variables
+  }
+  const saveGameScript = async (code: string): Promise<boolean> => {
+    const parsed = parseGameSource(code, {
+      player: store.manifest?.playervars ?? {},
+      map: {},
+    })
+    if (parsed.error || !parsed.value) return false
+    const payload = {
+      script: parsed.value.script ? parsed.value.script.split('\n') : [],
+      gamevars: parsed.value.gamevars,
+      playervars: store.manifest?.playervars ?? {},
+    }
+    const saved = await GameData.saveGameScriptFor(store.map.data.game, payload)
+    if (!saved) return false
+    if (store.manifest) {
+      store.manifest.gamevars = parsed.value.gamevars
+      store.manifest.script = payload.script
+    }
+    gameSource = buildGameSource(parsed.value.gamevars, payload.script.join('\n'))
+    return true
+  }
+  const saveUserSource = async (code: string): Promise<boolean> => {
+    const parsed = parseUserSource(code, {
+      game: store.manifest?.gamevars ?? {},
+      map: {},
+    })
+    if (parsed.error || !parsed.value) return false
+    const payload = {
+      script: store.manifest?.script ?? [],
+      gamevars: store.manifest?.gamevars ?? {},
+      playervars: parsed.value.playervars,
+    }
+    const saved = await GameData.saveGameScriptFor(store.map.data.game, payload)
+    if (!saved) return false
+    if (store.manifest) store.manifest.playervars = parsed.value.playervars
+    userSource = buildUserSource(parsed.value.playervars)
+    return true
+  }
   const base: Partial<GameHandle> = {
     getPlayerCell(): { x: number; y: number } {
       const spawn = currentSpawn()
@@ -129,21 +280,41 @@ export function createEditorOnlyGame(
     getEffectAssets() {
       return []
     },
-    getScriptItems() {
-      return []
-    },
-    getScriptVariables() {
-      return []
-    },
     getAudioAssets() {
       return []
     },
     getGameScript(): string {
-      return (store.manifest?.script ?? []).join('\n')
+      return gameSource
     },
     getUserSource(): string {
-      return ''
+      return userSource
     },
+    setGameScript(code: string): void {
+      gameSource = code
+    },
+    validateGameSource(code: string): string | null {
+      return parseGameSource(code, {
+        player: store.manifest?.playervars ?? {},
+        map: {},
+      }).error ?? null
+    },
+    validateUserSource(code: string): string | null {
+      return parseUserSource(code, {
+        game: store.manifest?.gamevars ?? {},
+        map: {},
+      }).error ?? null
+    },
+    saveGameScript,
+    saveUserSource,
+    getScriptItems() {
+      return store.items.map((item) => ({
+        id: item.id,
+        name: item.name,
+        desc: item.desc,
+        category: item.category,
+      }))
+    },
+    getScriptVariables: readScriptVariables,
     async loadGameCatalog(): Promise<boolean> {
       return store.loadAssetCatalog()
     },

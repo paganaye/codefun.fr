@@ -4341,19 +4341,51 @@ function parseScriptFunctions(
   return functions
 }
 
+function mergeScriptFunctions(...lists: ScriptInsertFunction[][]): ScriptInsertFunction[] {
+  const seen = new Set<string>()
+  const functions: ScriptInsertFunction[] = []
+  for (const list of lists) {
+    for (const fn of list) {
+      if (seen.has(fn.name)) continue
+      seen.add(fn.name)
+      functions.push(fn)
+    }
+  }
+  return functions.sort((a, b) =>
+    a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }),
+  )
+}
+
+/** Functions declared by the general game scripts of the libraries. */
+const libraryGameFunctions = computed<ScriptInsertFunction[]>(() => {
+  const source = Object.entries(libraryScriptSources)
+    .filter(([id]) => id.endsWith(':game'))
+    .map(([, code]) => code)
+  const seen = new Set<string>()
+  const functions: ScriptInsertFunction[] = []
+  for (const code of source) {
+    functions.push(...parseScriptFunctions(code, 'game', seen))
+  }
+  return functions.sort((a, b) =>
+    a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }),
+  )
+})
+
 /** Fonctions disponibles dans l'éditeur de script de la carte. */
 const scriptFunctions = computed<ScriptInsertFunction[]>(() => {
-  const seen = new Set<string>()
-  return [
-    ...parseScriptFunctions(props.mapSource, 'map', seen),
-    ...parseScriptFunctions(props.globalCode, 'game', seen),
-  ].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }))
+  return mergeScriptFunctions(
+    parseScriptFunctions(props.mapSource, 'map'),
+    parseScriptFunctions(props.globalCode, 'game'),
+    libraryGameFunctions.value,
+  )
 })
 
 /** Fonctions disponibles dans le script global du jeu. */
 const globalScriptFunctions = computed<ScriptInsertFunction[]>(() =>
-  parseScriptFunctions(props.globalCode, 'game')
-    .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })),
+  mergeScriptFunctions(
+    parseScriptFunctions(props.globalCode, 'game'),
+    libraryGameFunctions.value,
+  ),
 )
 
 const activeScriptTab = computed<ScriptTab | null>(() =>
@@ -4405,12 +4437,21 @@ function scriptTabError(tab: ScriptTab): string {
 
 function scriptTabFunctions(tab: ScriptTab): ScriptInsertFunction[] {
   if (tab.kind === 'game') return globalScriptFunctions.value
-  if (tab.kind === 'library') return []
-  const seen = new Set<string>()
-  return [
-    ...parseScriptFunctions(scriptTabValue(tab), 'map', seen),
-    ...parseScriptFunctions(props.globalCode, 'game', seen),
-  ].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }))
+  if (tab.kind === 'library') {
+    return mergeScriptFunctions(
+      parseScriptFunctions(
+        scriptTabValue(tab),
+        tab.id.endsWith(':game') ? 'game' : 'map',
+      ),
+      parseScriptFunctions(props.globalCode, 'game'),
+      libraryGameFunctions.value,
+    )
+  }
+  return mergeScriptFunctions(
+    parseScriptFunctions(scriptTabValue(tab), 'map'),
+    parseScriptFunctions(props.globalCode, 'game'),
+    libraryGameFunctions.value,
+  )
 }
 
 function scriptTabLoading(tab: ScriptTab): boolean {
@@ -7068,10 +7109,21 @@ watch(
 watch(
   () => props.ideRoute,
   (route) => {
-    if (!props.headless || !route || route.screen !== 'list') return
-    if (route.list !== 'characters' && route.list !== 'mobs') return
-    void loadCharacterLibrary()
-    void refreshGameNpcs()
+    if (!props.headless || !route) return
+    if (
+      route.screen === 'list' &&
+      (route.list === 'characters' || route.list === 'mobs')
+    ) {
+      void loadCharacterLibrary()
+      void refreshGameNpcs()
+    }
+    if (
+      route.screen === 'workspace' ||
+      route.screen === 'map' ||
+      (route.screen === 'list' && route.list === 'maps')
+    ) {
+      void loadLibraryScriptOptions()
+    }
   },
   { immediate: true },
 )

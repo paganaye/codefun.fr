@@ -6779,6 +6779,21 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
           valuePreview(quantity),
         )
       }
+      const rootWorld = program.worlds[map.data.game]
+      for (const ref of rootWorld?.libraries ?? []) {
+        const record = worldVars.get(ref.name)
+        if (!record) continue
+        for (const name of sortedNames(record)) {
+          const current = valuePreview(record[name])
+          add(
+            `Library ${ref.as}`,
+            `${ref.as}.${name}`,
+            name,
+            `Library variable\nCurrent value: ${current}`,
+            current,
+          )
+        }
+      }
       return variables
     },
     play(id, options) {

@@ -209,6 +209,7 @@ export class GameData {
   effects: GameEffectAsset[]
   items: ItemDef[]
   npcs: Npc[] | null
+  program: GameScriptProgram | null = null
   readonly icons: Record<string, string>
   readonly maps: GameMapOption[]
   private readonly assetRevisions = new Map<string, number>()
@@ -655,7 +656,9 @@ export class GameData {
   }
 
   async loadProgram(): Promise<GameScriptProgram | null> {
-    return loadGameProgram(this.gameId)
+    const program = await loadGameProgram(this.gameId)
+    if (program) this.program = program
+    return program
   }
 
   async listGames(): Promise<GameMeta[]> {
