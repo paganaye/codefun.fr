@@ -35,6 +35,7 @@ import type { ItemStack } from '@/game/items'
 import type { ScriptTestRequest } from '@/components/scriptEditor'
 import { idePageTitle, setAppTitle } from '@/pageTitle'
 import {
+  buildAppUrl,
   currentRoute,
   navigate,
   parseSaveId,
@@ -76,8 +77,31 @@ const host = ref<HTMLDivElement | null>(null)
 
 const saveIdent = computed<SaveIdent | null>(() => parseSaveId(props.saveId ?? ''))
 const ideRoute = ref<IdeRoute | null>(null)
+const headlessIde = ref(false)
 let applyingRoute = false
 let mapTransitionTarget: string | null = null
+
+function isImagesIdeRoute(route: IdeRoute | null): boolean {
+  return route?.screen === 'image' || (route?.screen === 'list' && route.list === 'images')
+}
+
+function initialHeadlessIdeRoute(): IdeRoute | null {
+  if (props.version) return null
+  const route = currentRoute.value
+  if (route.kind !== 'game' || route.ident.saveId !== props.saveId) return null
+  return route.ide && isImagesIdeRoute(route.ide) ? route.ide : null
+}
+
+function navigateToFullRoute(route: IdeRoute | null): void {
+  if (!saveIdent.value) return
+  const target: AppRoute = {
+    kind: 'game',
+    ident: saveIdent.value,
+    ide: route,
+    ...(props.version && props.version > 0 ? { version: props.version } : {}),
+  }
+  window.location.href = buildAppUrl(target)
+}
 
 function currentIdeLocationRoute(): IdeRoute | null {
   return ideOpen.value ? ideRoute.value ?? { screen: 'workspace' } : null
@@ -1124,7 +1148,14 @@ async function navigateCode(tile: {
 }
 
 function refreshGameAssets(): void {
-  if (!game) return
+  const store = gameData.value
+  if (!game) {
+    if (!store) return
+    codeGameTilesData.value = store.getTileCatalog()
+    codeGameAssets.value = store.gameAssets
+    codeGameTiles.value = []
+    return
+  }
   codeGameAssets.value = game.getGameAssets()
   codeGameTilesData.value = game.getTileCatalog()
   codeGameTiles.value = game.getGameTiles()
@@ -1589,18 +1620,37 @@ async function saveImageAsset(
   assetId: string | null,
   forceNew = false,
 ): Promise<GameAsset | null> {
-  if (!game) return null
-  const saved = assetId && !forceNew
-    ? await game.updateGameAsset(assetId, payload)
-    : await game.createGameAsset({
+  const store = gameData.value
+  if (!store) return null
+  let saved: GameAsset | null = null
+  try {
+    if (game) {
+      saved = assetId && !forceNew
+        ? await game.updateGameAsset(assetId, payload)
+        : await game.createGameAsset({
+            ...payload,
+            collision: payload.kind === 'ground' ? false : payload.collision,
+            kind: payload.kind ?? 'decor',
+            width: payload.width,
+            height: payload.height,
+          })
+    } else {
+      const input = {
         ...payload,
         collision: payload.kind === 'ground' ? false : payload.collision,
         kind: payload.kind ?? 'decor',
-        width: payload.width,
-        height: payload.height,
-      })
+      }
+      const result = assetId && !forceNew
+        ? await store.updateImage(assetId, input)
+        : await store.createImage(input)
+      saved = result?.asset ?? null
+    }
+  } catch (error) {
+    console.error('[assets] image save failed', error)
+    return null
+  }
   if (!saved) {
-    console.error('[assets] impossible d’enregistrer l’image', {
+    console.error('[assets] image save failed', {
       assetId,
       forceNew,
       name: payload.name,
@@ -1614,8 +1664,9 @@ async function saveImageAsset(
 }
 
 async function deleteImageAsset(assetId: string): Promise<boolean> {
-  if (!game) return false
-  const deleted = await game.deleteGameAsset(assetId)
+  const store = gameData.value
+  if (!store) return false
+  const deleted = game ? await game.deleteGameAsset(assetId) : await store.deleteAsset(assetId)
   if (!deleted) return false
   refreshGameAssets()
   if (ideOpen.value) loadTile(codeTile.value)
@@ -1752,6 +1803,10 @@ async function openIdeForRoute(route: IdeRoute, options: { sync?: boolean } = {}
 
 function onIdeViewChange(route: IdeRoute): void {
   if (applyingRoute) return
+  if (headlessIde.value && !isImagesIdeRoute(route)) {
+    navigateToFullRoute(route)
+    return
+  }
   ideRoute.value = route
   syncLocationUrl()
 }
@@ -1793,7 +1848,54 @@ async function applyLocationRoute(ide: IdeRoute | null): Promise<void> {
 function onBrowserPopState(): void {
   const route = currentRoute.value
   if (route.kind !== 'game' || route.ident.saveId !== props.saveId) return
+  if (headlessIde.value) {
+    window.location.reload()
+    return
+  }
   void applyLocationRoute(route.ide)
+}
+
+async function bootHeadlessIde(route: IdeRoute): Promise<void> {
+  headlessIde.value = true
+  bootProgress(48, 'Loading editor…')
+  try {
+    const store = await traceBootPhase('Loading editor data', GameData.loadForEditor(gameId.value))
+    gameData.value = store
+    codeMaps.value = store.maps
+    codeMap.value = store.maps[0]?.id ?? ''
+    codeGameTilesData.value = store.getTileCatalog()
+    codeGameAssets.value = store.gameAssets
+    codeGameTiles.value = []
+    codeEffects.value = []
+    codeItems.value = []
+    codeScriptVariables.value = []
+    codeTileInfo.value = null
+    codeTileNpcs.value = []
+    codeScripts.value = { walk: '', interact: '' }
+    codeStartup.value = ''
+    codeMapDraft.value = ''
+    codeGlobal.value = ''
+    codeUser.value = ''
+    codeSourceTiles.value = []
+    codeScriptTiles.value = []
+    codeTitleTiles.value = []
+    codeTitle.value = ''
+    codeMapSpawn.value = null
+    ideRoute.value = route
+    ideScreen.value = 'workspace'
+    ideMounted.value = true
+    ideOpen.value = true
+    showIdeSurface()
+    bootDone()
+    await nextTick()
+    restoreIdeFocus()
+  } catch (reason) {
+    error.value = reason instanceof Error
+      ? reason.message
+      : 'Unable to open the editor.'
+    headlessIde.value = false
+    bootDone()
+  }
 }
 
 onMounted(async () => {
@@ -1807,6 +1909,11 @@ onMounted(async () => {
   // Capture : F9 doit marcher même quand un champ de saisie arrête la propagation.
   window.addEventListener('keydown', onOpenIdeKey, true)
   window.addEventListener('focusin', onDocumentFocusIn)
+  const headlessRoute = initialHeadlessIdeRoute()
+  if (headlessRoute) {
+    await bootHeadlessIde(headlessRoute)
+    return
+  }
   const hostEl = host.value
   if (!hostEl) return
   try {
@@ -1989,9 +2096,13 @@ async function openIde(_initialScreen = 'workspace'): Promise<void> {
  * du jeu (dialogue, inventaire, chat, pause).
  */
 function onOpenIdeKey(event: KeyboardEvent): void {
-  if (event.code !== 'F9' || event.repeat || !game) return
+  if (event.code !== 'F9' || event.repeat || (!game && !headlessIde.value)) return
   event.preventDefault()
   event.stopImmediatePropagation()
+  if (!game) {
+    navigateToFullRoute(null)
+    return
+  }
   ideToggleVersion += 1
   if (!ideOpen.value) {
     if (ideMounted.value) {
@@ -2211,6 +2322,10 @@ function stopScriptBreakpoint(): void {
 }
 
 async function closeCode(): Promise<void> {
+  if (headlessIde.value) {
+    navigateToFullRoute(null)
+    return
+  }
   if (!commitMapSource()) {
     ideWorkspace.value?.showScripts()
     return
@@ -2228,6 +2343,10 @@ async function closeCode(): Promise<void> {
 }
 
 async function exitIdeToStart(): Promise<void> {
+  if (headlessIde.value) {
+    window.location.href = '/'
+    return
+  }
   await closeCode()
   if (!ideOpen.value) backToGames()
 }
@@ -3975,6 +4094,7 @@ onBeforeUnmount(() => {
     ref="ideWorkspace"
     :key="ideWorkspaceRevision"
     :visible="ideOpen"
+    :headless="headlessIde"
     :tile="codeTile"
     :maps="codeMaps"
     :map="codeMap"

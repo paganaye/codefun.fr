@@ -106,6 +106,8 @@ export interface SourceTileRef {
 const props = defineProps<{
   /** True while the IDE is shown; false while the game canvas has the hand. */
   visible: boolean
+  /** True when the IDE runs without a game runtime, for data-only screens. */
+  headless?: boolean
   tile: { x: number; y: number }
   /** Cartes déclarées par le jeu, dans l'ordre du manifeste. */
   maps: Array<{ id: string; name: string }>
@@ -796,17 +798,21 @@ interface ScriptTab {
   label: string
   readonly?: boolean
 }
-const initialMapId = props.maps[0]?.id ?? props.map
-const initialMapTabId = `map:${initialMapId}`
-const openScriptTabs = ref<ScriptTab[]>([
-  {
-    id: initialMapTabId,
-    kind: 'map',
-    mapId: initialMapId,
-    label: props.maps.find((entry) => entry.id === initialMapId)?.name ?? initialMapId,
-  },
-])
-const activeScriptTabId = ref<string | null>(initialMapTabId)
+const initialMapId = props.headless ? '' : (props.maps[0]?.id ?? props.map)
+const initialMapTabId = initialMapId ? `map:${initialMapId}` : ''
+const openScriptTabs = ref<ScriptTab[]>(
+  initialMapTabId
+    ? [
+        {
+          id: initialMapTabId,
+          kind: 'map',
+          mapId: initialMapId,
+          label: props.maps.find((entry) => entry.id === initialMapId)?.name ?? initialMapId,
+        },
+      ]
+    : [],
+)
+const activeScriptTabId = ref<string | null>(initialMapTabId || null)
 const activeScriptLanguage = ref<'js' | 'python'>('js')
 const scriptTabCursorOffsets = reactive<Record<string, number>>({})
 type ScriptDockPanel =
@@ -1024,7 +1030,7 @@ const LEFT_SCREEN_IDE_LISTS: Partial<Record<LeftScreenTabId, IdeListScreen>> = {
 
 const scriptSlots = reactive<ScriptWorkspaceSlot[]>([
   { tabs: [], activeId: null },
-  { tabs: [initialMapTabId], activeId: initialMapTabId },
+  { tabs: initialMapTabId ? [initialMapTabId] : [], activeId: initialMapTabId || null },
   { tabs: [], activeId: null },
 ])
 const leftSidebarOpen = ref(false)
@@ -3079,6 +3085,10 @@ async function loadCharacterLibrary(): Promise<void> {
     charSetsLoading.value = false
   }
 }
+
+watch(isCharacterSetsSubtype, (active) => {
+  if (active) void loadCharacterLibrary()
+}, { immediate: true })
 
 async function onCharsetCreated(_id?: string): Promise<void> {
   props.gameData?.invalidateCharSetsData()
@@ -7034,8 +7044,10 @@ onMounted(() => {
     })
   }
   if (libraryTabId) syncLibraryTabView(libraryTabId)
-  void loadLibraryScriptOptions()
-  void loadCharacterLibrary()
+  if (!props.headless) {
+    void loadLibraryScriptOptions()
+    void loadCharacterLibrary()
+  }
   attachActiveMapEditor()
   window.addEventListener('pagehide', saveIdeSettingsNow)
   document.addEventListener('pointerdown', closeTitleActionsOnPointerDown)
@@ -7044,7 +7056,7 @@ onMounted(() => {
   window.addEventListener('keydown', onWorkspaceShortcutKeydown, true)
   window.addEventListener('resize', syncMapArea)
   if (props.visible) root.value?.focus()
-  void refreshGameNpcs()
+  if (!props.headless) void refreshGameNpcs()
 })
 
 onBeforeUnmount(() => {
