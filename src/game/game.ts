@@ -60,7 +60,6 @@ import {
   type Collision,
   type AssetUsage,
   type CodefunTileMeta,
-  type UsageDitherMode,
 } from './codefunPng'
 import { type AssetAnchor, type Orientation, type TileCenter } from './anchor'
 import type { DitherMode } from '@/bitmap/quantize'
@@ -6953,12 +6952,6 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
         : gameData.nextImageId(input.kind)
       const width = input.width ?? TILE
       const height = input.height ?? TILE
-      const usageDither: UsageDitherMode | undefined =
-        input.dither === 'bayer2' || input.dither === 'bayer3' ||
-        input.dither === 'bayer4' || input.dither === 'nearest' ||
-        input.dither === 'truecolor'
-          ? input.dither
-          : undefined
       const sourceUsages = input.usages?.length
         ? structuredClone(input.usages)
         : [{
@@ -6980,7 +6973,6 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
             ...(input.shoreFoam ? { shoreFoam: input.shoreFoam } : {}),
             ...(input.tags?.length ? { tags: input.tags } : {}),
             ...(input.category ? { category: input.category } : {}),
-            ...(usageDither ? { dither: usageDither } : {}),
           }]
       sourceUsages[0]!.id = id
       const meta: CodefunTileMeta = {

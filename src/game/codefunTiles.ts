@@ -299,7 +299,7 @@ export function gameTileInfoFromMeta(meta: CodefunTileMeta, url: string): GameTi
     variants: Math.max(1, meta.variants),
     fps: meta.fps,
     loop: meta.loop,
-    dither: firstUsage?.dither ?? meta.dither,
+    dither: meta.dither,
     solid: usages.length
       ? usages.some((usage) => usage.map && tileBlocks({
           ...meta,

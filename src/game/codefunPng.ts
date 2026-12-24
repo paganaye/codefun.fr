@@ -37,12 +37,10 @@ export interface CellEdges {
 }
 
 /** A usage entry references either a saved filter preset or inline operations. */
-export type UsageFilter =
-  | { preset: string }
-  | { ops: FilterOp[] }
+export type UsageFilter = { preset: string } | FilterOp
 
-/** Rendering mode available to one usage. */
-export type UsageDitherMode = 'bayer2' | 'bayer3' | 'bayer4' | 'nearest' | 'truecolor'
+/** Legacy image rendering mode. Usages render dither through filters. */
+export type TileDitherMode = 'bayer2' | 'bayer3' | 'bayer4' | 'nearest' | 'truecolor'
 
 /** Named rendering of an image, optionally usable on the map and/or as an item. */
 export interface AssetUsage {
@@ -56,7 +54,6 @@ export interface AssetUsage {
   filters?: UsageFilter[]
   category?: string
   tags?: string[]
-  dither?: UsageDitherMode
   /** Map settings, only meaningful when `map` is defined. */
   orientation?: Orientation
   /** Image point aligned with the tile centre, in frame pixels from bottom-left. */
@@ -143,7 +140,7 @@ export interface CodefunTileMeta {
   fps?: number
   loop?: boolean
   /** Mode de rendu couleur de l'asset. */
-  dither?: UsageDitherMode
+  dither?: TileDitherMode
   /** Resolved filter operations for a projected usage tile. Runtime only. */
   renderOps?: FilterOp[]
 }
@@ -210,8 +207,14 @@ function normalizeUsageFilter(value: unknown): UsageFilter | null {
   if (typeof entry.preset === 'string' && entry.preset.trim()) {
     return { preset: entry.preset.trim() }
   }
-  if (Array.isArray(entry.ops)) {
-    return { ops: entry.ops as FilterOp[] }
+  if (
+    entry.type === 'adjust' ||
+    entry.type === 'replace_color' ||
+    entry.type === 'pixelate' ||
+    entry.type === 'rotate' ||
+    entry.type === 'dither'
+  ) {
+    return { ...entry } as unknown as FilterOp
   }
   return null
 }
@@ -271,10 +274,6 @@ function normalizeUsage(
       ? { category: raw.category.trim().slice(0, 32) }
       : {}),
     ...(tags.length ? { tags } : {}),
-    ...(raw.dither === 'bayer2' || raw.dither === 'bayer3' ||
-    raw.dither === 'bayer4' || raw.dither === 'nearest' || raw.dither === 'truecolor'
-      ? { dither: raw.dither }
-      : {}),
     ...(map
       ? {
           orientation,
@@ -318,7 +317,7 @@ function normalizeUsage(
 }
 
 function serializeUsageFilter(filter: UsageFilter): Record<string, unknown> {
-  return 'preset' in filter ? { preset: filter.preset } : { ops: filter.ops }
+  return 'preset' in filter ? { preset: filter.preset } : { ...filter }
 }
 
 function serializeUsage(usage: AssetUsage): Record<string, unknown> {
@@ -360,7 +359,6 @@ export function usageTileMeta(image: CodefunTileMeta, usage: AssetUsage): Codefu
     ...(usage.shoreFoam ? { shoreFoam: usage.shoreFoam } : {}),
     ...(usage.impassable ? { impassable: true } : {}),
     ...(usage.digInto ? { digInto: usage.digInto } : {}),
-    ...(usage.dither ? { dither: usage.dither } : {}),
   }
 }
 

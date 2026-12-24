@@ -423,7 +423,7 @@ function newUsage(map: 'ground' | 'decor' | undefined, item = false): AssetUsage
       : map === 'decor'
         ? { orientation: 'vertical' as const, collision: false }
         : {}),
-    dither: 'bayer2',
+    filters: [{ type: 'dither', mode: 'bayer2' as const }],
   }
 }
 
@@ -2037,7 +2037,7 @@ async function load(): Promise<void> {
             map: props.kind === 'ground' ? 'ground' as const : 'decor' as const,
             orientation: props.kind === 'ground' ? 'horizontal' as const : 'vertical' as const,
             collision: false,
-            dither: 'bayer2' as const,
+            filters: [{ type: 'dither', mode: 'bayer2' as const }],
           }]
         : []
     const inheritedCollision = props.initialCollision
@@ -3365,8 +3365,10 @@ onBeforeUnmount(() => {
     :existing-usage-names="allUsageNames().filter((item) => item !== usageDialogDraft?.name)"
     :image-id="assetId ?? ''"
     :image-name="name"
+    :image-url="initialPng"
     :image-width="cellW"
     :image-height="cellH"
+    :anim-count="animCount"
     :variant-count="variantCount"
     :variant="variant"
     :custom-definitions="usageCustomDefinitions"

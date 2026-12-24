@@ -3413,7 +3413,6 @@ function buildNewImagePayload(): BitmapSavePayload {
         ...(layer ? { layer } : {}),
         ...(role ? { role } : {}),
         ...(autotile ? { autotile } : {}),
-        dither: 'truecolor',
       }]
   return {
     png: blankImagePng(size.width * variants, size.height),

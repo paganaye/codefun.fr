@@ -33,7 +33,7 @@ export function resolveUsageFilterOps(
       const effect = effects.find((entry) => entry.kind === 'filter' && entry.id === filter.preset)
       if (effect?.ops?.length) ops.push(...effect.ops)
     } else {
-      ops.push(...filter.ops)
+      ops.push(filter)
     }
   }
   return ops
@@ -41,11 +41,7 @@ export function resolveUsageFilterOps(
 
 /** Ordered operations needed to render one usage. */
 export function usageRenderOps(usage: AssetUsage, effects: GameEffectAsset[]): FilterOp[] {
-  const ops = resolveUsageFilterOps(usage.filters, effects)
-  if (usage.dither && usage.dither !== 'truecolor') {
-    ops.push({ type: 'dither', mode: usage.dither })
-  }
-  return ops
+  return resolveUsageFilterOps(usage.filters, effects)
 }
 
 /** Builds the runtime tile metadata of a usage. */

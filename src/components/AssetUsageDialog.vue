@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import AccordionSection from '@/components/AccordionSection.vue'
 import CustomDataEditor from '@/components/CustomDataEditor.vue'
 import ItemFields from '@/components/ItemFields.vue'
 import UsageFiltersEditor from '@/components/UsageFiltersEditor.vue'
+import UsagePreview from '@/components/UsagePreview.vue'
 import type { GameEffectAsset } from '@/game/api'
 import type { GameEffectAsset as EffectAsset } from '@/game/api'
 import {
@@ -15,6 +17,7 @@ import {
 import type { CustomVarDefinition, CustomVarOption } from '@/game/customVars'
 import { formatIconRef } from '@/game/iconRef'
 import type { ItemDef } from '@/game/items'
+import { resolveUsageFilterOps } from '@/game/assetUsages'
 
 const props = defineProps<{
   open: boolean
@@ -24,8 +27,10 @@ const props = defineProps<{
   existingUsageNames: string[]
   imageId: string
   imageName: string
+  imageUrl?: string | null
   imageWidth: number
   imageHeight: number
+  animCount: number
   variantCount: number
   variant: number
   /** Definitions used for usage category, tags and custom data. */
@@ -56,6 +61,22 @@ const itemDraft = ref<ItemDef | null>(null)
 const itemAction = ref<'none' | 'create' | 'update' | 'delete'>('none')
 const itemDeleteArmed = ref(false)
 const error = ref('')
+const filtersOpen = ref(true)
+const tagsOpen = ref(false)
+const bagItemOpen = ref(false)
+const mapOpen = reactive<{ ground: boolean; decor: boolean }>({ ground: false, decor: false })
+const MAP_SECTIONS = [
+  {
+    type: 'ground',
+    label: 'Map Floor',
+    hint: 'Enable this section to use the image as a map floor.',
+  },
+  {
+    type: 'decor',
+    label: 'Map Decoration',
+    hint: 'Enable this section to use the image as a map decoration.',
+  },
+] as const
 const collisionMode = ref<'none' | 'simple' | 'advanced'>('none')
 const boxes = ref<CollisionBox[]>([])
 const RECT_FIELDS = [
@@ -145,11 +166,16 @@ const hasUse = computed(() =>
   Boolean(draft.value?.map || draft.value?.item),
 )
 
+const previewOps = computed(() =>
+  resolveUsageFilterOps(draft.value?.filters, props.effects),
+)
+
 const itemChecked = computed({
   get: () => Boolean(draft.value?.item),
   set: (checked: boolean) => {
     const usage = draft.value
     if (!usage) return
+    bagItemOpen.value = checked
     if (checked) {
       usage.item = true
       itemDeleteArmed.value = false
@@ -229,10 +255,18 @@ function onFilters(value: UsageFilter[]): void {
   if (draft.value) draft.value.filters = value.length ? value : undefined
 }
 
-function setMapType(value: string): void {
+function toggleMap(type: 'ground' | 'decor', event: Event): void {
   if (!draft.value) return
-  if (value === 'ground' || value === 'decor') draft.value.map = value
-  else draft.value.map = undefined
+  const active = (event.target as HTMLInputElement).checked
+  if (active) {
+    draft.value.map = type
+    mapOpen[type] = true
+    mapOpen[type === 'ground' ? 'decor' : 'ground'] = false
+    refreshCollisionState()
+  } else if (draft.value.map === type) {
+    draft.value.map = undefined
+    mapOpen[type] = false
+  }
 }
 
 function updateNumber(axis: 'x' | 'y', event: Event): void {
@@ -285,7 +319,7 @@ function apply(): void {
     return
   }
   draft.value.filters = draft.value.filters?.filter((filter) =>
-    'preset' in filter ? Boolean(filter.preset) : filter.ops.length > 0)
+    !('preset' in filter) || Boolean(filter.preset))
   if (draft.value.filters?.length === 0) draft.value.filters = undefined
   if (draft.value.map) syncCollision()
   emit('apply', {
@@ -304,6 +338,11 @@ watch(
       itemAction.value = 'none'
       itemDeleteArmed.value = false
       error.value = ''
+      filtersOpen.value = true
+      tagsOpen.value = false
+      bagItemOpen.value = false
+      mapOpen.ground = false
+      mapOpen.decor = false
       return
     }
     draft.value = cloneUsage(usage)
@@ -314,6 +353,11 @@ watch(
     itemAction.value = 'none'
     itemDeleteArmed.value = false
     error.value = ''
+    filtersOpen.value = true
+    tagsOpen.value = false
+    bagItemOpen.value = Boolean(draft.value.item)
+    mapOpen.ground = draft.value.map === 'ground'
+    mapOpen.decor = draft.value.map === 'decor'
     if (draft.value.item && !existing && props.canCreateItem) {
       if (!draft.value.itemId) draft.value.itemId = nextItemId()
       itemDraft.value = {
@@ -352,91 +396,34 @@ watch(
           </label>
           <p v-if="nameError" class="usage-error">{{ nameError }}</p>
 
-          <fieldset class="usage-fieldset">
-            <legend>Use as</legend>
-            <label class="usage-radio">
-              <input
-                type="radio"
-                name="usage-map"
-                :checked="!draft.map"
-                @change="setMapType('')"
+          <AccordionSection compact :open="filtersOpen" @update:open="filtersOpen = $event">
+            <template #header>
+              <strong>Filters</strong>
+            </template>
+            <div class="usage-filters-layout">
+              <div class="usage-filters-pane">
+                <UsageFiltersEditor
+                  :model-value="draft.filters"
+                  :effects="effects"
+                  @update:model-value="onFilters"
+                />
+              </div>
+              <UsagePreview
+                :url="imageUrl"
+                :w="imageWidth"
+                :h="imageHeight"
+                :anim="animCount"
+                :variants="variantCount"
+                :variant="variant"
+                :ops="previewOps"
               />
-              No map use
-            </label>
-            <label class="usage-radio">
-              <input
-                type="radio"
-                name="usage-map"
-                :checked="draft.map === 'ground'"
-                @change="setMapType('ground')"
-              />
-              Map floor
-            </label>
-            <label class="usage-radio">
-              <input
-                type="radio"
-                name="usage-map"
-                :checked="draft.map === 'decor'"
-                @change="setMapType('decor')"
-              />
-              Map decoration
-            </label>
-            <label class="usage-radio" :title="canCreateItem ? '' : 'Save the image before adding a bag item'">
-              <input v-model="itemChecked" type="checkbox" :disabled="!canCreateItem && !draft.item" />
-              Bag item
-            </label>
-          </fieldset>
-
-          <section v-if="draft.item" class="usage-section">
-            <div class="usage-section-head">
-              <strong>Bag item</strong>
-              <button
-                v-if="draft.itemId && itemDraft && itemAction !== 'create'"
-                type="button"
-                class="usage-danger"
-                @click="armDeleteItem"
-              >
-                Delete linked item
-              </button>
             </div>
-            <p v-if="itemDeleteArmed" class="usage-error">The item will be deleted when you apply.</p>
-            <p v-else-if="itemAction === 'create'" class="usage-hint">
-              A new item will be created with id <code>{{ draft.itemId }}</code>.
-            </p>
-            <ItemFields
-              v-if="itemDraft"
-              :item="itemDraft"
-              :custom-vars="itemCustomVars"
-              :item-options="itemRefOptions"
-              :character-options="itemCharacterOptions"
-              @change="onItemField"
-            />
-          </section>
+          </AccordionSection>
 
-          <section class="usage-section">
-            <UsageFiltersEditor
-              :model-value="draft.filters"
-              :effects="effects"
-              @update:model-value="onFilters"
-            />
-          </section>
-
-          <section class="usage-section">
-            <label class="usage-field">
-              <span>Rendering mode</span>
-              <select v-model="draft.dither">
-                <option :value="undefined">None</option>
-                <option value="bayer2">Bayer 2×2</option>
-                <option value="bayer3">Bayer 3×3</option>
-                <option value="bayer4">Bayer 4×4</option>
-                <option value="nearest">Nearest color</option>
-                <option value="truecolor">True color</option>
-              </select>
-            </label>
-          </section>
-
-          <section class="usage-section">
-            <strong>Category and tags</strong>
+          <AccordionSection compact :open="tagsOpen" @update:open="tagsOpen = $event">
+            <template #header>
+              <strong>Category and tags</strong>
+            </template>
             <CustomDataEditor
               mode="meta"
               :definitions="customDefinitions"
@@ -448,10 +435,27 @@ watch(
               @update:category="(value) => { if (draft) draft.category = value }"
               @update:tags="(value) => { if (draft) draft.tags = value.length ? value : undefined }"
             />
-          </section>
+          </AccordionSection>
 
-          <section v-if="draft.map" class="usage-section">
-            <strong>Map settings</strong>
+          <AccordionSection
+            v-for="section in MAP_SECTIONS"
+            :key="section.type"
+            compact
+            :open="mapOpen[section.type]"
+            @update:open="mapOpen[section.type] = $event"
+          >
+            <template #header>
+              <strong>{{ section.label }}</strong>
+              <label class="usage-section-toggle" @click.stop>
+                <input
+                  type="checkbox"
+                  :checked="draft.map === section.type"
+                  @change="toggleMap(section.type, $event)"
+                />
+                Enabled
+              </label>
+            </template>
+            <template v-if="draft.map === section.type">
             <div class="usage-grid">
               <label class="usage-field">
                 <span>Orientation</span>
@@ -521,7 +525,7 @@ watch(
               </label>
             </div>
 
-            <label v-if="draft.map === 'ground'" class="usage-field">
+            <label v-if="section.type === 'ground'" class="usage-field">
               <span>Footstep sound</span>
               <select v-model="draft.walkSound">
                 <option :value="undefined">None</option>
@@ -533,7 +537,7 @@ watch(
               </select>
             </label>
 
-            <template v-if="draft.map === 'decor'">
+            <template v-else>
               <label class="usage-field">
                 <span>Shadow asset</span>
                 <input
@@ -615,7 +619,49 @@ watch(
               </div>
               <button v-if="collisionMode === 'advanced'" type="button" @click="addBox">+ Add box</button>
             </div>
-          </section>
+            </template>
+            <p v-else class="usage-hint">{{ section.hint }}</p>
+          </AccordionSection>
+
+          <AccordionSection compact :open="bagItemOpen" @update:open="bagItemOpen = $event">
+            <template #header>
+              <strong>Bag Item</strong>
+              <label
+                class="usage-section-toggle"
+                :title="canCreateItem ? '' : 'Save the image before adding a bag item'"
+                @click.stop
+              >
+                <input v-model="itemChecked" type="checkbox" :disabled="!canCreateItem && !draft.item" />
+                Enabled
+              </label>
+            </template>
+            <template v-if="draft.item">
+              <div class="usage-section-head">
+                <strong>Linked item</strong>
+                <button
+                  v-if="draft.itemId && itemDraft && itemAction !== 'create'"
+                  type="button"
+                  class="usage-danger"
+                  @click="armDeleteItem"
+                >
+                  Delete linked item
+                </button>
+              </div>
+              <p v-if="itemDeleteArmed" class="usage-error">The item will be deleted when you apply.</p>
+              <p v-else-if="itemAction === 'create'" class="usage-hint">
+                A new item will be created with id <code>{{ draft.itemId }}</code>.
+              </p>
+              <ItemFields
+                v-if="itemDraft"
+                :item="itemDraft"
+                :custom-vars="itemCustomVars"
+                :item-options="itemRefOptions"
+                :character-options="itemCharacterOptions"
+                @change="onItemField"
+              />
+            </template>
+            <p v-else class="usage-hint">Enable this section to use the image as a bag item.</p>
+          </AccordionSection>
         </div>
 
         <p v-if="error" class="usage-error usage-dialog-error">{{ error }}</p>
@@ -648,7 +694,7 @@ watch(
 }
 .usage-dialog {
   display: flex;
-  width: min(760px, 100%);
+  width: min(980px, 100%);
   max-height: min(88vh, 900px);
   flex-direction: column;
   gap: 10px;
@@ -732,32 +778,31 @@ watch(
   color: var(--ed-text);
   font: inherit;
 }
-.usage-fieldset {
+.usage-filters-layout {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 14px;
-  margin: 0;
-  padding: 8px;
+  align-items: flex-start;
+  gap: 12px;
+}
+.usage-filters-pane {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 260px;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
   border: 1px solid var(--ed-border);
-  border-radius: 4px;
+  border-radius: 5px;
+  background: var(--ed-surface-2);
 }
-.usage-fieldset legend {
-  padding: 0 4px;
-  color: var(--ed-text-muted);
-}
-.usage-radio {
+.usage-section-toggle {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-}
-.usage-section {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-  border: 1px solid var(--ed-border);
-  border-radius: 4px;
-  background: var(--ed-surface-0);
+  margin-left: auto;
+  color: var(--ed-text-muted);
+  font-size: calc(11px * var(--editor-text-scale, 1));
+  cursor: pointer;
 }
 .usage-section-head {
   display: flex;
