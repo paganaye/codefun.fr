@@ -1,9 +1,9 @@
 {
-  "revision": 4,
+  "revision": 5,
   "binary": true,
   "content": {
     "format": "codefun-tile@2",
-    "id": "sword_murale",
+    "id": "wall_sword",
     "name": "Wall Sword",
     "source": {
       "file": "pipoya/tiles/[P]2x1Wall-Decorations.png",
@@ -19,11 +19,11 @@
     "variants": 2,
     "usages": [
       {
-        "id": "sword_murale",
+        "id": "wall_sword",
         "name": "Wall Sword",
         "role": "wall-deco",
         "decor": {
-          "id": "sword_murale",
+          "id": "wall_sword",
           "orientation": "vertical",
           "tileCenter": {
             "x": 16,

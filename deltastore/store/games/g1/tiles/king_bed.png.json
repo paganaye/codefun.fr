@@ -1,9 +1,9 @@
 {
-  "revision": 5,
+  "revision": 6,
   "binary": true,
   "content": {
     "format": "codefun-tile@2",
-    "id": "bed_roi",
+    "id": "king_bed",
     "name": "King Bed",
     "source": {
       "file": "pipoya/tiles/[P]2x2-High-Obstakey.png",
@@ -19,13 +19,13 @@
     "variants": 1,
     "usages": [
       {
-        "id": "bed_roi",
+        "id": "king_bed",
         "name": "King Bed",
         "tags": [
           "indoor"
         ],
         "decor": {
-          "id": "bed_roi",
+          "id": "king_bed",
           "orientation": "vertical",
           "tileCenter": {
             "x": 32,

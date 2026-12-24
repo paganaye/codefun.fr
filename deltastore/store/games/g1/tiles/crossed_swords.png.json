@@ -1,9 +1,9 @@
 {
-  "revision": 4,
+  "revision": 5,
   "binary": true,
   "content": {
     "format": "codefun-tile@2",
-    "id": "swords_croisees",
+    "id": "crossed_swords",
     "name": "Crossed Swords",
     "source": {
       "file": "pipoya/tiles/[P]1x1Wall-Decorations.png",
@@ -19,11 +19,11 @@
     "variants": 1,
     "usages": [
       {
-        "id": "swords_croisees",
+        "id": "crossed_swords",
         "name": "Crossed Swords",
         "role": "wall-deco",
         "decor": {
-          "id": "swords_croisees",
+          "id": "crossed_swords",
           "orientation": "vertical",
           "tileCenter": {
             "x": 16,

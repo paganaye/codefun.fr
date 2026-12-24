@@ -1,9 +1,9 @@
 {
-  "revision": 4,
+  "revision": 5,
   "binary": true,
   "content": {
     "format": "codefun-tile@2",
-    "id": "round_shield_mural",
+    "id": "round_wall_shield",
     "name": "Round Shield",
     "source": {
       "file": "pipoya/tiles/[P]1x1Wall-Decorations.png",
@@ -19,11 +19,11 @@
     "variants": 3,
     "usages": [
       {
-        "id": "round_shield_mural",
+        "id": "round_wall_shield",
         "name": "Round Shield",
         "role": "wall-deco",
         "decor": {
-          "id": "round_shield_mural",
+          "id": "round_wall_shield",
           "orientation": "vertical",
           "tileCenter": {
             "x": 16,

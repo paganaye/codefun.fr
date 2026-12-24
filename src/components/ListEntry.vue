@@ -56,8 +56,8 @@ const emit = defineEmits<{
         <small v-if="subtitle">{{ subtitle }}</small>
       </span>
       <slot name="meta" />
+      <slot name="preview" />
     </button>
-    <slot name="preview" />
     <slot name="actions" />
     <button
       v-if="deletable"

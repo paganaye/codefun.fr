@@ -1,9 +1,9 @@
 {
-  "revision": 4,
+  "revision": 5,
   "binary": true,
   "content": {
     "format": "codefun-tile@2",
-    "id": "shelf_murale",
+    "id": "wall_shelf",
     "name": "Wall Shelf",
     "source": {
       "file": "pipoya/tiles/[P]1x2Wall-Decorations-2.png",
@@ -19,11 +19,11 @@
     "variants": 1,
     "usages": [
       {
-        "id": "shelf_murale",
+        "id": "wall_shelf",
         "name": "Wall Shelf",
         "role": "wall-deco",
         "decor": {
-          "id": "shelf_murale",
+          "id": "wall_shelf",
           "orientation": "vertical",
           "tileCenter": {
             "x": 16,

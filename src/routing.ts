@@ -18,6 +18,9 @@ export const IDE_LIST_SCREENS = [
   'playground',
 ] as const
 
+/** Query parameters reserved for list filter state. */
+export const QUERY_FILTER_PREFIX = 'filter.'
+
 export type IdeListScreen = (typeof IDE_LIST_SCREENS)[number]
 
 /** The IDE is now a single tab workspace. */
@@ -114,6 +117,19 @@ function parseIdeRoute(rest: string[]): IdeRoute | null {
   return null
 }
 
+/** Keeps current query parameters other than the route-owned version. */
+export function preserveQueryParams(url: string, search: string): string {
+  const source = new URLSearchParams(search)
+  source.delete('version')
+  if (![...source].length) return url
+  const target = new URL(url, 'http://codefun.local')
+  const targetKeys = new Set([...target.searchParams.keys()])
+  for (const [key, value] of source) {
+    if (!targetKeys.has(key)) target.searchParams.append(key, value)
+  }
+  return `${target.pathname}${target.search}${target.hash}`
+}
+
 function parseLocation(pathname: string, search = ''): { route: AppRoute; canonicalUrl: string | null } {
   const parts = pathname.split('/').filter(Boolean).map(decodeSegment)
   const rawVersion = new URLSearchParams(search).get('version')
@@ -162,7 +178,7 @@ function parseLocation(pathname: string, search = ''): { route: AppRoute; canoni
   }
 
   const route: AppRoute = { kind: 'game', ident, ide, ...(version === undefined ? {} : { version }) }
-  const canonicalUrl = buildAppUrl(route)
+  const canonicalUrl = preserveQueryParams(buildAppUrl(route), search)
   const currentUrl = `${pathname}${search}`
   return {
     route,
@@ -173,12 +189,13 @@ function parseLocation(pathname: string, search = ''): { route: AppRoute; canoni
 function syncFromLocation(): void {
   const parsed = parseLocation(window.location.pathname, window.location.search)
   if (parsed.canonicalUrl) {
-    const current = window.location.pathname
-    if (parsed.canonicalUrl !== current) {
+    const target = `${parsed.canonicalUrl}${window.location.hash}`
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
+    if (target !== current) {
       window.history.replaceState(
         window.history.state,
         '',
-        `${parsed.canonicalUrl}${window.location.hash}`,
+        target,
       )
     }
   }
@@ -195,7 +212,11 @@ export function initRouter(): void {
 }
 
 export function navigate(route: AppRoute, options: { replace?: boolean } = {}): void {
-  const url = buildAppUrl(route)
+  const target = buildAppUrl(route)
+  const url =
+    route.kind === 'game'
+      ? preserveQueryParams(target, window.location.search)
+      : target
   const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
   if (url !== current) {
     if (options.replace) window.history.replaceState(window.history.state, '', url)

@@ -1,9 +1,9 @@
 {
-  "revision": 5,
+  "revision": 6,
   "binary": true,
   "content": {
     "format": "codefun-tile@2",
-    "id": "pot_plant",
+    "id": "potted_plant_2",
     "name": "Plant Pot",
     "source": {
       "file": "pipoya/tiles/[P]1x1Decorations.png",
@@ -19,7 +19,7 @@
     "variants": 1,
     "usages": [
       {
-        "id": "pot_plant",
+        "id": "potted_plant_2",
         "name": "Plant Pot",
         "tags": [
           "indoor",
@@ -27,7 +27,7 @@
           "potted"
         ],
         "decor": {
-          "id": "pot_plant",
+          "id": "potted_plant_2",
           "orientation": "vertical",
           "tileCenter": {
             "x": 16,

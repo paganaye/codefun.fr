@@ -1,9 +1,9 @@
 {
-  "revision": 5,
+  "revision": 6,
   "binary": true,
   "content": {
     "format": "codefun-tile@2",
-    "id": "sack_farine",
+    "id": "flour_sack",
     "name": "Flour Sack",
     "source": {
       "file": "pipoya/tiles/[P]1x1Obstakeys.png",
@@ -19,13 +19,13 @@
     "variants": 1,
     "usages": [
       {
-        "id": "sack_farine",
+        "id": "flour_sack",
         "name": "Flour Sack",
         "tags": [
           "indoor"
         ],
         "decor": {
-          "id": "sack_farine",
+          "id": "flour_sack",
           "orientation": "vertical",
           "tileCenter": {
             "x": 16,

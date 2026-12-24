@@ -463,7 +463,7 @@ export class AudioManager {
 
   /** Joue une variante aléatoire de la famille de pas (`dirt`, `stone`, etc.). */
   playStep(family: string, weight = 1): void {
-    const prefix = `step${family}-`
+    const prefix = `step${family}_`
     const candidates = [...this.assets.values()].filter(
       (asset) => asset.kind === 'sound' && asset.id.startsWith(prefix),
     )

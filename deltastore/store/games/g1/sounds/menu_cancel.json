@@ -1,0 +1,38 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-audio@1",
+    "id": "menu_cancel",
+    "name": "Menu Cancel",
+    "kind": "sound",
+    "source": {
+      "type": "zzfx",
+      "params": [
+        0.6,
+        0.01,
+        440,
+        0.001,
+        0.02,
+        0.08,
+        5,
+        1,
+        -300,
+        0,
+        0,
+        0,
+        0,
+        0.01,
+        0,
+        0,
+        0,
+        0.6,
+        0.02,
+        0,
+        0
+      ]
+    },
+    "volume": 0.6,
+    "loop": false,
+    "license": "ZzFX"
+  }
+}

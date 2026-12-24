@@ -1,9 +1,9 @@
 {
-  "revision": 4,
+  "revision": 5,
   "binary": true,
   "content": {
     "format": "codefun-tile@2",
-    "id": "sign_mural",
+    "id": "wall_sign",
     "name": "Wall Sign",
     "source": {
       "file": "pipoya/tiles/[P]1x2Wall-Decorations-2.png",
@@ -19,11 +19,11 @@
     "variants": 1,
     "usages": [
       {
-        "id": "sign_mural",
+        "id": "wall_sign",
         "name": "Wall Sign",
         "role": "wall-deco",
         "decor": {
-          "id": "sign_mural",
+          "id": "wall_sign",
           "orientation": "vertical",
           "tileCenter": {
             "x": 16,

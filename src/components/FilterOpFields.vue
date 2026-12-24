@@ -27,6 +27,13 @@ function removeMapping(index: number): void {
       </div>
     </label>
     <label class="filter-op-field">
+      <span>Saturation</span>
+      <div class="filter-op-range">
+        <input v-model.number="op.saturation" type="range" min="-100" max="100" step="1" />
+        <input v-model.number="op.saturation" type="number" min="-100" max="100" step="1" />
+      </div>
+    </label>
+    <label class="filter-op-field">
       <span>Contrast</span>
       <div class="filter-op-range">
         <input v-model.number="op.contrast" type="range" min="-100" max="100" step="1" />
@@ -38,6 +45,32 @@ function removeMapping(index: number): void {
       <div class="filter-op-range">
         <input v-model.number="op.luminance" type="range" min="-100" max="100" step="1" />
         <input v-model.number="op.luminance" type="number" min="-100" max="100" step="1" />
+      </div>
+    </label>
+  </template>
+  <template v-else-if="op.type === 'colorize'">
+    <p class="filter-op-hint">
+      Rebuilds the color from each pixel's luminance. Mix keeps part of the original colors.
+    </p>
+    <label class="filter-op-field">
+      <span>Hue</span>
+      <div class="filter-op-range">
+        <input v-model.number="op.hue" type="range" min="0" max="360" step="1" />
+        <input v-model.number="op.hue" type="number" min="0" max="360" step="1" />
+      </div>
+    </label>
+    <label class="filter-op-field">
+      <span>Saturation</span>
+      <div class="filter-op-range">
+        <input v-model.number="op.saturation" type="range" min="0" max="100" step="1" />
+        <input v-model.number="op.saturation" type="number" min="0" max="100" step="1" />
+      </div>
+    </label>
+    <label class="filter-op-field">
+      <span>Mix</span>
+      <div class="filter-op-range">
+        <input v-model.number="op.mix" type="range" min="0" max="100" step="1" />
+        <input v-model.number="op.mix" type="number" min="0" max="100" step="1" />
       </div>
     </label>
   </template>
@@ -95,12 +128,24 @@ function removeMapping(index: number): void {
     </label>
   </template>
   <template v-else-if="op.type === 'rotate'">
+    <p class="filter-op-hint">
+      Rotation is applied first, then the flip.
+    </p>
     <label class="filter-op-field">
       <span>Angle</span>
       <select v-model.number="op.angle">
         <option :value="90">90°</option>
         <option :value="180">180°</option>
         <option :value="270">270°</option>
+      </select>
+    </label>
+    <label class="filter-op-field">
+      <span>Flip</span>
+      <select v-model="op.flip">
+        <option :value="null">None</option>
+        <option value="x">Horizontal (X)</option>
+        <option value="y">Vertical (Y)</option>
+        <option value="xy">Both (XY)</option>
       </select>
     </label>
   </template>

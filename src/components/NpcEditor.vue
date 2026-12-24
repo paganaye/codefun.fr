@@ -20,6 +20,7 @@ import {
   type NpcFile,
   type NpcKind,
 } from '@/game/npcs'
+import { useQueryFilters } from '@/composables/useQueryFilters'
 
 const props = defineProps<{
   /** Jeu courant de l'IDE. */
@@ -45,7 +46,10 @@ const error = ref('')
 const file = ref<NpcFile>(emptyNpcFile())
 const selectedId = ref(PLAYER_ID)
 const screenKind = computed<NpcKind>(() => props.kind ?? 'char')
-const search = ref('')
+const { q: search } = useQueryFilters(
+  props.kind === 'npc' ? 'mobs' : 'characters',
+  { q: '' },
+)
 const deleteTarget = ref<Npc | null>(null)
 const avatars = ref<Record<string, string>>({})
 const avatarTints = ref<Record<string, ImageColors>>({})

@@ -10,9 +10,15 @@ export interface FilterOpOption {
 export const FILTER_OP_OPTIONS: FilterOpOption[] = [
   {
     id: 'adjust',
-    label: 'Hue / Contrast / Luminance',
+    label: 'Hue / Saturation / Contrast / Luminance',
     iconPaths: ['M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2Z', 'M8 2v12M2 8h12'],
-    create: () => ({ type: 'adjust', hue: 0, contrast: 0, luminance: 0 }),
+    create: () => ({ type: 'adjust', hue: 0, saturation: 0, contrast: 0, luminance: 0 }),
+  },
+  {
+    id: 'colorize',
+    label: 'Colorize',
+    iconPaths: ['M8 2s4 4 4 7a4 4 0 0 1-8 0c0-3 4-7 4-7Z'],
+    create: () => ({ type: 'colorize', hue: 0, saturation: 60, mix: 100 }),
   },
   {
     id: 'replace_color',
@@ -31,9 +37,9 @@ export const FILTER_OP_OPTIONS: FilterOpOption[] = [
   },
   {
     id: 'rotate',
-    label: 'Rotate',
+    label: 'Rotate / Flip',
     iconPaths: ['M13 8a5 5 0 1 1-1.5-3.5', 'M13 3v3h-3'],
-    create: () => ({ type: 'rotate', angle: 90 }),
+    create: () => ({ type: 'rotate', angle: 90, flip: null }),
   },
   {
     id: 'dither',
@@ -44,10 +50,11 @@ export const FILTER_OP_OPTIONS: FilterOpOption[] = [
 ]
 
 export function filterOpLabel(op: FilterOp): string {
-  if (op.type === 'adjust') return 'Hue / Contrast / Luminance'
+  if (op.type === 'adjust') return 'Hue / Saturation / Contrast / Luminance'
+  if (op.type === 'colorize') return 'Colorize'
   if (op.type === 'replace_color') return 'Replace color'
   if (op.type === 'pixelate') return 'Pixelate'
-  if (op.type === 'rotate') return 'Rotate'
+  if (op.type === 'rotate') return 'Rotate / Flip'
   const mode =
     op.mode === 'bayer2'
       ? '2×2'

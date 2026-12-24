@@ -1,5 +1,5 @@
 {
-  "revision": 14,
+  "revision": 15,
   "content": {
     "format": "codefun-effect@1",
     "id": "filter_1",
@@ -11,7 +11,8 @@
         "type": "adjust",
         "hue": 43,
         "contrast": 16,
-        "luminance": 0
+        "luminance": 0,
+        "saturation": 0
       },
       {
         "type": "replace_color",

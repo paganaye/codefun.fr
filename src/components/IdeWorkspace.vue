@@ -44,6 +44,7 @@ import ListFilter from '@/components/ListFilter.vue'
 import ListEntry from '@/components/ListEntry.vue'
 import UiBarButton from '@/components/UiBarButton.vue'
 import { editorIconPixels } from '@/composables/useEditorPreferences'
+import { useQueryFilters } from '@/composables/useQueryFilters'
 import AssetPicker, { type AssetPickerItem } from '@/components/AssetPicker.vue'
 import {
   displayName,
@@ -713,7 +714,6 @@ function setTileSearchInput(element: unknown): void {
   else if (!tileSearchInput.value?.isConnected) tileSearchInput.value = null
 }
 const libraryCategory = ref<LibraryCategory>('images')
-const selectedCharsetId = ref('')
 const charsetLayerTarget = ref<CharEditRequest | null>(null)
 const charsetLayerMeta = ref<CharSkinMeta | null>(null)
 const pendingCharsetEdit = ref<{ folder: string; file: string } | null>(null)
@@ -2119,9 +2119,6 @@ const hasFilteredChoices = computed(
     (selectedMapLayer.value === 'npc' && filteredNpcs.value.length > 0),
 )
 
-const librarySearch = ref('')
-const libraryTagFilter = ref('')
-const libraryTypePath = ref<string[]>([])
 const LIBRARY_TYPE_ORDER = [
   'Images',
   'Music & Sounds',
@@ -2367,7 +2364,6 @@ const characterSetOptions = computed(() =>
 )
 function selectCharacterSet(id: string): void {
   selectedCharsetId.value = id
-  librarySearch.value = ''
   if (!isCharacterSetsSubtype.value) return
   const previousPart = libraryTypePath.value[2]
   const parts = id ? charsetPartNames(id) : []
@@ -2506,10 +2502,7 @@ function toggleLibraryTag(tag: string): void {
 }
 function selectLibraryCategory(category: LibraryCategory): void {
   libraryCategory.value = category
-  selectedCharsetId.value = ''
   closeCharacterLayerEditor()
-  librarySearch.value = ''
-  libraryTagFilter.value = ''
   if (category === 'libraries' || category === 'charsets') {
     libraryTypePath.value = []
     return
@@ -2550,6 +2543,46 @@ const activeLibraryTabId = computed<string | null>(() => {
     .sort((left, right) => right.z - left.z)
     .find((entry) => isLibraryTabId(entry.tabId))
   return floating?.tabId ?? null
+})
+function createLibraryQueryFilters(namespace: string) {
+  return useQueryFilters(namespace, {
+    q: '',
+    path: [] as string[],
+    tag: '',
+    charset: '',
+  })
+}
+const imageLibraryFilters = createLibraryQueryFilters('images')
+const musicLibraryFilters = createLibraryQueryFilters('music')
+const effectLibraryFilters = createLibraryQueryFilters('effects')
+const activeLibraryFilters = computed(() => {
+  if (activeLibraryTabId.value === 'library-audio') return musicLibraryFilters
+  if (activeLibraryTabId.value === 'library-effects') return effectLibraryFilters
+  return imageLibraryFilters
+})
+const librarySearch = computed({
+  get: () => activeLibraryFilters.value.q.value,
+  set: (value: string) => {
+    activeLibraryFilters.value.q.value = value
+  },
+})
+const libraryTagFilter = computed({
+  get: () => activeLibraryFilters.value.tag.value,
+  set: (value: string) => {
+    activeLibraryFilters.value.tag.value = value
+  },
+})
+const libraryTypePath = computed({
+  get: () => activeLibraryFilters.value.path.value,
+  set: (value: string[]) => {
+    activeLibraryFilters.value.path.value = value
+  },
+})
+const selectedCharsetId = computed({
+  get: () => activeLibraryFilters.value.charset.value,
+  set: (value: string) => {
+    activeLibraryFilters.value.charset.value = value
+  },
 })
 watch(
   activeLibraryTabId,
@@ -3983,7 +4016,7 @@ async function confirmNewFilter(): Promise<void> {
     name,
     kind: 'filter',
     duration: 0,
-    ops: [{ type: 'adjust', hue: 0, contrast: 0, luminance: 0 }],
+    ops: [{ type: 'adjust', hue: 0, saturation: 0, contrast: 0, luminance: 0 }],
   }
   const saved = await saveEffectPreset(meta)
   if (!saved) return
@@ -4798,7 +4831,7 @@ function mapBrowserEntryIconPaths(id: string): string[] {
     : SCRIPT_TAB_ICONS['game-script']
 }
 
-const mapSearch = ref('')
+const { q: mapSearch } = useQueryFilters('maps', { q: '' })
 const mapBrowserPreviews = ref<Record<string, MapData>>({})
 const libraryMapBrowserPreviews = ref<Record<string, { map: MapData; assets: GameAsset[] }>>({})
 let mapBrowserPreviewsToken = 0
@@ -8085,7 +8118,7 @@ onBeforeUnmount(() => {
                                   <template #preview>
                                     <div
                                       v-if="isMapPreviewTabId(entry.id)"
-                                      class="map-browser-preview map-browser-preview--readonly"
+                                      class="map-browser-preview"
                                       :title="`Preview of ${entry.label}`"
                                     >
                                       <MiniMap
@@ -8105,7 +8138,7 @@ onBeforeUnmount(() => {
                                     </div>
                                     <div
                                       v-else-if="isLibraryMapEntry(entry.id)"
-                                      class="map-browser-preview map-browser-preview--readonly"
+                                      class="map-browser-preview"
                                       :title="`Preview of ${entry.label}`"
                                     >
                                       <MiniMap
@@ -8134,6 +8167,7 @@ onBeforeUnmount(() => {
                           class="script-embedded-page"
                         >
                           <NpcEditor
+                            key="char"
                             :game-id="gameId"
                             :focus-npc-id="focusNpcId"
                             :revision="charRevision"
@@ -8147,6 +8181,7 @@ onBeforeUnmount(() => {
                           class="script-embedded-page"
                         >
                           <NpcEditor
+                            key="npc"
                             :game-id="gameId"
                             :focus-npc-id="focusNpcId"
                             :revision="charRevision"
@@ -10137,21 +10172,6 @@ onBeforeUnmount(() => {
   border-radius: 5px;
   background: var(--ed-button-bg);
   color: var(--ed-accent);
-  cursor: pointer;
-}
-
-.map-browser-preview:hover,
-.map-browser-preview:focus-visible {
-  border-color: var(--ed-accent);
-  background: var(--ed-surface-3);
-  outline: none;
-}
-
-.map-browser-preview--readonly,
-.map-browser-preview--readonly:hover {
-  border-color: var(--ed-border-control);
-  background: var(--ed-button-bg);
-  cursor: default;
 }
 
 .map-browser-preview svg {
@@ -10168,6 +10188,7 @@ onBeforeUnmount(() => {
   width: 44px;
   height: 44px;
   object-fit: contain;
+  pointer-events: none;
 }
 
 .map-dialog-fields {

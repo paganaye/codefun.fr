@@ -1,9 +1,9 @@
 {
-  "revision": 5,
+  "revision": 6,
   "binary": true,
   "content": {
     "format": "codefun-tile@2",
-    "id": "clock_murale",
+    "id": "wall_clock",
     "name": "Wall Clock",
     "source": {
       "file": "pipoya/tiles/[P]Random-Fireplace.png",
@@ -19,13 +19,13 @@
     "variants": 1,
     "usages": [
       {
-        "id": "clock_murale",
+        "id": "wall_clock",
         "name": "Wall Clock",
         "tags": [
           "indoor"
         ],
         "decor": {
-          "id": "clock_murale",
+          "id": "wall_clock",
           "orientation": "vertical",
           "tileCenter": {
             "x": 16,

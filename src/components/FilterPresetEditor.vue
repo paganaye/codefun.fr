@@ -80,7 +80,7 @@ function resetFromPreset(): void {
   name.value = preset?.name ?? 'New filter'
   ops.value = preset?.ops?.length
     ? cloneFilterOps(preset.ops)
-    : [{ type: 'adjust', hue: 0, contrast: 0, luminance: 0 }]
+    : [{ type: 'adjust', hue: 0, saturation: 0, contrast: 0, luminance: 0 }]
   const preview = preset?.preview
   if (preview?.asset && props.assets.some((asset) => asset.id === preview.asset)) {
     previewMode.value = 'asset'

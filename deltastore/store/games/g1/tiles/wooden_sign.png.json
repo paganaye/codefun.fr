@@ -1,9 +1,9 @@
 {
-  "revision": 4,
+  "revision": 5,
   "binary": true,
   "content": {
     "format": "codefun-tile@2",
-    "id": "sign_wood",
+    "id": "wooden_sign",
     "name": "Wooden Sign",
     "source": {
       "file": "pipoya/tiles/[P]1x1Wall-Decorations.png",
@@ -19,11 +19,11 @@
     "variants": 1,
     "usages": [
       {
-        "id": "sign_wood",
+        "id": "wooden_sign",
         "name": "Wooden Sign",
         "role": "wall-deco",
         "decor": {
-          "id": "sign_wood",
+          "id": "wooden_sign",
           "orientation": "vertical",
           "tileCenter": {
             "x": 16,

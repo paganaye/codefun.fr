@@ -204,6 +204,7 @@ function normalizeUsageFilter(value: unknown): UsageFilter | null {
   }
   if (
     entry.type === 'adjust' ||
+    entry.type === 'colorize' ||
     entry.type === 'replace_color' ||
     entry.type === 'pixelate' ||
     entry.type === 'rotate' ||

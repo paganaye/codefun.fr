@@ -1,9 +1,9 @@
 {
-  "revision": 4,
+  "revision": 5,
   "binary": true,
   "content": {
     "format": "codefun-tile@2",
-    "id": "gate_murale",
+    "id": "wall_grate",
     "name": "Grate",
     "source": {
       "file": "pipoya/tiles/[P]1x1Wall-Decorations.png",
@@ -19,11 +19,11 @@
     "variants": 1,
     "usages": [
       {
-        "id": "gate_murale",
+        "id": "wall_grate",
         "name": "Grate",
         "role": "wall-deco",
         "decor": {
-          "id": "gate_murale",
+          "id": "wall_grate",
           "orientation": "vertical",
           "tileCenter": {
             "x": 16,

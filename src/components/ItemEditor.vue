@@ -10,6 +10,7 @@ import UsageThumb from '@/components/UsageThumb.vue'
 import ListFilter from '@/components/ListFilter.vue'
 import ListEntry from '@/components/ListEntry.vue'
 import { editorIconPixels } from '@/composables/useEditorPreferences'
+import { useQueryFilters } from '@/composables/useQueryFilters'
 
 const props = defineProps<{
   gameId?: string
@@ -42,8 +43,10 @@ const inventoryDraft = ref('0')
 const inventorySaving = ref(false)
 const inventoryError = ref('')
 const inventoryInput = ref<HTMLInputElement | null>(null)
-const itemSearch = ref('')
-const itemCategory = ref('all')
+const {
+  q: itemSearch,
+  category: itemCategory,
+} = useQueryFilters('items', { q: '', category: 'all' })
 const selectedItemId = ref<string | null>(null)
 const listIconSize = computed(() => Math.round(editorIconPixels.value * 1.5))
 

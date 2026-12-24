@@ -7,12 +7,14 @@ export interface ReplaceColorMapping {
 }
 
 export type DitherFilterMode = 'bayer2' | 'bayer3' | 'bayer4' | 'nearest'
+export type FilterFlipMode = 'x' | 'y' | 'xy' | null
 
 export type FilterOp =
-  | { type: 'adjust'; hue: number; contrast: number; luminance: number }
+  | { type: 'adjust'; hue: number; saturation: number; contrast: number; luminance: number }
+  | { type: 'colorize'; hue: number; saturation: number; mix: number }
   | { type: 'replace_color'; mappings: ReplaceColorMapping[] }
   | { type: 'pixelate'; size: number }
-  | { type: 'rotate'; angle: number }
+  | { type: 'rotate'; angle: number; flip: FilterFlipMode }
   | { type: 'dither'; mode: DitherFilterMode }
 
 export interface FilterPreviewRef {
@@ -71,6 +73,7 @@ function applyPixelOp(data: ImageData, op: FilterOp): void {
   const pixels = data.data
   if (op.type === 'adjust') {
     const hueShift = Number.isFinite(op.hue) ? op.hue / 360 : 0
+    const saturationShift = Number.isFinite(op.saturation) ? op.saturation / 100 : 0
     const luminanceShift = Number.isFinite(op.luminance) ? op.luminance / 100 : 0
     const factor = (100 + (Number.isFinite(op.contrast) ? op.contrast : 0)) / 100
     for (let i = 0; i < pixels.length; i += 4) {
@@ -78,16 +81,13 @@ function applyPixelOp(data: ImageData, op: FilterOp): void {
       let r = pixels[i]!
       let g = pixels[i + 1]!
       let b = pixels[i + 2]!
-      if (hueShift) {
+      if (hueShift || saturationShift || luminanceShift) {
         const [h, s, l] = rgbToHsl(r, g, b)
-        const adjusted = hslToRgb((h + hueShift + 1) % 1, s, l)
-        r = adjusted[0]
-        g = adjusted[1]
-        b = adjusted[2]
-      }
-      if (luminanceShift) {
-        const [h, s, l] = rgbToHsl(r, g, b)
-        const adjusted = hslToRgb(h, s, Math.max(0, Math.min(1, l + luminanceShift)))
+        const adjusted = hslToRgb(
+          (h + hueShift + 1) % 1,
+          Math.max(0, Math.min(1, s + saturationShift)),
+          Math.max(0, Math.min(1, l + luminanceShift)),
+        )
         r = adjusted[0]
         g = adjusted[1]
         b = adjusted[2]
@@ -100,6 +100,24 @@ function applyPixelOp(data: ImageData, op: FilterOp): void {
       pixels[i] = clampChannel(r)
       pixels[i + 1] = clampChannel(g)
       pixels[i + 2] = clampChannel(b)
+    }
+    return
+  }
+  if (op.type === 'colorize') {
+    const hue = ((Number.isFinite(op.hue) ? op.hue : 0) % 360 + 360) % 360 / 360
+    const saturation = Math.max(0, Math.min(1, (Number.isFinite(op.saturation) ? op.saturation : 0) / 100))
+    const mix = Math.max(0, Math.min(1, (Number.isFinite(op.mix) ? op.mix : 0) / 100))
+    if (!mix) return
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i + 3] === 0) continue
+      const r = pixels[i]!
+      const g = pixels[i + 1]!
+      const b = pixels[i + 2]!
+      const [, , l] = rgbToHsl(r, g, b)
+      const tinted = hslToRgb(hue, saturation, l)
+      pixels[i] = clampChannel(r + (tinted[0] - r) * mix)
+      pixels[i + 1] = clampChannel(g + (tinted[1] - g) * mix)
+      pixels[i + 2] = clampChannel(b + (tinted[2] - b) * mix)
     }
     return
   }
@@ -159,7 +177,10 @@ function applyGeometryOp(data: ImageData, op: FilterOp): ImageData {
   const rawAngle = Number(op.angle)
   if (!Number.isFinite(rawAngle)) return data
   const angle = ((Math.round(rawAngle / 90) * 90) % 360 + 360) % 360
-  if (!angle) return data
+  const flip = op.flip === 'x' || op.flip === 'y' || op.flip === 'xy' ? op.flip : null
+  if (!angle && !flip) return data
+  const flipX = flip?.includes('x') === true
+  const flipY = flip?.includes('y') === true
   const radians = (angle * Math.PI) / 180
   const cos = Math.cos(radians)
   const sin = Math.sin(radians)
@@ -169,8 +190,10 @@ function applyGeometryOp(data: ImageData, op: FilterOp): ImageData {
   const cy = height / 2
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const dx = x + 0.5 - cx
-      const dy = y + 0.5 - cy
+      const targetX = flipX ? width - 1 - x : x
+      const targetY = flipY ? height - 1 - y : y
+      const dx = targetX + 0.5 - cx
+      const dy = targetY + 0.5 - cy
       const sx = dx * cos + dy * sin + cx
       const sy = -dx * sin + dy * cos + cy
       const sourceX = Math.floor(sx)
@@ -191,7 +214,7 @@ function applyGeometryOp(data: ImageData, op: FilterOp): ImageData {
 export function applyFilterOpsToImageData(source: ImageData, ops: FilterOp[]): ImageData {
   let current = new ImageData(new Uint8ClampedArray(source.data), source.width, source.height)
   for (const op of ops) {
-    if (op.type === 'adjust' || op.type === 'replace_color') {
+    if (op.type === 'adjust' || op.type === 'colorize' || op.type === 'replace_color') {
       applyPixelOp(current, op)
     } else {
       current = applyGeometryOp(current, op)

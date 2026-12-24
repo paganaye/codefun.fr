@@ -1,9 +1,9 @@
 {
-  "revision": 4,
+  "revision": 5,
   "binary": true,
   "content": {
     "format": "codefun-tile@2",
-    "id": "curtain_window_rouge",
+    "id": "red_curtain_window",
     "name": "Red Curtained Window",
     "source": {
       "file": "pipoya/tiles/[P]1x2Wall-Decorations-2.png",
@@ -19,11 +19,11 @@
     "variants": 1,
     "usages": [
       {
-        "id": "curtain_window_rouge",
+        "id": "red_curtain_window",
         "name": "Red Curtained Window",
         "role": "window",
         "decor": {
-          "id": "curtain_window_rouge",
+          "id": "red_curtain_window",
           "orientation": "vertical",
           "tileCenter": {
             "x": 16,

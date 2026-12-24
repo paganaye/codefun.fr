@@ -1,9 +1,9 @@
 {
-  "revision": 5,
+  "revision": 6,
   "binary": true,
   "content": {
     "format": "codefun-tile@2",
-    "id": "stairs_large",
+    "id": "wide_stairs",
     "name": "Wide Stairs",
     "source": {
       "file": "pipoya/tiles/[P]3Patch-Stairs-real.png",
@@ -19,14 +19,14 @@
     "variants": 3,
     "usages": [
       {
-        "id": "stairs_large",
+        "id": "wide_stairs",
         "name": "Wide Stairs",
         "tags": [
           "indoor",
           "outdoor"
         ],
         "decor": {
-          "id": "stairs_large",
+          "id": "wide_stairs",
           "orientation": "vertical",
           "tileCenter": {
             "x": 32,

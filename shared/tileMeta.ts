@@ -49,10 +49,21 @@ export function isFilterOp(value: unknown): boolean {
       return (
         typeof value.hue === 'number' &&
         Number.isFinite(value.hue) &&
+        typeof value.saturation === 'number' &&
+        Number.isFinite(value.saturation) &&
         typeof value.contrast === 'number' &&
         Number.isFinite(value.contrast) &&
         typeof value.luminance === 'number' &&
         Number.isFinite(value.luminance)
+      )
+    case 'colorize':
+      return (
+        typeof value.hue === 'number' &&
+        Number.isFinite(value.hue) &&
+        typeof value.saturation === 'number' &&
+        Number.isFinite(value.saturation) &&
+        typeof value.mix === 'number' &&
+        Number.isFinite(value.mix)
       )
     case 'replace_color':
       return (
@@ -79,7 +90,11 @@ export function isFilterOp(value: unknown): boolean {
         typeof value.angle === 'number' &&
         Number.isFinite(value.angle) &&
         Math.abs(value.angle) <= 360 &&
-        Math.round(value.angle / 90) * 90 === value.angle
+        Math.round(value.angle / 90) * 90 === value.angle &&
+        (value.flip === null ||
+          value.flip === 'x' ||
+          value.flip === 'y' ||
+          value.flip === 'xy')
       )
     case 'dither':
       return (

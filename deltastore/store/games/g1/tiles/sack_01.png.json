@@ -1,9 +1,9 @@
 {
-  "revision": 4,
+  "revision": 5,
   "binary": true,
   "content": {
     "format": "codefun-tile@2",
-    "id": "sackk_01",
+    "id": "sack_01",
     "name": "Sack Pile",
     "source": {
       "file": "pipoya/tiles/[P]Heaps-2.png",
@@ -19,11 +19,11 @@
     "variants": 5,
     "usages": [
       {
-        "id": "sackk_01",
+        "id": "sack_01",
         "name": "Sack Pile",
         "role": "fence-deco",
         "decor": {
-          "id": "sackk_01",
+          "id": "sack_01",
           "orientation": "vertical",
           "tileCenter": {
             "x": 16,

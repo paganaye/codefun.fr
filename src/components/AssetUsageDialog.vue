@@ -886,6 +886,10 @@ watch(
   overflow-y: auto;
   padding-right: 4px;
 }
+.usage-dialog-body > :deep(.accordion-section),
+.usage-dialog-body > .usage-add-row {
+  flex: 0 0 auto;
+}
 .usage-dialog-content {
   display: flex;
   flex: 1 1 auto;

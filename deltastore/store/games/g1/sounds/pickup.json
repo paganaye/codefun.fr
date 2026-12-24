@@ -1,0 +1,38 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-audio@1",
+    "id": "pickup",
+    "name": "Pickup",
+    "kind": "sound",
+    "source": {
+      "type": "zzfx",
+      "params": [
+        0.8,
+        0.02,
+        660,
+        0.002,
+        0.02,
+        0.12,
+        1,
+        1.2,
+        600,
+        0,
+        0,
+        0,
+        0,
+        0.05,
+        0,
+        0,
+        0,
+        0.8,
+        0.02,
+        0,
+        0
+      ]
+    },
+    "volume": 0.7,
+    "loop": false,
+    "license": "ZzFX"
+  }
+}

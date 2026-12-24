@@ -262,6 +262,50 @@
       },
       {
         "format": "codefun-tile@2",
+        "id": "barrel",
+        "name": "Banded Barrel",
+        "source": {
+          "file": "pipoya/tiles/[P]1x1Obstakeys.png",
+          "position": "case 3,6"
+        },
+        "footprint": [
+          1,
+          1
+        ],
+        "w": 32,
+        "h": 32,
+        "anim": 1,
+        "variants": 1,
+        "usages": [
+          {
+            "id": "barrel",
+            "name": "Banded Barrel",
+            "tags": [
+              "outdoor"
+            ],
+            "decor": {
+              "id": "barrel",
+              "orientation": "vertical",
+              "tileCenter": {
+                "x": 16,
+                "y": 16
+              },
+              "collision": {
+                "x1": 0,
+                "y1": 0,
+                "x2": 32,
+                "y2": 32
+              }
+            }
+          }
+        ],
+        "colors": {
+          "background": "#f0edeb",
+          "border": "#8a6e4c"
+        }
+      },
+      {
+        "format": "codefun-tile@2",
         "id": "barrel_01",
         "name": "Barrel",
         "source": {
@@ -1561,6 +1605,50 @@
       },
       {
         "format": "codefun-tile@2",
+        "id": "canopy_bed",
+        "name": "Canopy Bed",
+        "source": {
+          "file": "pipoya/tiles/[P]2x2-High-Obstakey.png",
+          "position": "case 6,0"
+        },
+        "footprint": [
+          2,
+          1
+        ],
+        "w": 64,
+        "h": 64,
+        "anim": 1,
+        "variants": 1,
+        "usages": [
+          {
+            "id": "canopy_bed",
+            "name": "Canopy Bed",
+            "tags": [
+              "indoor"
+            ],
+            "decor": {
+              "id": "canopy_bed",
+              "orientation": "vertical",
+              "tileCenter": {
+                "x": 32,
+                "y": 16
+              },
+              "collision": {
+                "x1": 0,
+                "y1": 0,
+                "x2": 64,
+                "y2": 32
+              }
+            }
+          }
+        ],
+        "colors": {
+          "background": "#f4ebe6",
+          "border": "#b15825"
+        }
+      },
+      {
+        "format": "codefun-tile@2",
         "id": "cauldron",
         "name": "Cauldron",
         "source": {
@@ -1733,6 +1821,50 @@
         "colors": {
           "background": "#f4f3e6",
           "border": "#ddd05f"
+        }
+      },
+      {
+        "format": "codefun-tile@2",
+        "id": "cheese_board",
+        "name": "Cheese Board",
+        "source": {
+          "file": "pipoya/tiles/[P]1x1Decorations.png",
+          "position": "case 5,4"
+        },
+        "footprint": [
+          1,
+          1
+        ],
+        "w": 32,
+        "h": 32,
+        "anim": 1,
+        "variants": 1,
+        "usages": [
+          {
+            "id": "cheese_board",
+            "name": "Cheese Board",
+            "tags": [
+              "indoor"
+            ],
+            "decor": {
+              "id": "cheese_board",
+              "orientation": "vertical",
+              "tileCenter": {
+                "x": 16,
+                "y": 16
+              },
+              "collision": {
+                "x1": 0,
+                "y1": 0,
+                "x2": 32,
+                "y2": 32
+              }
+            }
+          }
+        ],
+        "colors": {
+          "background": "#efeeeb",
+          "border": "#927f5a"
         }
       },
       {
@@ -1955,6 +2087,50 @@
       },
       {
         "format": "codefun-tile@2",
+        "id": "chopped_stump",
+        "name": "Stump and Axe",
+        "source": {
+          "file": "pipoya/tiles/[P]1x1Obstakeys.png",
+          "position": "case 3,5"
+        },
+        "footprint": [
+          1,
+          1
+        ],
+        "w": 32,
+        "h": 32,
+        "anim": 1,
+        "variants": 1,
+        "usages": [
+          {
+            "id": "chopped_stump",
+            "name": "Stump and Axe",
+            "tags": [
+              "outdoor"
+            ],
+            "decor": {
+              "id": "chopped_stump",
+              "orientation": "vertical",
+              "tileCenter": {
+                "x": 16,
+                "y": 16
+              },
+              "collision": {
+                "x1": 0,
+                "y1": 0,
+                "x2": 32,
+                "y2": 32
+              }
+            }
+          }
+        ],
+        "colors": {
+          "background": "#f1eeea",
+          "border": "#bea36a"
+        }
+      },
+      {
+        "format": "codefun-tile@2",
         "id": "clock",
         "name": "Clock",
         "source": {
@@ -2037,6 +2213,48 @@
         "colors": {
           "background": "#efeeeb",
           "border": "#927f59"
+        }
+      },
+      {
+        "format": "codefun-tile@2",
+        "id": "crossed_swords",
+        "name": "Crossed Swords",
+        "source": {
+          "file": "pipoya/tiles/[P]1x1Wall-Decorations.png",
+          "position": "case 4,2"
+        },
+        "footprint": [
+          1,
+          1
+        ],
+        "w": 32,
+        "h": 32,
+        "anim": 1,
+        "variants": 1,
+        "usages": [
+          {
+            "id": "crossed_swords",
+            "name": "Crossed Swords",
+            "role": "wall-deco",
+            "decor": {
+              "id": "crossed_swords",
+              "orientation": "vertical",
+              "tileCenter": {
+                "x": 16,
+                "y": 16
+              },
+              "collision": {
+                "x1": 0,
+                "y1": 0,
+                "x2": 32,
+                "y2": 32
+              }
+            }
+          }
+        ],
+        "colors": {
+          "background": "#f4f0e6",
+          "border": "#b18925"
         }
       },
       {
@@ -4036,6 +4254,50 @@
       },
       {
         "format": "codefun-tile@2",
+        "id": "flour_sack",
+        "name": "Flour Sack",
+        "source": {
+          "file": "pipoya/tiles/[P]1x1Obstakeys.png",
+          "position": "case 0,6"
+        },
+        "footprint": [
+          1,
+          1
+        ],
+        "w": 32,
+        "h": 32,
+        "anim": 1,
+        "variants": 1,
+        "usages": [
+          {
+            "id": "flour_sack",
+            "name": "Flour Sack",
+            "tags": [
+              "indoor"
+            ],
+            "decor": {
+              "id": "flour_sack",
+              "orientation": "vertical",
+              "tileCenter": {
+                "x": 16,
+                "y": 16
+              },
+              "collision": {
+                "x1": 0,
+                "y1": 0,
+                "x2": 32,
+                "y2": 32
+              }
+            }
+          }
+        ],
+        "colors": {
+          "background": "#efedeb",
+          "border": "#927765"
+        }
+      },
+      {
+        "format": "codefun-tile@2",
         "id": "flower_01",
         "name": "Flowers",
         "source": {
@@ -4079,6 +4341,50 @@
         "colors": {
           "background": "#f0f4e6",
           "border": "#89b125"
+        }
+      },
+      {
+        "format": "codefun-tile@2",
+        "id": "flower_pot",
+        "name": "Flower Pot",
+        "source": {
+          "file": "pipoya/tiles/[P]1x1Decorations.png",
+          "position": "case 3,4"
+        },
+        "footprint": [
+          1,
+          1
+        ],
+        "w": 32,
+        "h": 32,
+        "anim": 1,
+        "variants": 1,
+        "usages": [
+          {
+            "id": "flower_pot",
+            "name": "Flower Pot",
+            "tags": [
+              "indoor"
+            ],
+            "decor": {
+              "id": "flower_pot",
+              "orientation": "vertical",
+              "tileCenter": {
+                "x": 16,
+                "y": 16
+              },
+              "collision": {
+                "x1": 0,
+                "y1": 0,
+                "x2": 32,
+                "y2": 32
+              }
+            }
+          }
+        ],
+        "colors": {
+          "background": "#edf2e8",
+          "border": "#6ca631"
         }
       },
       {
@@ -5137,6 +5443,50 @@
       },
       {
         "format": "codefun-tile@2",
+        "id": "king_bed",
+        "name": "King Bed",
+        "source": {
+          "file": "pipoya/tiles/[P]2x2-High-Obstakey.png",
+          "position": "case 7,0"
+        },
+        "footprint": [
+          2,
+          1
+        ],
+        "w": 64,
+        "h": 64,
+        "anim": 1,
+        "variants": 1,
+        "usages": [
+          {
+            "id": "king_bed",
+            "name": "King Bed",
+            "tags": [
+              "indoor"
+            ],
+            "decor": {
+              "id": "king_bed",
+              "orientation": "vertical",
+              "tileCenter": {
+                "x": 32,
+                "y": 16
+              },
+              "collision": {
+                "x1": 0,
+                "y1": 0,
+                "x2": 64,
+                "y2": 32
+              }
+            }
+          }
+        ],
+        "colors": {
+          "background": "#f4e6e6",
+          "border": "#ca2b2b"
+        }
+      },
+      {
+        "format": "codefun-tile@2",
         "id": "knives",
         "name": "Knives",
         "source": {
@@ -5704,6 +6054,45 @@
         "colors": {
           "background": "#f1ece9",
           "border": "#ac6a40"
+        }
+      },
+      {
+        "format": "codefun-tile@2",
+        "id": "magic_circle",
+        "name": "Magic Cirkey",
+        "source": {
+          "file": "pipoya/tiles/[P]1x1Floor-Walkable-Decorations.png",
+          "position": "case 6,2"
+        },
+        "footprint": [
+          1,
+          1
+        ],
+        "w": 32,
+        "h": 32,
+        "anim": 1,
+        "variants": 1,
+        "usages": [
+          {
+            "id": "magic_circle",
+            "name": "Magic Cirkey",
+            "tags": [
+              "outdoor"
+            ],
+            "decor": {
+              "id": "magic_circle",
+              "orientation": "horizontal",
+              "tileCenter": {
+                "x": 16,
+                "y": 16
+              },
+              "collision": false
+            }
+          }
+        ],
+        "colors": {
+          "background": "#ededed",
+          "border": "#6b6b6b"
         }
       },
       {
@@ -7301,6 +7690,93 @@
       },
       {
         "format": "codefun-tile@2",
+        "id": "potted_plant",
+        "name": "Potted Plant",
+        "source": {
+          "file": "pipoya/tiles/[P]1x1Floor-Walkable-Decorations.png",
+          "position": "case 2,2"
+        },
+        "footprint": [
+          1,
+          1
+        ],
+        "w": 32,
+        "h": 32,
+        "anim": 1,
+        "variants": 1,
+        "usages": [
+          {
+            "id": "potted_plant",
+            "name": "Potted Plant",
+            "tags": [
+              "indoor",
+              "plant",
+              "potted"
+            ],
+            "decor": {
+              "id": "potted_plant",
+              "orientation": "horizontal",
+              "tileCenter": {
+                "x": 16,
+                "y": 16
+              },
+              "collision": false
+            }
+          }
+        ],
+        "colors": {
+          "background": "#edf1e9",
+          "border": "#659b3b"
+        }
+      },
+      {
+        "format": "codefun-tile@2",
+        "id": "potted_plant_2",
+        "name": "Plant Pot",
+        "source": {
+          "file": "pipoya/tiles/[P]1x1Decorations.png",
+          "position": "case 4,4"
+        },
+        "footprint": [
+          1,
+          1
+        ],
+        "w": 32,
+        "h": 32,
+        "anim": 1,
+        "variants": 1,
+        "usages": [
+          {
+            "id": "potted_plant_2",
+            "name": "Plant Pot",
+            "tags": [
+              "indoor",
+              "plant",
+              "potted"
+            ],
+            "decor": {
+              "id": "potted_plant_2",
+              "orientation": "vertical",
+              "tileCenter": {
+                "x": 16,
+                "y": 16
+              },
+              "collision": {
+                "x1": 0,
+                "y1": 0,
+                "x2": 32,
+                "y2": 32
+              }
+            }
+          }
+        ],
+        "colors": {
+          "background": "#efebeb",
+          "border": "#7e5858"
+        }
+      },
+      {
+        "format": "codefun-tile@2",
         "id": "pouch",
         "name": "Purse",
         "source": {
@@ -7550,6 +8026,48 @@
         "colors": {
           "background": "#f4e6e6",
           "border": "#b12525"
+        }
+      },
+      {
+        "format": "codefun-tile@2",
+        "id": "red_curtain_window",
+        "name": "Red Curtained Window",
+        "source": {
+          "file": "pipoya/tiles/[P]1x2Wall-Decorations-2.png",
+          "position": "case 13,0"
+        },
+        "footprint": [
+          1,
+          1
+        ],
+        "w": 32,
+        "h": 64,
+        "anim": 1,
+        "variants": 1,
+        "usages": [
+          {
+            "id": "red_curtain_window",
+            "name": "Red Curtained Window",
+            "role": "window",
+            "decor": {
+              "id": "red_curtain_window",
+              "orientation": "vertical",
+              "tileCenter": {
+                "x": 16,
+                "y": 16
+              },
+              "collision": {
+                "x1": 0,
+                "y1": 0,
+                "x2": 32,
+                "y2": 32
+              }
+            }
+          }
+        ],
+        "colors": {
+          "background": "#efeceb",
+          "border": "#835854"
         }
       },
       {
@@ -8024,6 +8542,50 @@
       },
       {
         "format": "codefun-tile@2",
+        "id": "rose_pot",
+        "name": "Pink Flower Pot",
+        "source": {
+          "file": "pipoya/tiles/[P]1x1Obstakeys.png",
+          "position": "case 7,0"
+        },
+        "footprint": [
+          1,
+          1
+        ],
+        "w": 32,
+        "h": 32,
+        "anim": 1,
+        "variants": 1,
+        "usages": [
+          {
+            "id": "rose_pot",
+            "name": "Pink Flower Pot",
+            "tags": [
+              "outdoor"
+            ],
+            "decor": {
+              "id": "rose_pot",
+              "orientation": "vertical",
+              "tileCenter": {
+                "x": 16,
+                "y": 16
+              },
+              "collision": {
+                "x1": 0,
+                "y1": 0,
+                "x2": 32,
+                "y2": 32
+              }
+            }
+          }
+        ],
+        "colors": {
+          "background": "#f1eaea",
+          "border": "#bc6162"
+        }
+      },
+      {
+        "format": "codefun-tile@2",
         "id": "round_shield",
         "name": "Round Shield",
         "source": {
@@ -8068,6 +8630,48 @@
       },
       {
         "format": "codefun-tile@2",
+        "id": "round_wall_shield",
+        "name": "Round Shield",
+        "source": {
+          "file": "pipoya/tiles/[P]1x1Wall-Decorations.png",
+          "position": "case 1,2"
+        },
+        "footprint": [
+          1,
+          1
+        ],
+        "w": 32,
+        "h": 32,
+        "anim": 1,
+        "variants": 3,
+        "usages": [
+          {
+            "id": "round_wall_shield",
+            "name": "Round Shield",
+            "role": "wall-deco",
+            "decor": {
+              "id": "round_wall_shield",
+              "orientation": "vertical",
+              "tileCenter": {
+                "x": 16,
+                "y": 16
+              },
+              "collision": {
+                "x1": 0,
+                "y1": 0,
+                "x2": 32,
+                "y2": 32
+              }
+            }
+          }
+        ],
+        "colors": {
+          "background": "#f1edea",
+          "border": "#936d43"
+        }
+      },
+      {
+        "format": "codefun-tile@2",
         "id": "sack",
         "name": "Sack",
         "source": {
@@ -8108,6 +8712,48 @@
         "colors": {
           "background": "#f4f2e6",
           "border": "#d9c44b"
+        }
+      },
+      {
+        "format": "codefun-tile@2",
+        "id": "sack_01",
+        "name": "Sack Pile",
+        "source": {
+          "file": "pipoya/tiles/[P]Heaps-2.png",
+          "position": "case 0,2"
+        },
+        "footprint": [
+          1,
+          1
+        ],
+        "w": 32,
+        "h": 64,
+        "anim": 1,
+        "variants": 5,
+        "usages": [
+          {
+            "id": "sack_01",
+            "name": "Sack Pile",
+            "role": "fence-deco",
+            "decor": {
+              "id": "sack_01",
+              "orientation": "vertical",
+              "tileCenter": {
+                "x": 16,
+                "y": 16
+              },
+              "collision": {
+                "x1": 0,
+                "y1": 0,
+                "x2": 32,
+                "y2": 32
+              }
+            }
+          }
+        ],
+        "colors": {
+          "background": "#efeceb",
+          "border": "#8a6960"
         }
       },
       {
@@ -9062,6 +9708,51 @@
       },
       {
         "format": "codefun-tile@2",
+        "id": "stair_runner",
+        "name": "Stair Runner",
+        "source": {
+          "file": "pipoya/tiles/[P]3Patch-Stairs.png",
+          "position": "case 0,0"
+        },
+        "footprint": [
+          1,
+          1
+        ],
+        "w": 32,
+        "h": 32,
+        "anim": 1,
+        "variants": 2,
+        "usages": [
+          {
+            "id": "stair_runner",
+            "name": "Stair Runner",
+            "tags": [
+              "indoor",
+              "outdoor"
+            ],
+            "decor": {
+              "id": "stair_runner",
+              "orientation": "vertical",
+              "tileCenter": {
+                "x": 16,
+                "y": 16
+              },
+              "collision": {
+                "x1": 0,
+                "y1": 0,
+                "x2": 32,
+                "y2": 32
+              }
+            }
+          }
+        ],
+        "colors": {
+          "background": "#f3f0e7",
+          "border": "#b18c25"
+        }
+      },
+      {
+        "format": "codefun-tile@2",
         "id": "stairs",
         "name": "Stairs",
         "source": {
@@ -9708,6 +10399,50 @@
         "colors": {
           "background": "#f4f0e7",
           "border": "#b18c25"
+        }
+      },
+      {
+        "format": "codefun-tile@2",
+        "id": "table_01",
+        "name": "Square Table",
+        "source": {
+          "file": "pipoya/tiles/[P]1x1Obstakeys.png",
+          "position": "case 2,2"
+        },
+        "footprint": [
+          1,
+          1
+        ],
+        "w": 32,
+        "h": 32,
+        "anim": 1,
+        "variants": 2,
+        "usages": [
+          {
+            "id": "table_01",
+            "name": "Square Table",
+            "tags": [
+              "indoor"
+            ],
+            "decor": {
+              "id": "table_01",
+              "orientation": "vertical",
+              "tileCenter": {
+                "x": 16,
+                "y": 16
+              },
+              "collision": {
+                "x1": 0,
+                "y1": 0,
+                "x2": 32,
+                "y2": 32
+              }
+            }
+          }
+        ],
+        "colors": {
+          "background": "#efe6f4",
+          "border": "#a554db"
         }
       },
       {
@@ -10868,6 +11603,92 @@
       },
       {
         "format": "codefun-tile@2",
+        "id": "wall_clock",
+        "name": "Wall Clock",
+        "source": {
+          "file": "pipoya/tiles/[P]Random-Fireplace.png",
+          "position": "case 2,0"
+        },
+        "footprint": [
+          1,
+          1
+        ],
+        "w": 32,
+        "h": 32,
+        "anim": 1,
+        "variants": 1,
+        "usages": [
+          {
+            "id": "wall_clock",
+            "name": "Wall Clock",
+            "tags": [
+              "indoor"
+            ],
+            "decor": {
+              "id": "wall_clock",
+              "orientation": "vertical",
+              "tileCenter": {
+                "x": 16,
+                "y": 16
+              },
+              "collision": {
+                "x1": 0,
+                "y1": 0,
+                "x2": 32,
+                "y2": 32
+              }
+            }
+          }
+        ],
+        "colors": {
+          "background": "#f0ebea",
+          "border": "#8c564a"
+        }
+      },
+      {
+        "format": "codefun-tile@2",
+        "id": "wall_grate",
+        "name": "Grate",
+        "source": {
+          "file": "pipoya/tiles/[P]1x1Wall-Decorations.png",
+          "position": "case 2,3"
+        },
+        "footprint": [
+          1,
+          1
+        ],
+        "w": 32,
+        "h": 32,
+        "anim": 1,
+        "variants": 1,
+        "usages": [
+          {
+            "id": "wall_grate",
+            "name": "Grate",
+            "role": "wall-deco",
+            "decor": {
+              "id": "wall_grate",
+              "orientation": "vertical",
+              "tileCenter": {
+                "x": 16,
+                "y": 16
+              },
+              "collision": {
+                "x1": 0,
+                "y1": 0,
+                "x2": 32,
+                "y2": 32
+              }
+            }
+          }
+        ],
+        "colors": {
+          "background": "#ededed",
+          "border": "#6b6b6b"
+        }
+      },
+      {
+        "format": "codefun-tile@2",
         "id": "wall_map",
         "name": "Wall Map",
         "source": {
@@ -10948,6 +11769,132 @@
         "colors": {
           "background": "#ededed",
           "border": "#6f6f6f"
+        }
+      },
+      {
+        "format": "codefun-tile@2",
+        "id": "wall_shelf",
+        "name": "Wall Shelf",
+        "source": {
+          "file": "pipoya/tiles/[P]1x2Wall-Decorations-2.png",
+          "position": "case 10,0"
+        },
+        "footprint": [
+          1,
+          1
+        ],
+        "w": 32,
+        "h": 64,
+        "anim": 1,
+        "variants": 1,
+        "usages": [
+          {
+            "id": "wall_shelf",
+            "name": "Wall Shelf",
+            "role": "wall-deco",
+            "decor": {
+              "id": "wall_shelf",
+              "orientation": "vertical",
+              "tileCenter": {
+                "x": 16,
+                "y": 16
+              },
+              "collision": {
+                "x1": 0,
+                "y1": 0,
+                "x2": 32,
+                "y2": 32
+              }
+            }
+          }
+        ],
+        "colors": {
+          "background": "#efeceb",
+          "border": "#7e5a58"
+        }
+      },
+      {
+        "format": "codefun-tile@2",
+        "id": "wall_sign",
+        "name": "Wall Sign",
+        "source": {
+          "file": "pipoya/tiles/[P]1x2Wall-Decorations-2.png",
+          "position": "case 3,0"
+        },
+        "footprint": [
+          1,
+          1
+        ],
+        "w": 32,
+        "h": 64,
+        "anim": 1,
+        "variants": 1,
+        "usages": [
+          {
+            "id": "wall_sign",
+            "name": "Wall Sign",
+            "role": "wall-deco",
+            "decor": {
+              "id": "wall_sign",
+              "orientation": "vertical",
+              "tileCenter": {
+                "x": 16,
+                "y": 16
+              },
+              "collision": {
+                "x1": 0,
+                "y1": 0,
+                "x2": 32,
+                "y2": 32
+              }
+            }
+          }
+        ],
+        "colors": {
+          "background": "#efedeb",
+          "border": "#b29a8a"
+        }
+      },
+      {
+        "format": "codefun-tile@2",
+        "id": "wall_sword",
+        "name": "Wall Sword",
+        "source": {
+          "file": "pipoya/tiles/[P]2x1Wall-Decorations.png",
+          "position": "case 0,0"
+        },
+        "footprint": [
+          1,
+          1
+        ],
+        "w": 64,
+        "h": 32,
+        "anim": 1,
+        "variants": 2,
+        "usages": [
+          {
+            "id": "wall_sword",
+            "name": "Wall Sword",
+            "role": "wall-deco",
+            "decor": {
+              "id": "wall_sword",
+              "orientation": "vertical",
+              "tileCenter": {
+                "x": 16,
+                "y": 16
+              },
+              "collision": {
+                "x1": 0,
+                "y1": 0,
+                "x2": 64,
+                "y2": 32
+              }
+            }
+          }
+        ],
+        "colors": {
+          "background": "#f4f2e6",
+          "border": "#b19a25"
         }
       },
       {
@@ -11128,6 +12075,51 @@
         "colors": {
           "background": "#f1f0e9",
           "border": "#a89c3d"
+        }
+      },
+      {
+        "format": "codefun-tile@2",
+        "id": "wide_stairs",
+        "name": "Wide Stairs",
+        "source": {
+          "file": "pipoya/tiles/[P]3Patch-Stairs-real.png",
+          "position": "case 0,0"
+        },
+        "footprint": [
+          2,
+          1
+        ],
+        "w": 64,
+        "h": 96,
+        "anim": 1,
+        "variants": 3,
+        "usages": [
+          {
+            "id": "wide_stairs",
+            "name": "Wide Stairs",
+            "tags": [
+              "indoor",
+              "outdoor"
+            ],
+            "decor": {
+              "id": "wide_stairs",
+              "orientation": "vertical",
+              "tileCenter": {
+                "x": 32,
+                "y": 16
+              },
+              "collision": {
+                "x1": 0,
+                "y1": 0,
+                "x2": 64,
+                "y2": 32
+              }
+            }
+          }
+        ],
+        "colors": {
+          "background": "#efeeeb",
+          "border": "#a59467"
         }
       },
       {
@@ -11386,6 +12378,48 @@
         "colors": {
           "background": "#efeeeb",
           "border": "#927f5a"
+        }
+      },
+      {
+        "format": "codefun-tile@2",
+        "id": "wooden_sign",
+        "name": "Wooden Sign",
+        "source": {
+          "file": "pipoya/tiles/[P]1x1Wall-Decorations.png",
+          "position": "case 7,1"
+        },
+        "footprint": [
+          1,
+          1
+        ],
+        "w": 32,
+        "h": 32,
+        "anim": 1,
+        "variants": 1,
+        "usages": [
+          {
+            "id": "wooden_sign",
+            "name": "Wooden Sign",
+            "role": "wall-deco",
+            "decor": {
+              "id": "wooden_sign",
+              "orientation": "vertical",
+              "tileCenter": {
+                "x": 16,
+                "y": 16
+              },
+              "collision": {
+                "x1": 0,
+                "y1": 0,
+                "x2": 32,
+                "y2": 32
+              }
+            }
+          }
+        ],
+        "colors": {
+          "background": "#efedeb",
+          "border": "#816956"
         }
       },
       {

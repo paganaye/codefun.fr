@@ -1,9 +1,9 @@
 {
-  "revision": 5,
+  "revision": 6,
   "binary": true,
   "content": {
     "format": "codefun-tile@2",
-    "id": "tonneau_cerkey",
+    "id": "barrel",
     "name": "Banded Barrel",
     "source": {
       "file": "pipoya/tiles/[P]1x1Obstakeys.png",
@@ -19,13 +19,13 @@
     "variants": 1,
     "usages": [
       {
-        "id": "tonneau_cerkey",
+        "id": "barrel",
         "name": "Banded Barrel",
         "tags": [
           "outdoor"
         ],
         "decor": {
-          "id": "tonneau_cerkey",
+          "id": "barrel",
           "orientation": "vertical",
           "tileCenter": {
             "x": 16,
