@@ -337,6 +337,8 @@ const props = defineProps<{
   ) => MapViewRenderer | null | Promise<MapViewRenderer | null>
   /** Déplace le jeu dans l’onglet Gameplay, ou le remet dans la page. */
   attachGameplay?: (host: HTMLElement | null) => void
+  /** Host for the lightweight map play session. */
+  attachMapPlayground?: (host: HTMLElement | null) => void
   /** Flush les sauvegardes runtime avant de figer une publication. */
   flushBeforePublish?: () => Promise<boolean>
   /** Aperçu de peinture courant, fourni par l’hôte du jeu. */
@@ -5830,6 +5832,22 @@ function setGameplayHost(element: unknown): void {
   })
 }
 
+let mapPlaygroundHostElement: HTMLElement | null = null
+function setMapPlaygroundHost(element: unknown): void {
+  const next = element instanceof HTMLElement ? element : null
+  if (next) {
+    if (next === mapPlaygroundHostElement) return
+    mapPlaygroundHostElement = next
+    props.attachMapPlayground?.(next)
+    return
+  }
+  if (!mapPlaygroundHostElement) return
+  mapPlaygroundHostElement = null
+  void nextTick(() => {
+    if (!mapPlaygroundHostElement) props.attachMapPlayground?.(null)
+  })
+}
+
 function removeFloatingTab(tabId: string): void {
   const index = floatingScriptTabs.findIndex((entry) => entry.tabId === tabId)
   if (index >= 0) floatingScriptTabs.splice(index, 1)
@@ -7004,11 +7022,13 @@ watch(
   (visible) => {
     if (visible) {
       if (gameplayHostElement) props.attachGameplay?.(gameplayHostElement)
+      if (mapPlaygroundHostElement) props.attachMapPlayground?.(mapPlaygroundHostElement)
       void nextTick(syncMapArea)
       attachActiveMapEditor()
       return
     }
     if (gameplayHostElement) props.attachGameplay?.(null)
+    if (mapPlaygroundHostElement) props.attachMapPlayground?.(null)
     closeCharacterLayerEditor()
     openPicker.value = null
     clonePickerLayer.value = null
@@ -7097,6 +7117,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('pointercancel', stopMapDocumentResize)
   mapDocumentResize = null
   props.attachGameplay?.(null)
+  props.attachMapPlayground?.(null)
   mapAreaObserver?.disconnect()
   document.documentElement.style.removeProperty('--map-area-top')
   document.documentElement.style.removeProperty('--map-area-left')
@@ -7691,7 +7712,7 @@ onBeforeUnmount(() => {
                                   >
                                     <div
                                       class="script-gameplay-host"
-                                      :ref="(element) => setGameplayHost(element)"
+                                      :ref="(element) => setMapPlaygroundHost(element)"
                                     />
                                   </div>
                                   <div

@@ -11,6 +11,7 @@ import { GameMap } from '@/game/GameMap'
 import { buildTiles3D, disposeTiles3D } from '@/game/render/three/tiles3d'
 import { createMapPreviewRenderer as createStandaloneMapPreviewRenderer } from '@/game/mapPreviewRenderer'
 import { createEditorOnlyGame } from '@/game/editorOnlyGame'
+import { MapTestSession } from '@/game/mapTestSession'
 import { DEBUG, EDIT_FLOORS, FLOOR_HEIGHT, TILE, WALL_WIDTH } from '@/AppConsts'
 import { createEditorGameProxy } from '@/game/editorGameProxy'
 import type { MapDocument } from '@/game/mapDocument'
@@ -195,6 +196,9 @@ const ideOpen = ref(false)
 const floating = ref(false)
 const gameplayHostAttached = ref(false)
 let gameplayHostElement: HTMLElement | null = null
+let mapPlaygroundHostElement: HTMLElement | null = null
+let mapPlaygroundSession: MapTestSession | null = null
+let mapPlaygroundToken = 0
 const ideMounted = ref(false)
 const codeTile = ref({ x: 0, y: 0 })
 const codeTileInfo = ref<TileInfo | null>(null)
@@ -690,8 +694,7 @@ const paintPreviewErase = ref(false)
 const roofGhostCells = ref<Array<{ x: number; y: number }>>([])
 
 function createMapPreviewRenderer(canvas: HTMLCanvasElement) {
-  if (!game) return null
-  return game.createMapPreviewRendererForMap(canvas, codeMap.value)
+  return createMapPreviewRendererForMap(canvas, codeMap.value)
 }
 
 async function createMapPreviewRendererForMap(
@@ -731,6 +734,58 @@ function attachGameplay(host: HTMLElement | null): void {
   if (!game) return
   game.setGameplayHost(host)
   if (!host) game.setIdeOpen(ideOpen.value)
+}
+
+function destroyMapPlayground(): void {
+  mapPlaygroundToken += 1
+  mapPlaygroundSession?.destroy()
+  mapPlaygroundSession = null
+}
+
+async function startMapPlayground(host: HTMLElement): Promise<void> {
+  const token = mapPlaygroundToken
+  const store = gameData.value
+  const document = editorDocument
+  if (!store || !document) return
+  const { grounds, decors } = document.map.collectTileIds()
+  const needed = [...new Set([...grounds, ...decors])]
+  await store.ensureTilesLoaded(needed)
+  if (
+    token !== mapPlaygroundToken ||
+    host !== mapPlaygroundHostElement ||
+    !headlessIde.value
+  ) return
+  try {
+    const session = await MapTestSession.create({
+      host,
+      map: document.map,
+      tiles: store.tiles,
+      start: document.getMapSpawn(),
+      subscribe: (listener) => document.subscribe(listener),
+    })
+    if (token !== mapPlaygroundToken || host !== mapPlaygroundHostElement) {
+      session.destroy()
+      return
+    }
+    mapPlaygroundSession = session
+    session.start()
+  } catch (error) {
+    console.error('[map-play] unable to start map session', error)
+  }
+}
+
+function attachMapPlayground(host: HTMLElement | null): void {
+  mapPlaygroundHostElement = host
+  destroyMapPlayground()
+  if (!headlessIde.value) {
+    if (game) {
+      game.setGameplayHost(host)
+      if (!host) game.setIdeOpen(ideOpen.value)
+    }
+    return
+  }
+  if (!host) return
+  void startMapPlayground(host)
 }
 
 function onDocumentFocusIn(event: FocusEvent): void {
@@ -2033,6 +2088,9 @@ async function ensureHeadlessMapEditor(route: IdeRoute): Promise<void> {
     loadTile({ x: spawn.x, y: spawn.y })
     loadPaintPalette()
   }
+  if (headlessIde.value && mapPlaygroundHostElement) {
+    attachMapPlayground(mapPlaygroundHostElement)
+  }
 }
 
 async function ensureGameRuntime(): Promise<void> {
@@ -2290,6 +2348,9 @@ async function onEditMap(map: string): Promise<void> {
     const spawn = document.getMapSpawn()
     loadTile({ x: spawn.x, y: spawn.y })
     loadPaintPalette()
+    if (headlessIde.value && mapPlaygroundHostElement) {
+      attachMapPlayground(mapPlaygroundHostElement)
+    }
     syncIdeState()
     syncLocationUrl()
     if (DEBUG.MAP_LOAD_TIME) {
@@ -4277,6 +4338,7 @@ onBeforeUnmount(() => {
     :create-map-preview-renderer="createMapPreviewRenderer"
     :create-map-preview-renderer-for-map="createMapPreviewRendererForMap"
     :attach-gameplay="attachGameplay"
+    :attach-map-playground="attachMapPlayground"
     :paint-preview-cells="paintPreviewCells"
     :paint-preview-erase="paintPreviewErase"
     :roof-ghost-cells="roofGhostCells"
