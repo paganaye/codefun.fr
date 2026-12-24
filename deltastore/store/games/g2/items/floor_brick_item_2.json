@@ -1,0 +1,13 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-item@1",
+    "id": "floor_brick_item_2",
+    "name": "Brick appearance",
+    "desc": "",
+    "icon": "floor_brick",
+    "category": "material",
+    "tags": [],
+    "price": 0
+  }
+}

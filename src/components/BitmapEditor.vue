@@ -27,7 +27,7 @@ import { BLOB47_ORDER, fenceMaskForVariant, fenceVariantForMask } from '@/game/a
 import { formatIconRef, parseIconRef } from '@/game/iconRef'
 import type { ItemDef, ItemFile } from '@/game/items'
 import { defaultCustomVarsFor, type CustomVarOption } from '@/game/customVars'
-import { collisionBoxes as boxesFromCollision, type Collision, type CollisionBox, type MapUsage } from '@/game/codefunPng'
+import { collisionBoxes as boxesFromCollision, type AssetUsage, type Collision, type CollisionBox, type MapUsage } from '@/game/codefunPng'
 import type { Orientation, TileCenter } from '@/game/anchor'
 import { composeAppearanceFrame } from '@/game/render/three/characterFrames'
 import type { NpcAppearance } from '@/game/npcs'
@@ -36,13 +36,15 @@ import TileThumb from '@/components/TileThumb.vue'
 import ItemFields from '@/components/ItemFields.vue'
 import CustomDataEditor from '@/components/CustomDataEditor.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import AssetUsageDialog from '@/components/AssetUsageDialog.vue'
+import UsageThumb from '@/components/UsageThumb.vue'
 import EditorToolbar from '@/components/EditorToolbar.vue'
 import EditorSaveAsDialog from '@/components/EditorSaveAsDialog.vue'
-import AddMenu, { type AddMenuItem } from '@/components/AddMenu.vue'
 import PaletteColorPanel from '@/components/PaletteColorPanel.vue'
 import { saveEditorDocument } from '@/components/editorSave'
 import { injectUiActive, isUiActive } from '@/components/uiActive'
 import { useEditorDocumentGuard } from '@/editor/editorDocuments'
+import { usageRenderOps } from '@/game/assetUsages'
 import { useGameData } from '@/game/gameDataContext'
 
 const props = withDefaults(
@@ -54,6 +56,8 @@ const props = withDefaults(
   gameId?: string
   /** Asset édité, pour retrouver les items liés. */
   assetId?: string
+  /** Proposed id for a brand new image. */
+  proposedId?: string
   /** Exclusion au sol par défaut de l'asset. */
   initialCollision?: Collision | null
   /** Exclusions propres aux variantes, parallèles à `variants`. */
@@ -86,6 +90,8 @@ const props = withDefaults(
   initialMapUsage?: boolean
   /** Usages map de l'image. */
   initialMapUsages?: MapUsage[]
+  /** Named usages declared by this image. */
+  initialUsages?: AssetUsage[]
   /** Famille de son de pas pour un sol marchable. */
   initialWalkSound?: string
   /** Coût de passage : pilote le pathfinding et la vitesse. */
@@ -141,6 +147,7 @@ const gameData = useGameData()
 const rootEl = ref<HTMLElement | null>(null)
 
 export interface BitmapSavePayload {
+  id?: string
   png: string
   collision: Collision
   /** Vide = toutes les variantes partagent `collision`. */
@@ -154,9 +161,10 @@ export interface BitmapSavePayload {
   role?: string
   autotile?: string
   mapUsages?: MapUsage[]
-  orientation: Orientation
-  tileCenter: TileCenter
-  tags: string[]
+  usages?: AssetUsage[]
+  orientation?: Orientation
+  tileCenter?: TileCenter
+  tags?: string[]
   category?: string
   custom?: Record<string, unknown>
   mapUsage?: boolean
@@ -164,7 +172,7 @@ export interface BitmapSavePayload {
   walkCost?: number
   fps?: number
   loop?: boolean
-  dither: DitherMode
+  dither?: DitherMode
   shadow?: { asset: string; w?: number; h?: number }
   shoreFoam?: string
   variantNames: string[]
@@ -306,21 +314,28 @@ const orientation = ref<Orientation>(
 const tileCenter = ref<TileCenter>({ x: TILE_SIZE / 2, y: TILE_SIZE / 2 })
 const tags = ref((props.initialTags ?? []).join(', '))
 const category = ref(props.initialCategory ?? '')
+function cloneJson<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
 const customData = ref<Record<string, unknown> | undefined>(
-  props.initialCustom ? structuredClone(props.initialCustom) : undefined,
+  props.initialCustom ? cloneJson(props.initialCustom) : undefined,
 )
-const mapUsages = ref<MapUsage[]>(
-  props.initialMapUsages?.length
-    ? props.initialMapUsages.map((usage) => ({ ...usage }))
-    : props.initialMapUsage === false
-      ? []
-      : [{ type: props.kind === 'ground' ? 'ground' : 'decor' }],
+const usages = ref<AssetUsage[]>(
+  props.initialUsages?.length
+    ? cloneJson(props.initialUsages)
+    : [],
 )
+const usageDialogOpen = ref(false)
+const usageDialogMode = ref<'new' | 'edit'>('new')
+const usageDialogDraft = ref<AssetUsage | null>(null)
+const usageDeleteTarget = ref<AssetUsage | null>(null)
+const itemDeleteTarget = ref<ItemDef | null>(null)
 const usedByItems = ref<ItemDef[]>([])
 const itemFile = ref<ItemFile | null>(null)
 const imageCustomVars = computed(() => gameData.value?.manifest?.customVars?.image ?? defaultCustomVarsFor('image'))
-const imageTagList = computed(() =>
-  tags.value.split(',').map((tag) => tag.trim()).filter(Boolean),
+const usageCustomDefinitions = computed(() => imageCustomVars.value)
+const imageCustomDefinitions = computed(() =>
+  imageCustomVars.value.filter((entry) => entry.name !== 'category' && entry.name !== 'tags'),
 )
 const itemCustomVars = computed(() => gameData.value?.manifest?.customVars?.item ?? defaultCustomVarsFor('item'))
 const itemRefOptions = computed<CustomVarOption[]>(() =>
@@ -329,186 +344,189 @@ const itemRefOptions = computed<CustomVarOption[]>(() =>
 const itemCharacterOptions = computed<CustomVarOption[]>(() =>
   (gameData.value?.npcs ?? []).map((entry) => ({ id: entry.id, name: entry.name || entry.id })),
 )
-type UsageSection = 'bitmap' | `map:${'ground' | 'decor'}` | `item:${string}` | ''
-const openSection = ref<UsageSection>('bitmap')
-const deleteItemTarget = ref<ItemDef | null>(null)
-let itemSaveTimer: ReturnType<typeof setTimeout> | undefined
-
-function onUsageToggle(section: UsageSection, event: Event): void {
-  const open = (event.currentTarget as HTMLDetailsElement).open
-  if (open) openSection.value = section
-  else if (openSection.value === section) openSection.value = ''
+function usageRenderFilterOps(usage: AssetUsage) {
+  return usageRenderOps(usage, gameData.value?.effects ?? [])
 }
 
-function hasMapUsage(kind: 'ground' | 'decor'): boolean {
-  return mapUsages.value.some((usage) => usage.type === kind)
+function usageSubtitle(usage: AssetUsage): string {
+  const parts: string[] = []
+  if (usage.category) parts.push(usage.category)
+  if (usage.tags?.length) parts.push(usage.tags.join(', '))
+  if (usage.filters?.length) {
+    parts.push(usage.filters
+      .map((filter) => {
+        if (!('preset' in filter)) return 'custom'
+        return gameData.value?.effects.find(
+          (effect) => effect.kind === 'filter' && effect.id === filter.preset,
+        )?.name ?? filter.preset
+      })
+      .join(' + '))
+  }
+  return parts.join(' · ')
 }
 
-function removeMapUsage(index: number): void {
-  mapUsages.value.splice(index, 1)
-  openSection.value = ''
+function allUsageIds(): Set<string> {
+  const ids = new Set<string>()
+  for (const tile of gameData.value?.getTileCatalog() ?? []) {
+    for (const usage of tile.usages ?? []) ids.add(usage.id)
+  }
+  for (const usage of usages.value) ids.add(usage.id)
+  return ids
 }
 
-function addMapUsage(kind: 'ground' | 'decor'): void {
-  if (!hasMapUsage(kind)) mapUsages.value.push({ type: kind })
-  openSection.value = `map:${kind}`
+function nextUsageId(): string {
+  const taken = allUsageIds()
+  if (props.assetId && !taken.has(props.assetId)) return props.assetId
+  if (props.proposedId && !taken.has(props.proposedId)) return props.proposedId
+  let index = 1
+  while (taken.has(`usage_${index}`)) index += 1
+  return `usage_${index}`
 }
 
-function itemVariant(item: ItemDef): number {
-  return parseIconRef(item.icon ?? item.id).variant
+function allUsageNames(): string[] {
+  const names = new Set<string>()
+  for (const tile of gameData.value?.getTileCatalog() ?? []) {
+    for (const usage of tile.usages ?? []) names.add(usage.name)
+  }
+  for (const usage of usages.value) names.add(usage.name)
+  return [...names]
 }
 
-async function loadUsedByItems(): Promise<void> {
-  if (!props.gameId || !props.assetId) {
-    usedByItems.value = []
+function nextUsageName(base: string): string {
+  const taken = new Set(allUsageNames())
+  const root = base.trim() || 'Appearance'
+  if (!taken.has(root)) return root
+  let index = 2
+  while (taken.has(`${root} ${index}`)) index += 1
+  return `${root} ${index}`
+}
+
+function newUsage(map: 'ground' | 'decor' | undefined, item = false): AssetUsage {
+  const id = nextUsageId()
+  const label = map === 'ground'
+    ? 'floor'
+    : map === 'decor'
+      ? 'decoration'
+      : item
+        ? 'item'
+        : 'appearance'
+  const usageName = nextUsageName(
+    `${name.value.trim() || props.initialName || 'Image'} ${label}`,
+  )
+  return {
+    id,
+    name: usageName,
+    ...(map ? { map } : {}),
+    ...(item ? { item: true } : {}),
+    ...(map === 'ground'
+      ? { orientation: 'horizontal' as const, collision: false }
+      : map === 'decor'
+        ? { orientation: 'vertical' as const, collision: false }
+        : {}),
+    dither: 'bayer2',
+  }
+}
+
+async function loadItemFile(): Promise<void> {
+  if (!props.gameId) {
     itemFile.value = null
     return
   }
-  const file = await gameData.value?.loadItemsCatalog() ?? null
-  itemFile.value = file
-  usedByItems.value = (file?.items ?? []).filter(
-    (item) => parseIconRef(item.icon ?? item.id).id === props.assetId,
-  )
+  itemFile.value = await gameData.value?.loadItemsCatalog() ?? null
 }
 
-function nextItemId(): string {
-  const file = itemFile.value
-  if (!file) return `${props.assetId || 'item'}_item`
-  const base = `${props.assetId || 'item'}_item`
-  let id = base
-  let index = 2
-  while (file.items.some((item) => item.id === id)) {
-    id = `${base}${index}`
-    index += 1
-  }
-  return id
+function openNewUsage(): void {
+  usageDialogMode.value = 'new'
+  usageDialogDraft.value = newUsage(undefined, false)
+  usageDialogOpen.value = true
 }
 
-async function addItemUsage(): Promise<void> {
-  const file = itemFile.value
-  if (!file || !props.assetId) return
-  const id = nextItemId()
-  const item: ItemDef = {
-    id,
-    name: `${name.value.trim() || props.assetId} item`,
-    desc: '',
-    category: 'material',
-    tags: [],
-    price: 0,
-    icon: formatIconRef(props.assetId, variant.value),
+function openUsage(usage: AssetUsage): void {
+  usageDialogMode.value = 'edit'
+  usageDialogDraft.value = cloneJson(usage)
+  usageDialogOpen.value = true
+}
+
+function closeUsageDialog(): void {
+  usageDialogOpen.value = false
+  usageDialogDraft.value = null
+}
+
+function onUsageDelete(): void {
+  const draft = usageDialogDraft.value
+  const existing = draft ? usages.value.find((entry) => entry.id === draft.id) : null
+  closeUsageDialog()
+  if (existing) askRemoveUsage(existing)
+}
+
+async function saveUsageItem(
+  item: ItemDef | null,
+  action: 'none' | 'create' | 'update' | 'delete',
+): Promise<boolean> {
+  if (!item || action === 'none' || !props.gameId) return true
+  if (action === 'delete') {
+    const deleted = await gameData.value?.deleteItem(item.id) ?? false
+    if (!deleted) return false
+    if (itemFile.value) {
+      itemFile.value.items = itemFile.value.items.filter((entry) => entry.id !== item.id)
+    }
+    return true
   }
   const saved = await gameData.value?.saveItem(item) ?? null
-  if (!saved) {
-    console.warn("[items] échec de la création de l'item", id)
+  if (!saved) return false
+  if (!itemFile.value) {
+    itemFile.value = { format: 'codefun-items@1', items: [] }
+  }
+  const index = itemFile.value.items.findIndex((entry) => entry.id === saved.id)
+  if (index >= 0) itemFile.value.items[index] = saved
+  else itemFile.value.items.push(saved)
+  return true
+}
+
+async function onUsageApply(result: {
+  usage: AssetUsage
+  item: ItemDef | null
+  itemAction: 'none' | 'create' | 'update' | 'delete'
+}): Promise<void> {
+  const savedItem = await saveUsageItem(result.item, result.itemAction)
+  if (!savedItem) {
+    console.warn('[usages] item save failed', result.item?.id)
     return
   }
-  file.items = [...file.items, saved]
-  itemFile.value = file
-  usedByItems.value = file.items.filter(
-    (entry) => parseIconRef(entry.icon ?? entry.id).id === props.assetId,
-  )
-  openSection.value = `item:${id}`
-}
-
-const usageAddItems = computed<AddMenuItem[]>(() => [
-  {
-    id: 'ground',
-    label: 'use as map floor',
-    iconPaths: ['M2 12h12M3 9h10M5 6h6'],
-    disabled: hasMapUsage('ground'),
-  },
-  {
-    id: 'decor',
-    label: 'use as map decoration',
-    iconPaths: ['M8 2 5 7h2v3H4v4h8v-4h-3V7h2L8 2Z'],
-    disabled: hasMapUsage('decor'),
-  },
-  {
-    id: 'item',
-    label: 'use as bag item',
-    iconPaths: ['M5 6h6l1 7H4zM6 6V5a2 2 0 0 1 4 0v1'],
-    disabled: !props.assetId || !itemFile.value,
-    ...(!props.assetId ? { title: 'Save the image before adding an item' } : {}),
-  },
-])
-
-function onUsageAddSelect(id: string): void {
-  if (id === 'ground' || id === 'decor') addMapUsage(id)
-  else if (id === 'item') void addItemUsage()
-}
-
-async function confirmDeleteItem(): Promise<void> {
-  const item = deleteItemTarget.value
-  const file = itemFile.value
-  if (!item || !file || !props.gameId) return
-  deleteItemTarget.value = null
-  pendingItemIds.delete(item.id)
-  const deleted = await gameData.value?.deleteItem(item.id) ?? false
-  if (!deleted) {
-    console.warn("[items] échec de la suppression de l'item", item.id)
-    return
+  const usage = result.usage
+  if (usage.item && result.item && result.itemAction !== 'delete') {
+    usage.itemId = result.item.id
   }
-  file.items = file.items.filter((entry) => entry.id !== item.id)
-  itemFile.value = file
-  usedByItems.value = file.items.filter(
-    (entry) => parseIconRef(entry.icon ?? entry.id).id === props.assetId,
-  )
-  if (openSection.value === `item:${item.id}`) openSection.value = ''
+  const index = usages.value.findIndex((entry) => entry.id === usage.id)
+  if (index >= 0) usages.value[index] = usage
+  else usages.value.push(usage)
+  closeUsageDialog()
+  markDirty()
 }
 
-const pendingItemIds = new Set<string>()
-
-function scheduleItemSave(item: ItemDef): void {
-  pendingItemIds.add(item.id)
-  clearTimeout(itemSaveTimer)
-  itemSaveTimer = setTimeout(() => void flushItemSave(), 450)
+function askRemoveUsage(usage: AssetUsage): void {
+  if (usage.itemId) usageDeleteTarget.value = usage
+  else usages.value = usages.value.filter((entry) => entry.id !== usage.id)
 }
 
-async function flushItemSave(): Promise<void> {
-  if (!itemFile.value || !props.gameId) return
-  const ids = [...pendingItemIds]
-  pendingItemIds.clear()
-  for (const id of ids) {
-    const item = itemFile.value.items.find((entry) => entry.id === id)
-    if (!item) continue
-    const saved = await gameData.value?.saveItem(item) ?? null
-    if (!saved) {
-      console.warn('[items] échec de la sauvegarde', id)
-      continue
+async function confirmRemoveUsage(): Promise<void> {
+  const usage = usageDeleteTarget.value
+  usageDeleteTarget.value = null
+  if (!usage) return
+  if (usage.itemId) {
+    const deleted = await gameData.value?.deleteItem(usage.itemId) ?? false
+    if (deleted && itemFile.value) {
+      itemFile.value.items = itemFile.value.items.filter((entry) => entry.id !== usage.itemId)
     }
-    if (pendingItemIds.has(id)) continue
-    const index = itemFile.value.items.findIndex((entry) => entry.id === id)
-    if (index >= 0) itemFile.value.items[index] = saved
   }
-  usedByItems.value = itemFile.value.items.filter(
-    (entry) => parseIconRef(entry.icon ?? entry.id).id === props.assetId,
-  )
-}
-
-function patchItem<K extends keyof ItemDef>(item: ItemDef, key: K, value: ItemDef[K]): void {
-  if (value === undefined) delete item[key]
-  else item[key] = value
-  scheduleItemSave(item)
-}
-
-function onBitmapItemField(item: ItemDef, key: keyof ItemDef, value: unknown): void {
-  patchItem(item, key, value as never)
-}
-
-function setItemVariant(item: ItemDef, variantNumber: number): void {
-  if (!props.assetId) return
-  patchItem(item, 'icon', formatIconRef(props.assetId, variantNumber))
-}
-
-function cycleItemVariant(item: ItemDef): void {
-  if (variantCount.value < 2) return
-  setItemVariant(item, (itemVariant(item) + 1) % variantCount.value)
+  usages.value = usages.value.filter((entry) => entry.id !== usage.id)
+  markDirty()
 }
 
 watch(
   () => [props.open, props.assetId, props.gameId] as const,
   ([open]) => {
-    if (open) void loadUsedByItems()
+    if (open) void loadItemFile()
   },
   { immediate: true },
 )
@@ -1994,8 +2012,8 @@ async function load(): Promise<void> {
     const cells: Frame[] = []
     for (let index = 0; index < count; index++) {
       const cell = cellAt(index)
-      // La palette est implicite : tout asset ouvert est quantifié avec tramage.
-      quantizeFrame(cell, dither.value)
+      // Image assets keep their source colors: rendering mode belongs to usages.
+      if (!props.showMetadata) quantizeFrame(cell, dither.value)
       cells.push(cell)
     }
     sheet.value = cells
@@ -2010,6 +2028,18 @@ async function load(): Promise<void> {
     animFrame.value = 0
     frame.value = cells[initialVariant * animCount.value]!
     name.value = props.initialName?.trim() || 'Decoration'
+    usages.value = props.initialUsages?.length
+      ? cloneJson(props.initialUsages)
+      : !props.assetId && props.proposedId
+        ? [{
+            id: props.proposedId,
+            name: name.value,
+            map: props.kind === 'ground' ? 'ground' as const : 'decor' as const,
+            orientation: props.kind === 'ground' ? 'horizontal' as const : 'vertical' as const,
+            collision: false,
+            dither: 'bayer2' as const,
+          }]
+        : []
     const inheritedCollision = props.initialCollision
       ? cloneCollision(props.initialCollision)
       : false
@@ -2259,6 +2289,26 @@ function onImageCustom(value: Record<string, unknown> | undefined): void {
 
 function buildSavePayload(nameOverride?: string): BitmapSavePayload {
   const trimmed = (nameOverride ?? name.value).trim().slice(0, 40) || 'Decoration'
+  if (props.showMetadata) {
+    const firstMapUsage = usages.value.find((usage) => usage.map)
+    return {
+      ...(!props.assetId && props.proposedId ? { id: props.proposedId } : {}),
+      png: sheetToPng(currentSheet(), opaque.value ? background.value : undefined),
+      collision: false,
+      variantCollisions: [],
+      name: trimmed,
+      width: cellW.value,
+      height: cellH.value,
+      variants: variantCount.value,
+      kind: firstMapUsage?.map ?? props.kind ?? 'decor',
+      usages: cloneJson(usages.value),
+      ...(customData.value && Object.keys(customData.value).length
+        ? { custom: { ...customData.value } }
+        : {}),
+      ...(animCount.value > 1 ? { fps: fps.value, loop: loop.value } : {}),
+      variantNames: variantNames.value,
+    }
+  }
   const sanitizedCollisions = opaque.value
     ? []
     : collisions.value.map((entry) => sanitizeCollision(entry))
@@ -2278,11 +2328,10 @@ function buildSavePayload(nameOverride?: string): BitmapSavePayload {
     width: cellW.value,
     height: cellH.value,
     variants: variantCount.value,
-    kind: mapUsages.value[0]?.type ?? (props.kind === 'ground' ? 'ground' : 'decor'),
+    kind: props.kind === 'ground' ? 'ground' : 'decor',
     ...(props.initialLayer ? { layer: props.initialLayer } : {}),
     ...(props.initialRole ? { role: props.initialRole } : {}),
     ...(props.autotile ? { autotile: props.autotile } : {}),
-    mapUsages: mapUsages.value.map((usage) => ({ ...usage })),
     orientation: orientation.value,
     tileCenter: {
       x: clamp(tileCenter.value.x, 0, cellW.value),
@@ -2298,11 +2347,8 @@ function buildSavePayload(nameOverride?: string): BitmapSavePayload {
     ...(customData.value && Object.keys(customData.value).length
       ? { custom: { ...customData.value } }
       : {}),
-    mapUsage: mapUsages.value.length > 0,
-    ...(hasMapUsage('ground') && walkSound.value ? { walkSound: walkSound.value } : {}),
-    ...(mapUsages.value.length
-      ? { walkCost: Math.min(1000, Math.max(1, Math.round(Number(walkCost.value) || 1))) }
-      : {}),
+    ...(walkSound.value ? { walkSound: walkSound.value } : {}),
+    walkCost: Math.min(1000, Math.max(1, Math.round(Number(walkCost.value) || 1))),
     ...(animCount.value > 1 ? { fps: fps.value, loop: loop.value } : {}),
     dither: dither.value,
     shadow: shadowAsset.value.trim()
@@ -2455,8 +2501,7 @@ const wallPreview = computed(
   () =>
     (props.showMapPlacement && mapPlacementOpen.value) ||
     wallFocused.value ||
-    wallHovered.value ||
-    (openSection.value === 'map:decor' && props.showCollision && !opaque.value),
+    wallHovered.value,
 )
 
 function onMapPlacementToggle(event: Event): void {
@@ -2473,7 +2518,7 @@ watch(
 /** Guides horizontale et verticale du centre de tuile. */
 const tileCenterGuidesVisible = computed(() => {
   if (props.showMapPlacement) return mapPlacementOpen.value
-  return openSection.value === 'map:ground' || openSection.value === 'map:decor'
+  return false
 })
 
 const tileCenterHorizontalGuide = computed(() => {
@@ -2638,7 +2683,7 @@ watch(
     tags.value,
     category.value,
     customData.value,
-    mapUsages.value,
+    usages.value,
     walkSound.value,
     walkCost.value,
     fps.value,
@@ -2999,6 +3044,22 @@ onBeforeUnmount(() => {
           <button type="button" class="grid-toggle" @click="showGrid = !showGrid">
             {{ showGrid ? 'Grid ✓' : 'Grid' }}
           </button>
+          <div class="vision-row vision-row--footer">
+            <button
+              v-for="mode in VISION_MODES"
+              :key="mode.id"
+              type="button"
+              class="vision-button"
+              :class="{ 'vision-button--active': vision === mode.id }"
+              :title="mode.title"
+              @pointerdown.prevent="pressVision(mode.id)"
+              @pointerup="releaseVision"
+              @pointerleave="releaseVision"
+              @pointercancel="releaseVision"
+            >
+              {{ mode.label }}
+            </button>
+          </div>
         </div>
 
         <details
@@ -3084,326 +3145,66 @@ onBeforeUnmount(() => {
           </div>
         </details>
 
-        <div v-if="showMetadata" class="meta-panel meta-panel--custom-data">
-          <CustomDataEditor
-            :model-value="customData ?? null"
-            :definitions="imageCustomVars"
-            :context="{ name, kind, layer: initialLayer, role: initialRole, orientation }"
-            :category="category"
-            :tags="imageTagList"
-            @update:model-value="onImageCustom"
-            @update:category="onImageCategory"
-            @update:tags="onImageTags"
-          />
+        <div v-if="showMetadata" class="meta-panel">
+          <strong class="meta-panel-title">Appearances</strong>
+          <div class="usage-list">
+            <button type="button" class="usage-new-button" @click="openNewUsage">
+              + New appearance...
+            </button>
+            <button
+              v-for="usage in usages"
+              :key="usage.id"
+              type="button"
+              class="usage-button"
+              @click="openUsage(usage)"
+            >
+              <UsageThumb
+                v-if="initialPng"
+                :url="initialPng"
+                :w="cellW"
+                :h="cellH"
+                :anim="animCount"
+                :variants="variantCount"
+                :variant="Math.min(variant, variantCount - 1)"
+                :size="40"
+                :ops="usageRenderFilterOps(usage)"
+              />
+              <span v-else class="usage-button-placeholder" />
+              <span class="usage-button-text">
+                <span class="usage-button-title">{{ usage.name }}</span>
+                <span v-if="usageSubtitle(usage)" class="usage-button-subtitle">
+                  {{ usageSubtitle(usage) }}
+                </span>
+                <span class="usage-button-types">
+                  <span v-if="usage.map === 'ground'" class="usage-type">Map floor</span>
+                  <span v-if="usage.map === 'decor'" class="usage-type">Map decoration</span>
+                  <span v-if="usage.item" class="usage-type">Bag item</span>
+                </span>
+              </span>
+            </button>
+          </div>
         </div>
 
-        <div v-if="showMetadata" class="meta-panel">
-          <div class="meta-panel-head">
-            <span class="meta-panel-title">Usages</span>
-            <AddMenu :items="usageAddItems" @select="onUsageAddSelect" />
-          </div>
+        <div v-if="showMetadata && animCount > 1" class="meta-panel meta-panel--custom-data">
+          <strong class="meta-panel-title">Animation</strong>
+          <label class="meta-field">
+            FPS
+            <input v-model.number="fps" type="number" min="1" max="30" />
+          </label>
+          <label class="meta-check">
+            <input v-model="loop" type="checkbox" />
+            Loop
+          </label>
+        </div>
 
-          <details
-            class="meta-section"
-            :open="openSection === 'bitmap'"
-            @toggle="onUsageToggle('bitmap', $event)"
-          >
-            <summary>
-              <span class="meta-section-icon">
-                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM2 10l3-3 3 3 2-2 4 4M10 6h.01" /></svg>
-              </span>
-              <span class="meta-section-labels">
-                <span class="meta-section-tag">BITMAP</span>
-                <span class="meta-section-title">Rendering and animation</span>
-              </span>
-            </summary>
-            <div class="meta-section-body">
-              <label class="meta-field">
-                Rendering
-                <select :value="dither" @change="changeDither(($event.target as HTMLSelectElement).value as DitherMode)">
-                  <option value="bayer2">Bayer 2×2</option>
-                  <option value="bayer3">Bayer 3×3</option>
-                  <option value="bayer4">Bayer 4×4</option>
-                  <option value="nearest">Nearest color</option>
-                  <option value="truecolor">True color</option>
-                </select>
-              </label>
-              <template v-if="animCount > 1">
-                <label class="meta-field">
-                  FPS
-                  <input v-model.number="fps" type="number" min="1" max="30" />
-                </label>
-                <label class="meta-check">
-                  <input v-model="loop" type="checkbox" />
-                  Loop
-                </label>
-              </template>
-              <div class="vision-row">
-                <button
-                  v-for="mode in VISION_MODES"
-                  :key="mode.id"
-                  type="button"
-                  class="vision-button"
-                  :class="{ 'vision-button--active': vision === mode.id }"
-                  :title="mode.title"
-                  @pointerdown.prevent="pressVision(mode.id)"
-                  @pointerup="releaseVision"
-                  @pointerleave="releaseVision"
-                  @pointercancel="releaseVision"
-                >
-                  {{ mode.label }}
-                </button>
-              </div>
-            </div>
-          </details>
-
-          <details
-            v-for="(usage, usageIndex) in mapUsages"
-            :key="usage.type"
-            class="meta-section"
-            :open="openSection === ('map:' + usage.type)"
-            @toggle="onUsageToggle(('map:' + usage.type) as UsageSection, $event)"
-          >
-            <summary>
-              <span class="meta-section-icon">
-                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h12v8H2zM2 8h12M6 5v3M10 8v5M6 11v2" /></svg>
-              </span>
-              <span class="meta-section-labels">
-                <span class="meta-section-tag">MAP</span>
-                <span class="meta-section-title">{{ usage.type === 'ground' ? 'Map Floor' : 'Map Decoration' }}</span>
-              </span>
-              <span class="meta-section-actions">
-                <button
-                  type="button"
-                  class="usage-remove"
-                  title="Remove map usage"
-                  aria-label="Remove map usage"
-                  @click.stop.prevent="removeMapUsage(usageIndex)"
-                >
-                  ×
-                </button>
-              </span>
-            </summary>
-            <div class="meta-section-body">
-              <template v-if="usage.type === 'ground'">
-                <label class="meta-field">
-                  Footstep sound
-                  <select v-model="walkSound">
-                    <option value="">None</option>
-                    <option value="dirt">Dirt</option>
-                    <option value="stone">Stone</option>
-                    <option value="water">Water</option>
-                    <option value="snow">Snow</option>
-                    <option value="wood">Wood</option>
-                  </select>
-                </label>
-              </template>
-              <template v-else>
-                <label class="meta-field">
-                  Orientation
-                  <select :value="orientation" @change="onOrientation">
-                    <option value="horizontal">Horizontal</option>
-                    <option value="vertical">Vertical</option>
-                  </select>
-                </label>
-                <label class="meta-field">
-                  Shadow (asset)
-                  <input v-model="shadowAsset" type="text" placeholder="shadow-soft" />
-                </label>
-                <div v-if="shadowAsset.trim()" class="meta-field meta-field--pair">
-                  <label>
-                    Width
-                    <input v-model.number="shadowWidth" type="number" min="0" />
-                  </label>
-                  <label>
-                    Height
-                    <input v-model.number="shadowHeight" type="number" min="0" />
-                  </label>
-                </div>
-                <label class="meta-field">
-                  Shore foam (asset)
-                  <input v-model="shoreFoam" type="text" placeholder="foam-soft" />
-                </label>
-              </template>
-              <label class="meta-field">
-                Path cost
-                <input v-model.number="walkCost" type="number" min="1" max="1000" step="1" />
-              </label>
-              <div class="meta-field meta-field--pair">
-                <label>
-                  Tile center X
-                  <input
-                    type="number"
-                    min="0"
-                    :max="cellW"
-                    step="0.5"
-                    :value="tileCenter.x"
-                    @input="onTileCenter('x', $event)"
-                  />
-                </label>
-                <label>
-                  Tile center Y
-                  <input
-                    type="number"
-                    min="0"
-                    :max="cellH"
-                    step="0.5"
-                    :value="tileCenter.y"
-                    @input="onTileCenter('y', $event)"
-                  />
-                </label>
-              </div>
-              <div
-                v-if="showCollision && !opaque"
-                class="wall-panel"
-                role="group"
-                aria-label="Collision"
-                @focusin="wallFocused = true"
-                @focusout="wallFocused = false"
-                @mouseenter="wallHovered = true"
-                @mouseleave="wallHovered = false"
-              >
-                <span class="wall-full">
-                  Ground collision
-                  <span
-                    v-if="collisionMode === 'advanced' && variantCount > 1"
-                    class="collision-variant"
-                  >
-                    V{{ variant + 1 }}
-                  </span>
-                </span>
-                <div class="collision-modes" role="radiogroup" aria-label="Ground collision">
-                  <button
-                    type="button"
-                    role="radio"
-                    :aria-checked="collisionMode === 'none'"
-                    :class="{ active: collisionMode === 'none' }"
-                    @click="setCollisionMode('none')"
-                  >
-                    None
-                  </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    :aria-checked="collisionMode === 'simple'"
-                    :class="{ active: collisionMode === 'simple' }"
-                    @click="setCollisionMode('simple')"
-                  >
-                    Simple
-                  </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    :aria-checked="collisionMode === 'advanced'"
-                    :class="{ active: collisionMode === 'advanced' }"
-                    @click="setCollisionMode('advanced')"
-                  >
-                    Advanced
-                  </button>
-                </div>
-                <template v-if="collisionMode !== 'none'">
-                  <div
-                    v-for="(box, boxIndex) in collisionBoxes"
-                    :key="boxIndex"
-                    class="wall-rect-row"
-                  >
-                    <span class="wall-rect-label">
-                      {{ collisionMode === 'advanced' && collisionBoxes.length > 1
-                        ? `Box ${boxIndex + 1}`
-                        : 'Exclusion zone' }}
-                    </span>
-                    <div class="wall-rect-fields">
-                      <label
-                        v-for="field in RECT_FIELDS"
-                        :key="field.key"
-                        class="wall-num"
-                        :title="field.title"
-                      >
-                        <span>{{ field.label }}</span>
-                        <input
-                          type="number"
-                          min="0"
-                          :max="field.index === 0 || field.index === 2 ? cellW : cellH"
-                          :value="[box.x, box.y, box.x + box.w, box.y + box.h][field.index]"
-                          @input="changeCollision(boxIndex, field.index, $event)"
-                        />
-                      </label>
-                    </div>
-                    <button
-                      v-if="collisionMode === 'advanced'"
-                      type="button"
-                      class="wall-remove"
-                      title="Remove this box"
-                      @click="removeCollisionBox(boxIndex)"
-                    >
-                      ×
-                    </button>
-                  </div>
-                  <div v-if="collisionMode === 'advanced'" class="wall-actions">
-                    <button type="button" class="wall-add" @click="addCollisionBox">
-                      + Add box
-                    </button>
-                  </div>
-                </template>
-              </div>
-            </div>
-          </details>
-
-          <details
-            v-for="item in usedByItems"
-            :key="item.id"
-            class="meta-section usage-section"
-            :open="openSection === ('item:' + item.id)"
-            @toggle="onUsageToggle(('item:' + item.id) as UsageSection, $event)"
-          >
-            <summary>
-              <button
-                v-if="initialPng"
-                type="button"
-                class="item-variant-button"
-                :title="variantCount > 1 ? 'Click to change the icon variant' : 'Item icon'"
-                @click.stop.prevent="cycleItemVariant(item)"
-              >
-                <TileThumb
-                  :url="initialPng"
-                  :w="cellW"
-                  :h="cellH"
-                  :anim="animCount"
-                  :variants="variantCount"
-                  :variant="itemVariant(item)"
-                  :size="32"
-                />
-              </button>
-              <span v-else class="meta-section-icon">
-                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 8h6l-1 6H6L5 8zM6 8V6a2 2 0 014 0v2" /></svg>
-              </span>
-              <span class="meta-section-labels">
-                <span class="meta-section-tag">{{ item.category ?? 'material' }}</span>
-                <span class="usage-summary-title">{{ item.name || item.id }}</span>
-              </span>
-              <span class="meta-section-actions">
-                <button
-                  type="button"
-                  class="usage-remove"
-                  title="Delete this item"
-                  aria-label="Delete this item"
-                  @click.stop.prevent="deleteItemTarget = item"
-                >
-                  ×
-                </button>
-              </span>
-            </summary>
-            <div class="meta-section-body usage-item-body">
-              <ItemFields
-                :item="item"
-                :custom-vars="itemCustomVars"
-                :item-options="itemRefOptions"
-                :character-options="itemCharacterOptions"
-                @change="(key, value) => onBitmapItemField(item, key, value)"
-              />
-            </div>
-          </details>
-          <p v-if="!usedByItems.length" class="usage-empty">Not used by an inventory item.</p>
+        <div v-if="showMetadata" class="meta-panel meta-panel--custom-data">
+          <strong class="meta-panel-title">Image custom data</strong>
+          <CustomDataEditor
+            :model-value="customData ?? null"
+            :definitions="imageCustomDefinitions"
+            :context="{ name }"
+            @update:model-value="onImageCustom"
+          />
         </div>
       </main>
 
@@ -3557,15 +3358,42 @@ onBeforeUnmount(() => {
 
   </div>
 
+  <AssetUsageDialog
+    :open="usageDialogOpen"
+    :usage="usageDialogDraft"
+    :existing-usage-ids="[...allUsageIds()]"
+    :existing-usage-names="allUsageNames().filter((item) => item !== usageDialogDraft?.name)"
+    :image-id="assetId ?? ''"
+    :image-name="name"
+    :image-width="cellW"
+    :image-height="cellH"
+    :variant-count="variantCount"
+    :variant="variant"
+    :custom-definitions="usageCustomDefinitions"
+    :effects="gameData?.effects ?? []"
+    :items="itemFile?.items ?? []"
+    :item-custom-vars="itemCustomVars"
+    :item-ref-options="itemRefOptions"
+    :item-character-options="itemCharacterOptions"
+    :item-ids="(itemFile?.items ?? []).map((entry) => entry.id)"
+    :can-create-item="Boolean(assetId)"
+    :can-delete="usageDialogMode === 'edit'"
+    @cancel="closeUsageDialog"
+    @delete="onUsageDelete"
+    @apply="onUsageApply"
+  />
+
   <ConfirmDialog
-    :open="Boolean(deleteItemTarget)"
-    title="Delete item?"
-    :message="deleteItemTarget ? `The item “${deleteItemTarget.name || deleteItemTarget.id}” will be permanently deleted.` : ''"
+    :open="Boolean(usageDeleteTarget)"
+    title="Delete appearance"
+    :message="usageDeleteTarget
+      ? `The appearance “${usageDeleteTarget.name}” and its linked item will be permanently deleted.`
+      : ''"
     confirm-label="Delete"
     cancel-label="Cancel"
     danger
-    @confirm="confirmDeleteItem"
-    @cancel="deleteItemTarget = null"
+    @confirm="confirmRemoveUsage"
+    @cancel="usageDeleteTarget = null"
   />
 
   <EditorSaveAsDialog
@@ -4490,6 +4318,106 @@ onBeforeUnmount(() => {
 .usage-empty {
   margin: 0;
 }
+
+.usage-row {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.usage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.usage-list .usage-button {
+  width: 100%;
+  flex: 0 0 auto;
+}
+
+.usage-new-button {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px dashed var(--ed-border-accent);
+  border-radius: 4px;
+  background: var(--ed-surface-0);
+  color: var(--ed-accent);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.usage-new-button:hover {
+  background: var(--ed-surface-2);
+}
+
+.usage-button {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border: 1px solid var(--ed-border);
+  border-radius: 4px;
+  background: var(--ed-surface-0);
+  color: var(--ed-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.usage-button:hover {
+  border-color: var(--ed-accent);
+  background: var(--ed-surface-2);
+}
+
+.usage-button-placeholder {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: 3px;
+  background: var(--ed-surface-3);
+}
+
+.usage-button-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.usage-button-title {
+  overflow: hidden;
+  color: var(--ed-accent);
+  font-size: calc(11px * var(--editor-text-scale, 1));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.usage-button-subtitle {
+  overflow: hidden;
+  color: var(--ed-text-muted);
+  font-size: calc(10px * var(--editor-text-scale, 1));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.usage-button-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 1px;
+}
+
+.usage-type {
+  padding: 0 4px;
+  border: 1px solid var(--ed-border);
+  border-radius: 3px;
+  color: var(--ed-text-muted);
+  font-size: calc(9px * var(--editor-text-scale, 1));
+}
 .usage-section > summary > .tile-thumb {
   width: 34px;
   height: 34px;
@@ -4920,6 +4848,12 @@ onBeforeUnmount(() => {
   width: min(62vh, 520px, 100%);
 }
 
+.vision-row--footer {
+  width: auto;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
 .vision-button {
   padding: 3px 7px;
   border: 1px solid var(--ed-border-soft);
@@ -4941,10 +4875,11 @@ onBeforeUnmount(() => {
 
 .stage-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 12px;
-  width: min(520px, 100%);
+  width: min(760px, 100%);
   color: var(--ed-text-faint);
   font-size: calc(10px * var(--editor-text-scale, 1)); font-family: ui-monospace, monospace;
 }

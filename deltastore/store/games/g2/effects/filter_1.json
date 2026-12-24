@@ -1,5 +1,5 @@
 {
-  "revision": 1,
+  "revision": 12,
   "content": {
     "format": "codefun-effect@1",
     "id": "filter_1",
@@ -9,8 +9,8 @@
     "ops": [
       {
         "type": "adjust",
-        "hue": 0,
-        "contrast": 0,
+        "hue": 43,
+        "contrast": 16,
         "luminance": 0
       },
       {
@@ -25,11 +25,10 @@
             "to": "#8c6e03"
           }
         ]
-      },
-      {
-        "type": "pixelate",
-        "size": 3
       }
-    ]
+    ],
+    "preview": {
+      "asset": "apples"
+    }
   }
 }

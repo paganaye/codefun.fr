@@ -1007,7 +1007,7 @@ async function handleApi(
         return sendJson(res, 200, { audio: saved })
       }
       const removed = await audio.remove(id, kind, assetId)
-      if (!removed) return sendJson(res, 404, { error: 'zzfx sound not found' })
+      if (!removed) return sendJson(res, 404, { error: 'audio not found' })
       return sendJson(res, 200, { removed: true })
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return methodNotAllowed(res, 'GET, HEAD, PUT, DELETE')

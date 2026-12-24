@@ -1984,20 +1984,18 @@ export class GameAssetStore {
     }
     return [...metas.values()]
       .map((meta) => {
-        const mapUsages = Array.isArray(meta.mapUsages) ? meta.mapUsages : []
+        const usages = Array.isArray(meta.usages) ? meta.usages : []
+        const mapUsage = usages.find((usage) => usage.map)
         return {
           id: meta.id,
           name: meta.name,
-          kind: mapUsages[0]?.type === 'ground' ? 'ground' : 'decor',
-          mapUsages,
-          solid: metaBlocks(meta),
+          kind: mapUsage?.map === 'ground' ? 'ground' : 'decor',
+          usages,
+          solid: usages.some((usage) => usage.map && metaBlocks(usage)),
           w: meta.w,
           h: meta.h,
           anim: meta.anim,
           variants: meta.variants,
-          autotile: meta.autotile,
-          role: meta.role,
-          mapUsage: meta.mapUsage,
           colors: meta.colors,
         }
       })
@@ -2044,9 +2042,6 @@ export class GameAssetStore {
   async write(id, assetId, meta, png) {
     if (!isValidId(assetId)) throw new ValidationError('invalid asset id')
     if (!isTileMeta(meta, assetId)) throw new ValidationError('invalid Codefun metadata')
-    if (!Array.isArray(meta.mapUsages)) {
-      throw new ValidationError('invalid asset usages')
-    }
     if (png.toString('latin1', 1, 4) !== 'PNG') throw new ValidationError('invalid PNG')
 
     const delta = this.store.deltaStore
@@ -2061,13 +2056,14 @@ export class GameAssetStore {
     }
     await invalidateAssetCatalogs(this.store)
 
-    const mapUsages = storedMeta.mapUsages
+    const usages = Array.isArray(storedMeta.usages) ? storedMeta.usages : []
+    const mapUsage = usages.find((usage) => usage.map)
     return {
       id: storedMeta.id,
       name: storedMeta.name,
-      kind: mapUsages[0]?.type === 'ground' ? 'ground' : 'decor',
-      mapUsages,
-      solid: metaBlocks(storedMeta),
+      kind: mapUsage?.map === 'ground' ? 'ground' : 'decor',
+      usages,
+      solid: usages.some((usage) => usage.map && metaBlocks(usage)),
       colors: storedMeta.colors,
     }
   }
@@ -2111,6 +2107,8 @@ function isImageColors(value) {
 
 /** Métadonnées valides d'un asset du jeu (fichier `.json` à côté du PNG). */
 function isTileMeta(meta, id) {
+  const usages = meta && Array.isArray(meta.usages) ? meta.usages : []
+  const usageIds = new Set()
   return (
     meta &&
     typeof meta === 'object' &&
@@ -2122,9 +2120,7 @@ function isTileMeta(meta, id) {
     typeof meta.h === 'number' &&
     typeof meta.anim === 'number' &&
     typeof meta.variants === 'number' &&
-    (meta.walkCost === undefined ||
-      (typeof meta.walkCost === 'number' && meta.walkCost >= 1 && meta.walkCost <= 1000)) &&
-    isCollision(meta.collision) &&
+    (meta.collision === undefined || isCollision(meta.collision)) &&
     (meta.variantCollisions === undefined ||
       (Array.isArray(meta.variantCollisions) &&
         meta.variantCollisions.length > 0 &&
@@ -2133,8 +2129,104 @@ function isTileMeta(meta, id) {
     (meta.orientation === undefined ||
       meta.orientation === 'horizontal' ||
       meta.orientation === 'vertical') &&
-    (meta.colors === undefined || isImageColors(meta.colors))
+    (meta.colors === undefined || isImageColors(meta.colors)) &&
+    (meta.usages === undefined || Array.isArray(meta.usages)) &&
+    usages.every((usage) => {
+      if (!isAssetUsage(usage)) return false
+      if (usageIds.has(usage.id)) return false
+      usageIds.add(usage.id)
+      return true
+    })
   )
+}
+
+function isAssetUsage(usage) {
+  if (!usage || typeof usage !== 'object' || Array.isArray(usage)) return false
+  if (!isValidId(usage.id) || typeof usage.name !== 'string' || !usage.name.trim()) return false
+  const hasMap = usage.map === 'ground' || usage.map === 'decor'
+  if (usage.map !== undefined && !hasMap) return false
+  const hasItem = usage.item === true
+  if (usage.item !== undefined && typeof usage.item !== 'boolean') return false
+  if (!hasMap && !hasItem) return false
+  if (hasItem && !isValidId(usage.itemId)) return false
+  if (
+    usage.itemId !== undefined &&
+    (typeof usage.itemId !== 'string' || !isValidId(usage.itemId))
+  ) {
+    return false
+  }
+  if (usage.filters !== undefined) {
+    if (!Array.isArray(usage.filters)) return false
+    for (const filter of usage.filters) {
+      if (!filter || typeof filter !== 'object' || Array.isArray(filter)) return false
+      if (typeof filter.preset === 'string') {
+        if (!isValidId(filter.preset)) return false
+      } else if (Array.isArray(filter.ops)) {
+        if (!filter.ops.length || !filter.ops.every(isFilterOp)) return false
+      } else {
+        return false
+      }
+    }
+  }
+  if (usage.category !== undefined && typeof usage.category !== 'string') return false
+  if (usage.tags !== undefined) {
+    if (!Array.isArray(usage.tags) || !usage.tags.every((tag) => typeof tag === 'string')) {
+      return false
+    }
+  }
+  if (
+    usage.dither !== undefined &&
+    usage.dither !== 'bayer2' &&
+    usage.dither !== 'bayer3' &&
+    usage.dither !== 'bayer4' &&
+    usage.dither !== 'nearest' &&
+    usage.dither !== 'truecolor'
+  ) {
+    return false
+  }
+  if (!hasMap) return true
+  if (usage.collision !== undefined && !isCollision(usage.collision)) return false
+  if (
+    usage.variantCollisions !== undefined &&
+    (!Array.isArray(usage.variantCollisions) ||
+      !usage.variantCollisions.length ||
+      !usage.variantCollisions.every(isCollision))
+  ) {
+    return false
+  }
+  if (
+    usage.orientation !== undefined &&
+    usage.orientation !== 'horizontal' &&
+    usage.orientation !== 'vertical'
+  ) {
+    return false
+  }
+  if (
+    usage.walkCost !== undefined &&
+    (typeof usage.walkCost !== 'number' || usage.walkCost < 1 || usage.walkCost > 1000)
+  ) {
+    return false
+  }
+  if (
+    usage.tileCenter !== undefined &&
+    (!usage.tileCenter ||
+      typeof usage.tileCenter !== 'object' ||
+      Array.isArray(usage.tileCenter) ||
+      typeof usage.tileCenter.x !== 'number' ||
+      typeof usage.tileCenter.y !== 'number')
+  ) {
+    return false
+  }
+  if (
+    usage.shadow !== undefined &&
+    (!usage.shadow ||
+      typeof usage.shadow !== 'object' ||
+      Array.isArray(usage.shadow) ||
+      typeof usage.shadow.asset !== 'string')
+  ) {
+    return false
+  }
+  return true
 }
 
 
@@ -2566,19 +2658,38 @@ export class GameAudioStore {
     if (!AUDIO_KINDS.has(kind)) throw new ValidationError('invalid audio type')
     if (!isValidId(assetId)) throw new ValidationError('invalid audio id')
     const delta = this.store.deltaStore
-    const jsonPath = `games/${id}/${audioDirName(kind)}/${assetId}.json`
-    let existing
+    const dir = `games/${id}/${audioDirName(kind)}`
+    const jsonPath = `${dir}/${assetId}.json`
     try {
-      existing = (await delta.getJson(jsonPath)).content
-    } catch (error) {
-      if (error.code === 'not_found' || error.code === 'invalid_json' || error.code === 'invalid_json_envelope') {
-        return false
+      const existing = (await delta.getJson(jsonPath)).content
+      if (existing?.source?.type === 'zzfx' || existing?.source?.type === 'zzfx-sequence') {
+        await delta.deleteJson(jsonPath)
+        await invalidateAudioCatalogs(this.store)
+        return true
       }
-      throw error
+    } catch (error) {
+      if (error.code !== 'not_found' && error.code !== 'invalid_json' && error.code !== 'invalid_json_envelope') {
+        throw error
+      }
     }
-    if (existing?.source?.type !== 'zzfx' && existing?.source?.type !== 'zzfx-sequence') return false
-    await delta.deleteJson(jsonPath)
-    await invalidateAudioCatalogs(this.store)
-    return true
+    for (const extension of ['mp3', 'ogg', 'wav', 'm4a', 'mid']) {
+      const candidate = `${dir}/${assetId}.${extension}`
+      if (!(await delta.exists(candidate))) continue
+      try {
+        const meta = (await delta.getJson(`${candidate}.json`)).content
+        if (
+          isAudioMeta(meta, assetId, kind) &&
+          (meta.source.type === 'file' || meta.source.type === 'midi') &&
+          meta.source.file === `${assetId}.${extension}`
+        ) {
+          await delta.deleteFile(candidate)
+          await invalidateAudioCatalogs(this.store)
+          return true
+        }
+      } catch {
+        // Ignore invalid companions and try the next extension.
+      }
+    }
+    return false
   }
 }

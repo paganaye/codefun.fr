@@ -1,0 +1,17 @@
+{
+  "revision": 1,
+  "binary": true,
+  "content": {
+    "format": "codefun-audio@1",
+    "id": "music_6",
+    "name": "midis_3 off",
+    "kind": "music",
+    "source": {
+      "type": "midi",
+      "file": "music_6.mid"
+    },
+    "volume": 1,
+    "loop": false,
+    "license": "Uploaded"
+  }
+}

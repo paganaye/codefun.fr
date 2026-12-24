@@ -1,10 +1,10 @@
 {
-  "revision": 56,
+  "revision": 76,
   "content": {
     "format": "codefun-map@5",
     "game": "g2",
     "id": "m2",
-    "version": 316,
+    "version": 336,
     "name": "Flower Glade",
     "size": {
       "x": 30,
@@ -660,7 +660,7 @@
         "ground": "grass_01"
       },
       "20,6,0": {
-        "ground": "sand_01",
+        "ground": "grass_01",
         "decor": "tree_01"
       },
       "21,6,0": {
@@ -1598,26 +1598,22 @@
         "ground": "grass_01"
       },
       "1,15,0": {
-        "ground": "sand_01",
+        "ground": "grass_01",
         "npc": {
           "char": "char2"
         }
       },
       "2,15,0": {
-        "ground": "sand_01",
-        "surface": "overlay_water7@1"
+        "ground": "grass_01"
       },
       "3,15,0": {
-        "ground": "grass_01",
-        "surface": "overlay_water7@2"
+        "ground": "grass_01"
       },
       "4,15,0": {
-        "ground": "grass_01",
-        "surface": "overlay_water7@2"
+        "ground": "grass_01"
       },
       "5,15,0": {
-        "ground": "grass_01",
-        "surface": "overlay_water7@3"
+        "ground": "grass_01"
       },
       "6,15,0": {
         "ground": "grass_01"
@@ -1713,26 +1709,19 @@
         "ground": "grass_01"
       },
       "1,16,0": {
-        "ground": "sand_01"
+        "ground": "grass_01"
       },
       "2,16,0": {
-        "ground": "sand_01",
-        "surface": "overlay_dirt1",
-        "npc": {
-          "char": "char2"
-        }
+        "ground": "grass_01"
       },
       "3,16,0": {
-        "ground": "sand_01",
-        "surface": "path_01@1"
+        "ground": "grass_01"
       },
       "4,16,0": {
-        "ground": "sand_01",
-        "surface": "path_01@17"
+        "ground": "grass_01"
       },
       "5,16,0": {
-        "ground": "floor_stone@1",
-        "surface": "overlay_dirt1@20"
+        "ground": "grass_01"
       },
       "6,16,0": {
         "ground": "grass_01"
@@ -1820,28 +1809,22 @@
         "ground": "grass_01"
       },
       "1,17,0": {
-        "ground": "grass_01",
-        "surface": "path_01@21"
+        "ground": "grass_01"
       },
       "2,17,0": {
-        "ground": "sand_01",
-        "surface": "path_01@23"
+        "ground": "grass_01"
       },
       "3,17,0": {
-        "ground": "sand_01",
-        "surface": "overlay_dirt3"
+        "ground": "grass_01"
       },
       "4,17,0": {
-        "ground": "sand_01",
-        "surface": "path_01@12"
+        "ground": "grass_01"
       },
       "5,17,0": {
-        "ground": "floor_stone@1",
-        "surface": "overlay_dirt1@12"
+        "ground": "grass_01"
       },
       "6,17,0": {
-        "ground": "grass_01",
-        "surface": "path_01"
+        "ground": "grass_01"
       },
       "7,17,0": {
         "ground": "grass_01",
@@ -1927,23 +1910,19 @@
         "ground": "grass_01"
       },
       "1,18,0": {
-        "ground": "grass_01",
-        "surface": "path_01@5"
+        "ground": "grass_01"
       },
       "2,18,0": {
-        "ground": "grass_01",
-        "surface": "path_01@7"
+        "ground": "grass_01"
       },
       "3,18,0": {
-        "ground": "sand_01"
+        "ground": "grass_01"
       },
       "4,18,0": {
-        "ground": "sand_01",
-        "surface": "path_01@12"
+        "ground": "grass_01"
       },
       "5,18,0": {
-        "ground": "floor_stone@1",
-        "surface": "overlay_dirt1@4"
+        "ground": "grass_01"
       },
       "6,18,0": {
         "ground": "grass_01",
@@ -2036,12 +2015,10 @@
         "ground": "grass_01"
       },
       "4,19,0": {
-        "ground": "grass_01",
-        "surface": "path_01@4"
+        "ground": "grass_01"
       },
       "5,19,0": {
         "ground": "grass_01",
-        "surface": "overlay_water7",
         "decor": "tree_01@2"
       },
       "6,19,0": {
@@ -2137,24 +2114,19 @@
         "ground": "grass_01"
       },
       "2,20,0": {
-        "ground": "grass_01",
-        "surface": "overlay_dirt3@1"
+        "ground": "grass_01"
       },
       "3,20,0": {
-        "ground": "grass_01",
-        "surface": "overlay_dirt3@2"
+        "ground": "grass_01"
       },
       "4,20,0": {
-        "ground": "grass_01",
-        "surface": "overlay_dirt3@2"
+        "ground": "grass_01"
       },
       "5,20,0": {
-        "ground": "grass_01",
-        "surface": "overlay_dirt3@2"
+        "ground": "grass_01"
       },
       "6,20,0": {
-        "ground": "grass_01",
-        "surface": "overlay_dirt3@3"
+        "ground": "grass_01"
       },
       "7,20,0": {
         "ground": "grass_01"

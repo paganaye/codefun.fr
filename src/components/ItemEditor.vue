@@ -6,7 +6,7 @@ import { nextItemId, type ItemDef, type ItemFile, type ItemStack } from '@/game/
 import { defaultCustomVarsFor } from '@/game/customVars'
 import { parseIconRef, type IconAsset } from '@/game/iconRef'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
-import TileThumb from '@/components/TileThumb.vue'
+import UsageThumb from '@/components/UsageThumb.vue'
 import ListFilter from '@/components/ListFilter.vue'
 import ListEntry from '@/components/ListEntry.vue'
 import { editorIconPixels } from '@/composables/useEditorPreferences'
@@ -257,7 +257,7 @@ onMounted(async () => {
           @delete="deleteTarget = item"
         >
           <template #icon>
-            <TileThumb
+            <UsageThumb
               v-if="iconAssetFor(item)"
               :url="iconAssetFor(item)!.url"
               :w="iconAssetFor(item)!.w"
@@ -266,6 +266,7 @@ onMounted(async () => {
               :variants="iconAssetFor(item)!.variants"
               :variant="iconVariantFor(item)"
               :size="listIconSize"
+              :ops="iconAssetFor(item)!.ops ?? []"
             />
             <span v-else>?</span>
           </template>

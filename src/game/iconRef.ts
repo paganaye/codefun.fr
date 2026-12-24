@@ -1,4 +1,5 @@
 import type { ImageColors } from './imageColors'
+import type { FilterOp } from './imageFilters'
 
 /** Référence d'icône sérialisée : `asset` ou `asset@variant`. */
 export interface IconRef {
@@ -19,6 +20,8 @@ export interface IconAsset {
   iconVariants: number[]
   /** Couleurs UI précalculées pour la vignette. */
   colors?: ImageColors
+  /** Image filter operations of the source usage. */
+  ops?: FilterOp[]
 }
 
 export function parseIconRef(value: string): IconRef {

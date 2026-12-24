@@ -1,7 +1,9 @@
 import type { DitherMode } from '@/bitmap/quantize'
-import { normalizeTileMeta, tileBlocks, type Collision, type CodefunTileMeta, type MapUsage } from './codefunPng'
+import { normalizeTileMeta, tileBlocks, type AssetUsage, type Collision, type CodefunTileMeta, type MapUsage } from './codefunPng'
 import { resolveAnchor, resolveOrientation, type AssetAnchor, type Orientation, type TileCenter } from './anchor'
 import type { ImageColors } from './imageColors'
+import type { GameEffectAsset } from './api'
+import { buildUsageIndex, usageTile } from './assetUsages'
 
 export interface TileFrame {
   x: number
@@ -136,6 +138,108 @@ export async function loadCodefunTiles(
   }
 }
 
+/**
+ * Loads the pixels of an image once, then registers every requested usage as
+ * its own runtime tile. Usage ids are the only tile ids used by maps and items.
+ */
+export async function loadCodefunUsageTiles(
+  baseUrl: string,
+  images: CodefunTileMeta[],
+  ids: Iterable<string>,
+  effects: GameEffectAsset[],
+  resolveUrl: (url: string) => string = (url) => url,
+): Promise<CodefunTiles> {
+  const index = buildUsageIndex(images)
+  const wanted = new Set(ids)
+  const imageCache = new Map<string, {
+    image: ImageBitmap
+    shadowImage?: ImageBitmap
+    blob: Blob
+  }>()
+  const loadImage = async (imageId: string): Promise<{ image: ImageBitmap; blob: Blob }> => {
+    const name = encodeURIComponent(imageId)
+    const response = await fetch(resolveUrl(`${baseUrl}/tiles/${name}.png`), { cache: 'no-store' })
+    if (!response.ok) throw new Error(`${response.status} ${name}.png`)
+    const blob = await response.blob()
+    return { image: await createImageBitmap(blob), blob }
+  }
+  const loadShadow = async (imageId: string): Promise<ImageBitmap | undefined> => {
+    const name = encodeURIComponent(imageId)
+    const response = await fetch(resolveUrl(`${baseUrl}/tiles/${name}.shadow.png`), { cache: 'no-store' })
+    if (!response.ok) return undefined
+    try {
+      return createImageBitmap(await response.blob())
+    } catch {
+      return undefined
+    }
+  }
+  const sources: Array<{
+    image: CodefunTileMeta
+    meta: CodefunTileMeta
+    usageId: string
+    imageId: string
+  }> = []
+  for (const id of wanted) {
+    const entry = index.get(id)
+    if (!entry) continue
+    sources.push({
+      image: entry.image,
+      meta: usageTile(entry, effects),
+      usageId: id,
+      imageId: entry.image.id,
+    })
+  }
+  const imageIds = [...new Set(sources.map((entry) => entry.imageId))]
+  await Promise.all(imageIds.map(async (imageId) => {
+    try {
+      const loaded = await loadImage(imageId)
+      const imageMeta = sources.find((entry) => entry.imageId === imageId)!.image
+      const shadowImage = imageMeta.hasShadow === true ? await loadShadow(imageId) : undefined
+      imageCache.set(imageId, { ...loaded, shadowImage })
+    } catch {
+      // Missing image: its usages stay unloaded.
+    }
+  }))
+
+  const tiles = new Map<string, CodefunTile>()
+  const groundIds: string[] = []
+  const decorIds: string[] = []
+  for (const source of sources) {
+    const cached = imageCache.get(source.imageId)
+    if (!cached) continue
+    const meta = source.meta
+    const cells: TileFrame[] = []
+    const frames: TileFrame[] = []
+    for (let variant = 0; variant < meta.variants; variant++) {
+      frames.push(frame(0, variant, meta.w, meta.h))
+      for (let index = 0; index < meta.anim; index++) {
+        cells.push(frame(index, variant, meta.w, meta.h))
+      }
+    }
+    const tile: CodefunTile = {
+      meta,
+      image: cached.image,
+      frames,
+      cells,
+      solid: tileBlocks(meta),
+      kind: meta.kind === 'ground' ? 'ground' : 'decor',
+      orientation: resolveOrientation(meta),
+      anchor: resolveAnchor(meta),
+      blob: cached.blob,
+      shadowImage: cached.shadowImage,
+    }
+    tiles.set(source.usageId, tile)
+    ;(tile.kind === 'ground' ? groundIds : decorIds).push(source.usageId)
+  }
+  return {
+    tiles,
+    has: (id) => tiles.has(id),
+    get: (id) => tiles.get(id),
+    groundIds,
+    decorIds,
+  }
+}
+
 /** Complete tile metadata, without its pixels loaded. */
 export interface GameTileInfo {
   id: string
@@ -161,7 +265,8 @@ export interface GameTileInfo {
   category?: string
   custom?: Record<string, unknown>
   mapUsage?: boolean
-  mapUsages?: MapUsage[]
+  /** Named usages declared by the image. */
+  usages?: AssetUsage[]
   walkSound?: string
   walkCost?: number
   shadow?: { asset: string; w?: number; h?: number }
@@ -172,35 +277,54 @@ export interface GameTileInfo {
 
 /** Builds a catalog entry from metadata only. */
 export function gameTileInfoFromMeta(meta: CodefunTileMeta, url: string): GameTileInfo {
+  const usages = meta.usages ?? []
+  const firstUsage = usages.find((usage) => usage.map)
+  const anchorSource = {
+    orientation: firstUsage?.orientation ?? meta.orientation,
+    tileCenter: firstUsage?.tileCenter ?? meta.tileCenter,
+    kind: firstUsage?.map ?? meta.kind,
+    role: firstUsage?.role ?? meta.role,
+  }
+  const tags = usages.length
+    ? [...new Set(usages.flatMap((usage) => usage.tags ?? []))]
+    : meta.tags
+  const category = usages.find((usage) => usage.category)?.category ?? meta.category
   return {
     id: meta.id,
     name: meta.name,
-    kind: meta.kind === 'ground' ? 'ground' : 'decor',
+    kind: (firstUsage?.map ?? meta.kind) === 'ground' ? 'ground' : 'decor',
     w: meta.w,
     h: meta.h,
     anim: Math.max(1, meta.anim),
     variants: Math.max(1, meta.variants),
     fps: meta.fps,
     loop: meta.loop,
-    dither: meta.dither,
-    solid: tileBlocks(meta),
-    collision: meta.collision,
-    variantCollisions: meta.variantCollisions,
-    tileCenter: meta.tileCenter,
-    anchorVector: resolveAnchor(meta),
-    orientation: resolveOrientation(meta),
-    layer: meta.layer,
-    autotile: meta.autotile,
-    role: meta.role,
-    tags: meta.tags,
-    category: meta.category,
+    dither: firstUsage?.dither ?? meta.dither,
+    solid: usages.length
+      ? usages.some((usage) => usage.map && tileBlocks({
+          ...meta,
+          collision: usage.collision ?? false,
+          variantCollisions: usage.variantCollisions,
+          variants: meta.variants,
+        }))
+      : tileBlocks(meta),
+    collision: firstUsage?.collision ?? meta.collision ?? false,
+    variantCollisions: firstUsage?.variantCollisions ?? meta.variantCollisions,
+    tileCenter: firstUsage?.tileCenter ?? meta.tileCenter,
+    anchorVector: resolveAnchor(anchorSource),
+    orientation: resolveOrientation(anchorSource),
+    layer: firstUsage?.layer ?? meta.layer,
+    autotile: firstUsage?.autotile ?? meta.autotile,
+    role: firstUsage?.role ?? meta.role,
+    tags,
+    category,
     custom: meta.custom,
     mapUsage: meta.mapUsage,
-    mapUsages: meta.mapUsages,
-    walkSound: meta.walkSound,
-    walkCost: meta.walkCost,
-    shadow: meta.shadow,
-    shoreFoam: meta.shoreFoam,
+    usages: usages.length ? usages : undefined,
+    walkSound: firstUsage?.walkSound ?? meta.walkSound,
+    walkCost: firstUsage?.walkCost ?? meta.walkCost,
+    shadow: firstUsage?.shadow ?? meta.shadow,
+    shoreFoam: firstUsage?.shoreFoam ?? meta.shoreFoam,
     colors: meta.colors,
     url,
   }

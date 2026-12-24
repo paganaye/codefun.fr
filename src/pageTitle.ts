@@ -53,6 +53,9 @@ export function idePageTitle(
   if (route.screen === 'map') {
     return `Map - ${options.mapName || route.mapId} - ${gameName}`
   }
+  if (route.screen === 'image') {
+    return `${options.documentName || route.assetId} - Image - ${gameName}`
+  }
   if (route.screen === 'effect') {
     const name = options.documentName || route.effectId
     return options.documentKind

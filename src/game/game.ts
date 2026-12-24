@@ -58,8 +58,9 @@ import {
 } from './codefunTiles'
 import {
   type Collision,
+  type AssetUsage,
   type CodefunTileMeta,
-  type MapUsage,
+  type UsageDitherMode,
 } from './codefunPng'
 import { type AssetAnchor, type Orientation, type TileCenter } from './anchor'
 import type { DitherMode } from '@/bitmap/quantize'
@@ -324,6 +325,8 @@ export interface GameHandle {
   registerGameEffect(effect: GameEffectAsset): void
   /** Retire du calque d'effets un effet supprimé de l'éditeur. */
   unregisterGameEffect(id: string): void
+  /** Rebuilds usage textures after a filter preset changes. */
+  refreshUsageFilters(): Promise<void>
   /** Items du jeu avec leur icône résolue, pour l'autocomplétion des scripts. */
   getScriptItems(): Array<{
     id: string
@@ -346,8 +349,12 @@ export interface GameHandle {
   getGameAssets(): GameAsset[]
   /** Identifiant libre pour un nouvel asset. */
   nextAssetId(kind: GameAssetKind): string
+  /** Identifiant libre pour une nouvelle image, distinct de ses usages. */
+  nextImageId(kind: GameAssetKind): string
   /** Crée un asset du jeu : PNG et JSON écrits dans le jeu. */
   createGameAsset(input: {
+    /** Proposed id for a new image. Reused for the first usage when possible. */
+    id?: string
     name: string
     png: string
     kind: GameAssetKind
@@ -367,7 +374,7 @@ export interface GameHandle {
     category?: string
     custom?: Record<string, unknown>
     mapUsage?: boolean
-    mapUsages?: MapUsage[]
+    usages?: AssetUsage[]
     orientation?: Orientation
     tileCenter?: TileCenter | null
     walkSound?: string
@@ -397,7 +404,7 @@ export interface GameHandle {
       category?: string
       custom?: Record<string, unknown>
       mapUsage?: boolean
-      mapUsages?: MapUsage[]
+      usages?: AssetUsage[]
       orientation?: Orientation
       tileCenter?: TileCenter | null
       walkSound?: string
@@ -672,7 +679,10 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   }
   const scriptRunner = new ScriptRunner()
   scriptRunner.setProgram(program)
-  const assets = { icons: { ...engineIcons(gameId), ...gameData.icons } }
+  for (const [id, url] of Object.entries(engineIcons(gameId))) {
+    if (!gameData.icons[id]) gameData.icons[id] = url
+  }
+  const assets = { icons: gameData.icons }
   setItems(gameData.items)
   // Les stades de pousse et décors finaux peuvent ne pas être dans la carte
   // source : on les charge avant de pouvoir planter.
@@ -6753,6 +6763,10 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     unregisterGameEffect(id) {
       screenEffects.unregisterGameEffect(id)
     },
+    async refreshUsageFilters() {
+      await gameData.refreshUsageFilters()
+      await refreshGameTiles()
+    },
     getScriptItems() {
       return gameData.items.map((item) => ({
         id: item.id,
@@ -6929,50 +6943,59 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     nextAssetId(kind): string {
       return map.nextAssetId(kind, tiles.tiles.keys())
     },
+    nextImageId(kind): string {
+      return gameData.nextImageId(kind)
+    },
     async createGameAsset(input): Promise<GameAsset | null> {
-      const id = map.nextAssetId(input.kind, tiles.tiles.keys())
+      const requestedId = input.id?.trim()
+      const id = requestedId && !gameData.assetIdTaken(requestedId) && !tiles.tiles.has(requestedId)
+        ? requestedId
+        : gameData.nextImageId(input.kind)
       const width = input.width ?? TILE
       const height = input.height ?? TILE
-      const nextKind = input.mapUsages?.[0]?.type ?? input.kind
-      const variantCollisions =
-        nextKind === 'ground' || !input.variantCollisions?.length
-          ? undefined
-          : input.variantCollisions
+      const usageDither: UsageDitherMode | undefined =
+        input.dither === 'bayer2' || input.dither === 'bayer3' ||
+        input.dither === 'bayer4' || input.dither === 'nearest' ||
+        input.dither === 'truecolor'
+          ? input.dither
+          : undefined
+      const sourceUsages = input.usages?.length
+        ? structuredClone(input.usages)
+        : [{
+            id,
+            name: input.name.trim().slice(0, 40) || id,
+            map: input.kind ?? 'decor',
+            collision: input.kind === 'ground' ? false : input.collision ?? false,
+            ...(input.variantCollisions?.length
+              ? { variantCollisions: input.variantCollisions }
+              : {}),
+            ...(input.orientation ? { orientation: input.orientation } : {}),
+            ...(input.tileCenter ? { tileCenter: input.tileCenter } : {}),
+            ...(input.layer ? { layer: input.layer } : {}),
+            ...(input.role ? { role: input.role } : {}),
+            ...(input.autotile ? { autotile: input.autotile } : {}),
+            ...(input.walkSound ? { walkSound: input.walkSound } : {}),
+            ...(input.walkCost !== undefined ? { walkCost: input.walkCost } : {}),
+            ...(input.shadow ? { shadow: input.shadow } : {}),
+            ...(input.shoreFoam ? { shoreFoam: input.shoreFoam } : {}),
+            ...(input.tags?.length ? { tags: input.tags } : {}),
+            ...(input.category ? { category: input.category } : {}),
+            ...(usageDither ? { dither: usageDither } : {}),
+          }]
+      sourceUsages[0]!.id = id
       const meta: CodefunTileMeta = {
         format: 'codefun-tile@1',
         id,
         name: input.name.trim().slice(0, 40) || id,
-        kind: nextKind,
-        ...(input.layer ? { layer: input.layer } : {}),
-        ...(input.role ? { role: input.role } : {}),
-        ...(input.autotile ? { autotile: input.autotile } : {}),
-        collision: nextKind === 'ground' ? false : input.collision ?? false,
-        ...(variantCollisions ? { variantCollisions } : {}),
-        orientation:
-          input.orientation ??
-          (nextKind === 'ground' ? 'horizontal' : 'vertical'),
-        ...(input.mapUsages ? { mapUsages: input.mapUsages } : {}),
-        ...(input.tags?.length ? { tags: input.tags } : {}),
-        ...(input.category ? { category: input.category } : {}),
+        usages: sourceUsages,
         ...(input.custom && Object.keys(input.custom).length ? { custom: input.custom } : {}),
-        ...(input.mapUsage === false ? { mapUsage: false } : {}),
-        tileCenter: input.tileCenter
-          ? { ...input.tileCenter }
-          : { x: TILE / 2, y: TILE / 2 },
         footprint: [Math.ceil(width / TILE), Math.ceil(height / TILE)],
         w: width,
         h: height,
         anim: 1,
         variants: input.variants ?? 1,
-        ...(input.kind === 'ground' && input.walkSound ? { walkSound: input.walkSound } : {}),
-        ...(input.walkCost !== undefined
-          ? { walkCost: Math.min(1000, Math.max(1, Math.round(input.walkCost))) }
-          : {}),
         ...(input.fps ? { fps: input.fps } : {}),
         ...(input.loop !== undefined ? { loop: input.loop } : {}),
-        ...(input.dither ? { dither: input.dither } : {}),
-        ...(input.shadow ? { shadow: input.shadow } : {}),
-        ...(input.shoreFoam ? { shoreFoam: input.shoreFoam } : {}),
       }
       if (DEBUG.ASSETS) {
         console.log('[debug][assets] createGameAsset', { id, meta })
@@ -6980,14 +7003,14 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       const saved = await gameData.saveAsset(meta, input.png)
       if (!saved) return null
       bumpAsset(id)
-      registerTile(await gameData.reloadTile(id) ?? await loadCodefunTile(assetDir(), id))
+      await gameData.reloadTile(id)
       syncMapTileMetas()
       // Le renderer 3D garde ses propres textures : on les reconstruit.
       void refreshGameTiles()
       return map.addGameAsset({
         id,
         name: saved.name,
-        tags: meta.tags,
+        tags: sourceUsages[0]?.tags,
         colors: saved.colors,
         solid: saved.solid,
         kind: saved.kind,
@@ -6995,22 +7018,14 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     },
     async updateGameAsset(id, input): Promise<GameAsset | null> {
       const current = map.getGameAsset(id)
-      if (!current) return null
-      const tile = tiles.get(id) ?? ((await gameData.ensureTileLoaded(id)) ? tiles.get(id) : undefined)
-      if (!tile) return null
+      const meta = gameData.imageMeta(id)
+      if (!current || !meta) return null
 
-      const meta = tile.meta
       const nextW = input.width ?? meta.w
       const nextH = input.height ?? meta.h
-      const nextKind = input.mapUsages?.[0]?.type ?? input.kind ?? current.kind
-      const nextVariantCollisions =
-        nextKind === 'ground'
-          ? undefined
-          : input.variantCollisions !== undefined
-            ? input.variantCollisions.length
-              ? input.variantCollisions
-              : undefined
-            : meta.variantCollisions
+      const usages = input.usages?.length
+        ? structuredClone(input.usages)
+        : meta.usages
       if (DEBUG.ASSETS) {
         console.log('[debug][assets] updateGameAsset', { id, input })
       }
@@ -7020,54 +7035,26 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
         h: nextH,
         footprint: [Math.ceil(nextW / TILE), Math.ceil(nextH / TILE)],
         name: (input.name ?? current.name).trim().slice(0, 40) || id,
-        kind: nextKind,
-        ...(input.layer !== undefined ? { layer: input.layer || undefined } : {}),
-        ...(input.role !== undefined ? { role: input.role || undefined } : {}),
-        ...(input.autotile !== undefined ? { autotile: input.autotile || undefined } : {}),
-        collision:
-          nextKind === 'ground' ? false : input.collision ?? meta.collision ?? false,
-        variantCollisions: nextVariantCollisions,
         ...(input.variants ? { variants: input.variants } : {}),
-        ...(input.orientation
-          ? { orientation: input.orientation }
-          : nextKind === 'ground'
-            ? { orientation: 'horizontal' as const }
-            : {}),
-        ...(input.tags !== undefined ? { tags: input.tags } : {}),
-        ...(input.category !== undefined ? { category: input.category || undefined } : {}),
         ...(input.custom !== undefined
           ? { custom: input.custom && Object.keys(input.custom).length ? input.custom : undefined }
           : {}),
-        ...(input.mapUsage !== undefined ? { mapUsage: input.mapUsage } : {}),
-        ...(input.mapUsages ? { mapUsages: input.mapUsages } : {}),
-        ...(input.tileCenter !== undefined
-          ? { tileCenter: input.tileCenter ? { ...input.tileCenter } : undefined }
-          : {}),
-        ...(nextKind === 'ground' && input.walkSound !== undefined
-          ? { walkSound: input.walkSound || undefined }
-          : {}),
-        ...(input.walkCost !== undefined
-          ? { walkCost: Math.min(1000, Math.max(1, Math.round(input.walkCost))) }
-          : {}),
+        usages,
         ...(input.fps !== undefined ? { fps: input.fps } : {}),
         ...(input.loop !== undefined ? { loop: input.loop } : {}),
-        ...(input.dither ? { dither: input.dither } : {}),
-        shadow: input.shadow,
-        shoreFoam: input.shoreFoam || undefined,
       }
-      const saved = await gameData.saveAsset(nextMeta, input.png ?? tile.blob)
+      const saved = await gameData.saveAsset(nextMeta, input.png ?? new Blob())
       if (!saved) return null
 
       // Ne pas détruire l'ancienne texture : les sprites en cours la remplacent,
       // et l'ancienne est libérée au prochain rebuild du rendu.
       bumpAsset(id)
-      tiles.tiles.delete(id)
-      registerTile(await gameData.reloadTile(id) ?? await loadCodefunTile(assetDir(), id))
+      await gameData.reloadTile(id)
       syncMapTileMetas()
       game.refresh()
       return map.updateGameAsset(id, {
         name: saved.name,
-        tags: nextMeta.tags,
+        tags: usages?.find((usage) => usage.map)?.tags,
         colors: saved.colors,
         solid: saved.solid,
       })

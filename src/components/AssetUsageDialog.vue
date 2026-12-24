@@ -1,0 +1,840 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import CustomDataEditor from '@/components/CustomDataEditor.vue'
+import ItemFields from '@/components/ItemFields.vue'
+import UsageFiltersEditor from '@/components/UsageFiltersEditor.vue'
+import type { GameEffectAsset } from '@/game/api'
+import type { GameEffectAsset as EffectAsset } from '@/game/api'
+import {
+  collisionBoxes as boxesFromCollision,
+  type AssetUsage,
+  type Collision,
+  type CollisionBox,
+  type UsageFilter,
+} from '@/game/codefunPng'
+import type { CustomVarDefinition, CustomVarOption } from '@/game/customVars'
+import { formatIconRef } from '@/game/iconRef'
+import type { ItemDef } from '@/game/items'
+
+const props = defineProps<{
+  open: boolean
+  usage: AssetUsage | null
+  /** Ids already used by all images and usages of the game. */
+  existingUsageIds: string[]
+  existingUsageNames: string[]
+  imageId: string
+  imageName: string
+  imageWidth: number
+  imageHeight: number
+  variantCount: number
+  variant: number
+  /** Definitions used for usage category, tags and custom data. */
+  customDefinitions: CustomVarDefinition[]
+  effects: EffectAsset[]
+  items: ItemDef[]
+  itemCustomVars: CustomVarDefinition[]
+  itemRefOptions: CustomVarOption[]
+  itemCharacterOptions: CustomVarOption[]
+  itemIds: string[]
+  /** False until the image exists and can own a bag item. */
+  canCreateItem: boolean
+  canDelete?: boolean
+}>()
+
+const emit = defineEmits<{
+  cancel: []
+  delete: []
+  apply: [result: {
+    usage: AssetUsage
+    item: ItemDef | null
+    itemAction: 'none' | 'create' | 'update' | 'delete'
+  }]
+}>()
+
+const draft = ref<AssetUsage | null>(null)
+const itemDraft = ref<ItemDef | null>(null)
+const itemAction = ref<'none' | 'create' | 'update' | 'delete'>('none')
+const itemDeleteArmed = ref(false)
+const error = ref('')
+const collisionMode = ref<'none' | 'simple' | 'advanced'>('none')
+const boxes = ref<CollisionBox[]>([])
+const RECT_FIELDS = [
+  { label: 'x1', index: 0, title: 'Left edge from the left' },
+  { label: 'y1', index: 1, title: 'Bottom edge from the bottom' },
+  { label: 'x2', index: 2, title: 'Right edge from the left' },
+  { label: 'y2', index: 3, title: 'Top edge from the bottom' },
+] as const
+
+function cloneUsage(value: AssetUsage): AssetUsage {
+  return JSON.parse(JSON.stringify(value)) as AssetUsage
+}
+
+function collisionFromBoxes(list: CollisionBox[]): Collision {
+  if (!list.length) return false
+  const cloned = list.map((box) => ({ ...box }))
+  return cloned.length === 1 ? cloned[0]! : cloned
+}
+
+function refreshCollisionState(): void {
+  const collision = draft.value?.collision ?? false
+  boxes.value = boxesFromCollision(collision).map((box) => ({ ...box }))
+  collisionMode.value = boxes.value.length > 1 ? 'advanced' : boxes.value.length ? 'simple' : 'none'
+}
+
+function defaultBox(): CollisionBox {
+  return { x: 0, y: 0, w: Math.min(32, props.imageWidth), h: Math.min(32, props.imageHeight) }
+}
+
+function syncCollision(): void {
+  if (!draft.value) return
+  draft.value.collision = collisionFromBoxes(boxes.value)
+}
+
+function setCollisionMode(mode: 'none' | 'simple' | 'advanced'): void {
+  if (mode === collisionMode.value) return
+  if (mode === 'none') {
+    boxes.value = []
+  } else if (mode === 'simple') {
+    boxes.value = boxes.value.slice(0, 1).length ? boxes.value.slice(0, 1) : [defaultBox()]
+  } else if (!boxes.value.length) {
+    boxes.value = [defaultBox()]
+  }
+  collisionMode.value = mode
+  syncCollision()
+}
+
+function addBox(): void {
+  if (collisionMode.value !== 'advanced') return
+  boxes.value = [...boxes.value, defaultBox()]
+  syncCollision()
+}
+
+function removeBox(index: number): void {
+  if (collisionMode.value !== 'advanced') return
+  boxes.value = boxes.value.filter((_, boxIndex) => boxIndex !== index)
+  syncCollision()
+}
+
+function changeBox(index: number, field: number, event: Event): void {
+  const input = event.target as HTMLInputElement
+  const value = Math.round(Number(input.value))
+  const next = boxes.value.map((box) => ({ ...box }))
+  const box = next[index]
+  if (!box || !Number.isFinite(value)) return
+  const [x1, y1, x2, y2] = [box.x, box.y, box.x + box.w, box.y + box.h]
+  const values = [x1, y1, x2, y2]
+  values[field] = value
+  if (values[2]! < values[0]!) [values[0], values[2]] = [values[2]!, values[0]!]
+  if (values[3]! < values[1]!) [values[1], values[3]] = [values[3]!, values[1]!]
+  box.x = Math.min(values[0]!, values[2]!)
+  box.y = Math.min(values[1]!, values[3]!)
+  box.w = Math.abs(values[2]! - values[0]!)
+  box.h = Math.abs(values[3]! - values[1]!)
+  boxes.value = next
+  syncCollision()
+}
+
+const nameError = computed(() => {
+  const name = draft.value?.name.trim() ?? ''
+  if (!name) return 'Name is required.'
+  if (props.existingUsageNames.includes(name)) return 'This appearance name is already used.'
+  return ''
+})
+
+const hasUse = computed(() =>
+  Boolean(draft.value?.map || draft.value?.item),
+)
+
+const itemChecked = computed({
+  get: () => Boolean(draft.value?.item),
+  set: (checked: boolean) => {
+    const usage = draft.value
+    if (!usage) return
+    if (checked) {
+      usage.item = true
+      itemDeleteArmed.value = false
+      if (!usage.itemId) {
+        if (!props.canCreateItem) return
+        const id = nextItemId()
+        usage.itemId = id
+        itemDraft.value = {
+          id,
+          name: usage.name || props.imageName || id,
+          desc: '',
+          category: 'material',
+          tags: [],
+          price: 0,
+          icon: formatIconRef(usage.id, props.variant),
+        }
+        itemAction.value = 'create'
+      } else if (!itemDraft.value) {
+        const existing = props.items.find((entry) => entry.id === usage.itemId)
+        if (existing) {
+          itemDraft.value = JSON.parse(JSON.stringify(existing)) as ItemDef
+          itemAction.value = 'update'
+        } else {
+          const id = nextItemId()
+          usage.itemId = id
+          itemDraft.value = {
+            id,
+            name: usage.name || props.imageName || id,
+            desc: '',
+            category: 'material',
+            tags: [],
+            price: 0,
+            icon: formatIconRef(usage.id, props.variant),
+          }
+          itemAction.value = 'create'
+        }
+      }
+    } else {
+      usage.item = undefined
+      usage.itemId = undefined
+      itemDraft.value = null
+      itemAction.value = itemDeleteArmed.value ? 'delete' : 'none'
+      itemDeleteArmed.value = false
+    }
+  },
+})
+
+function nextItemId(): string {
+  const usageId = draft.value?.id || props.imageId || 'item'
+  const base = `${usageId}_item`.slice(0, 60)
+  let id = base
+  let index = 2
+  while (props.itemIds.includes(id)) {
+    id = `${base}_${index}`
+    index += 1
+  }
+  return id
+}
+
+function armDeleteItem(): void {
+  itemDeleteArmed.value = true
+  if (draft.value) {
+    draft.value.item = undefined
+    draft.value.itemId = undefined
+    itemDraft.value = null
+    itemAction.value = 'delete'
+  }
+}
+
+function onItemField(key: keyof ItemDef, value: unknown): void {
+  if (!itemDraft.value) return
+  ;(itemDraft.value as unknown as Record<string, unknown>)[key] = value
+  if (itemAction.value === 'none') itemAction.value = 'update'
+}
+
+function onFilters(value: UsageFilter[]): void {
+  if (draft.value) draft.value.filters = value.length ? value : undefined
+}
+
+function setMapType(value: string): void {
+  if (!draft.value) return
+  if (value === 'ground' || value === 'decor') draft.value.map = value
+  else draft.value.map = undefined
+}
+
+function updateNumber(axis: 'x' | 'y', event: Event): void {
+  if (!draft.value) return
+  const value = Number((event.target as HTMLInputElement).value)
+  if (!Number.isFinite(value)) return
+  draft.value.tileCenter = {
+    x: draft.value.tileCenter?.x ?? props.imageWidth / 2,
+    y: draft.value.tileCenter?.y ?? props.imageHeight / 2,
+    [axis]: Math.max(0, axis === 'x' ? Math.min(props.imageWidth, value) : Math.min(props.imageHeight, value)),
+  }
+}
+
+function updateShadowAsset(event: Event): void {
+  if (!draft.value) return
+  const value = (event.target as HTMLInputElement).value.trim()
+  if (!value) {
+    draft.value.shadow = undefined
+    return
+  }
+  draft.value.shadow = {
+    ...(draft.value.shadow ?? { asset: '' }),
+    asset: value,
+  }
+}
+
+function updateShadowSize(axis: 'w' | 'h', event: Event): void {
+  if (!draft.value?.shadow) return
+  const value = Number((event.target as HTMLInputElement).value)
+  draft.value.shadow = {
+    ...draft.value.shadow,
+    [axis]: Number.isFinite(value) && value > 0 ? value : undefined,
+  }
+}
+
+function apply(): void {
+  error.value = ''
+  if (!draft.value) return
+  draft.value.name = draft.value.name.trim()
+  if (nameError.value) {
+    error.value = nameError.value
+    return
+  }
+  if (!hasUse.value) {
+    error.value = 'Choose at least a map use or a bag item.'
+    return
+  }
+  if (draft.value.item && !draft.value.itemId) {
+    error.value = 'Save the image before adding a bag item.'
+    return
+  }
+  draft.value.filters = draft.value.filters?.filter((filter) =>
+    'preset' in filter ? Boolean(filter.preset) : filter.ops.length > 0)
+  if (draft.value.filters?.length === 0) draft.value.filters = undefined
+  if (draft.value.map) syncCollision()
+  emit('apply', {
+    usage: cloneUsage(draft.value),
+    item: itemDraft.value ? JSON.parse(JSON.stringify(itemDraft.value)) as ItemDef : null,
+    itemAction: itemAction.value,
+  })
+}
+
+watch(
+  () => [props.open, props.usage] as const,
+  ([open, usage]) => {
+    if (!open || !usage) {
+      draft.value = null
+      itemDraft.value = null
+      itemAction.value = 'none'
+      itemDeleteArmed.value = false
+      error.value = ''
+      return
+    }
+    draft.value = cloneUsage(usage)
+    const existing = usage.itemId
+      ? props.items.find((entry) => entry.id === usage.itemId)
+      : null
+    itemDraft.value = existing ? JSON.parse(JSON.stringify(existing)) as ItemDef : null
+    itemAction.value = 'none'
+    itemDeleteArmed.value = false
+    error.value = ''
+    if (draft.value.item && !existing && props.canCreateItem) {
+      if (!draft.value.itemId) draft.value.itemId = nextItemId()
+      itemDraft.value = {
+        id: draft.value.itemId,
+        name: draft.value.name || props.imageName || draft.value.itemId,
+        desc: '',
+        category: 'material',
+        tags: [],
+        price: 0,
+        icon: formatIconRef(draft.value.id, props.variant),
+      }
+      itemAction.value = 'create'
+    }
+    refreshCollisionState()
+  },
+  { immediate: true },
+)
+</script>
+
+<template>
+  <Teleport to="body">
+    <div v-if="open && draft" class="usage-dialog-backdrop" @click.self="emit('cancel')">
+      <section class="usage-dialog" role="dialog" aria-modal="true" aria-label="Image appearance">
+        <header class="usage-dialog-head">
+          <div>
+            <h3>Image appearance</h3>
+            <p>{{ imageName }}</p>
+          </div>
+          <button type="button" class="usage-dialog-close" aria-label="Close" @click="emit('cancel')">×</button>
+        </header>
+
+        <div class="usage-dialog-body">
+          <label class="usage-field">
+            <span>Name</span>
+            <input v-model="draft.name" type="text" maxlength="60" placeholder="Appearance name" />
+          </label>
+          <p v-if="nameError" class="usage-error">{{ nameError }}</p>
+
+          <fieldset class="usage-fieldset">
+            <legend>Use as</legend>
+            <label class="usage-radio">
+              <input
+                type="radio"
+                name="usage-map"
+                :checked="!draft.map"
+                @change="setMapType('')"
+              />
+              No map use
+            </label>
+            <label class="usage-radio">
+              <input
+                type="radio"
+                name="usage-map"
+                :checked="draft.map === 'ground'"
+                @change="setMapType('ground')"
+              />
+              Map floor
+            </label>
+            <label class="usage-radio">
+              <input
+                type="radio"
+                name="usage-map"
+                :checked="draft.map === 'decor'"
+                @change="setMapType('decor')"
+              />
+              Map decoration
+            </label>
+            <label class="usage-radio" :title="canCreateItem ? '' : 'Save the image before adding a bag item'">
+              <input v-model="itemChecked" type="checkbox" :disabled="!canCreateItem && !draft.item" />
+              Bag item
+            </label>
+          </fieldset>
+
+          <section v-if="draft.item" class="usage-section">
+            <div class="usage-section-head">
+              <strong>Bag item</strong>
+              <button
+                v-if="draft.itemId && itemDraft && itemAction !== 'create'"
+                type="button"
+                class="usage-danger"
+                @click="armDeleteItem"
+              >
+                Delete linked item
+              </button>
+            </div>
+            <p v-if="itemDeleteArmed" class="usage-error">The item will be deleted when you apply.</p>
+            <p v-else-if="itemAction === 'create'" class="usage-hint">
+              A new item will be created with id <code>{{ draft.itemId }}</code>.
+            </p>
+            <ItemFields
+              v-if="itemDraft"
+              :item="itemDraft"
+              :custom-vars="itemCustomVars"
+              :item-options="itemRefOptions"
+              :character-options="itemCharacterOptions"
+              @change="onItemField"
+            />
+          </section>
+
+          <section class="usage-section">
+            <UsageFiltersEditor
+              :model-value="draft.filters"
+              :effects="effects"
+              @update:model-value="onFilters"
+            />
+          </section>
+
+          <section class="usage-section">
+            <label class="usage-field">
+              <span>Rendering mode</span>
+              <select v-model="draft.dither">
+                <option :value="undefined">None</option>
+                <option value="bayer2">Bayer 2×2</option>
+                <option value="bayer3">Bayer 3×3</option>
+                <option value="bayer4">Bayer 4×4</option>
+                <option value="nearest">Nearest color</option>
+                <option value="truecolor">True color</option>
+              </select>
+            </label>
+          </section>
+
+          <section class="usage-section">
+            <strong>Category and tags</strong>
+            <CustomDataEditor
+              mode="meta"
+              :definitions="customDefinitions"
+              :context="{ name: draft.name, kind: draft.map, item: draft.item }"
+              :item-options="itemRefOptions"
+              :character-options="itemCharacterOptions"
+              :category="draft.category"
+              :tags="draft.tags ?? []"
+              @update:category="(value) => { if (draft) draft.category = value }"
+              @update:tags="(value) => { if (draft) draft.tags = value.length ? value : undefined }"
+            />
+          </section>
+
+          <section v-if="draft.map" class="usage-section">
+            <strong>Map settings</strong>
+            <div class="usage-grid">
+              <label class="usage-field">
+                <span>Orientation</span>
+                <select v-model="draft.orientation">
+                  <option :value="undefined">Default</option>
+                  <option value="horizontal">Horizontal</option>
+                  <option value="vertical">Vertical</option>
+                </select>
+              </label>
+              <label class="usage-field">
+                <span>Tile center X</span>
+                <input
+                  type="number"
+                  min="0"
+                  :max="imageWidth"
+                  step="0.5"
+                  :value="draft.tileCenter?.x ?? imageWidth / 2"
+                  @input="updateNumber('x', $event)"
+                />
+              </label>
+              <label class="usage-field">
+                <span>Tile center Y</span>
+                <input
+                  type="number"
+                  min="0"
+                  :max="imageHeight"
+                  step="0.5"
+                  :value="draft.tileCenter?.y ?? imageHeight / 2"
+                  @input="updateNumber('y', $event)"
+                />
+              </label>
+              <label class="usage-field">
+                <span>Walk cost</span>
+                <input v-model.number="draft.walkCost" type="number" min="1" max="1000" step="1" />
+              </label>
+              <label class="usage-field">
+                <span>Layer</span>
+                <select v-model="draft.layer">
+                  <option :value="undefined">Default</option>
+                  <option value="surface">Surface</option>
+                  <option value="structure">Structure</option>
+                  <option value="other">Other</option>
+                </select>
+              </label>
+              <label class="usage-field">
+                <span>Role</span>
+                <select v-model="draft.role">
+                  <option :value="undefined">None</option>
+                  <option value="wall">Wall</option>
+                  <option value="roof">Roof</option>
+                  <option value="door">Door</option>
+                  <option value="window">Window</option>
+                  <option value="wall-deco">Wall decoration</option>
+                  <option value="fence-deco">Fence</option>
+                  <option value="heap">Heap</option>
+                  <option value="heap-deco">Heap decoration</option>
+                  <option value="effect">Effect</option>
+                </select>
+              </label>
+              <label class="usage-field">
+                <span>Autotile</span>
+                <select v-model="draft.autotile">
+                  <option :value="undefined">None</option>
+                  <option value="blob47">Blob 47</option>
+                  <option value="fence16">Fence 16</option>
+                </select>
+              </label>
+            </div>
+
+            <label v-if="draft.map === 'ground'" class="usage-field">
+              <span>Footstep sound</span>
+              <select v-model="draft.walkSound">
+                <option :value="undefined">None</option>
+                <option value="dirt">Dirt</option>
+                <option value="stone">Stone</option>
+                <option value="water">Water</option>
+                <option value="snow">Snow</option>
+                <option value="wood">Wood</option>
+              </select>
+            </label>
+
+            <template v-if="draft.map === 'decor'">
+              <label class="usage-field">
+                <span>Shadow asset</span>
+                <input
+                  type="text"
+                  :value="draft.shadow?.asset ?? ''"
+                  placeholder="shadow-soft"
+                  @input="updateShadowAsset"
+                />
+              </label>
+              <div v-if="draft.shadow?.asset" class="usage-grid">
+                <label class="usage-field">
+                  <span>Shadow width</span>
+                  <input
+                    type="number"
+                    min="0"
+                    :value="draft.shadow?.w ?? ''"
+                    @input="updateShadowSize('w', $event)"
+                  />
+                </label>
+                <label class="usage-field">
+                  <span>Shadow height</span>
+                  <input
+                    type="number"
+                    min="0"
+                    :value="draft.shadow?.h ?? ''"
+                    @input="updateShadowSize('h', $event)"
+                  />
+                </label>
+              </div>
+              <label class="usage-field">
+                <span>Shore foam asset</span>
+                <input v-model="draft.shoreFoam" type="text" placeholder="foam-soft" />
+              </label>
+            </template>
+
+            <div class="usage-collision">
+              <strong>Collision</strong>
+              <div class="usage-collision-modes" role="radiogroup" aria-label="Collision">
+                <button
+                  type="button"
+                  role="radio"
+                  :aria-checked="collisionMode === 'none'"
+                  :class="{ active: collisionMode === 'none' }"
+                  @click="setCollisionMode('none')"
+                >None</button>
+                <button
+                  type="button"
+                  role="radio"
+                  :aria-checked="collisionMode === 'simple'"
+                  :class="{ active: collisionMode === 'simple' }"
+                  @click="setCollisionMode('simple')"
+                >Simple</button>
+                <button
+                  type="button"
+                  role="radio"
+                  :aria-checked="collisionMode === 'advanced'"
+                  :class="{ active: collisionMode === 'advanced' }"
+                  @click="setCollisionMode('advanced')"
+                >Advanced</button>
+              </div>
+              <div v-for="(box, boxIndex) in boxes" :key="boxIndex" class="usage-collision-row">
+                <span>{{ boxes.length > 1 ? `Box ${boxIndex + 1}` : 'Exclusion zone' }}</span>
+                <label v-for="field in RECT_FIELDS" :key="field.label" :title="field.title">
+                  {{ field.label }}
+                  <input
+                    type="number"
+                    min="0"
+                    :max="field.index === 0 || field.index === 2 ? imageWidth : imageHeight"
+                    :value="[box.x, box.y, box.x + box.w, box.y + box.h][field.index]"
+                    @input="changeBox(boxIndex, field.index, $event)"
+                  />
+                </label>
+                <button
+                  v-if="collisionMode === 'advanced'"
+                  type="button"
+                  title="Remove this box"
+                  @click="removeBox(boxIndex)"
+                >×</button>
+              </div>
+              <button v-if="collisionMode === 'advanced'" type="button" @click="addBox">+ Add box</button>
+            </div>
+          </section>
+        </div>
+
+        <p v-if="error" class="usage-error usage-dialog-error">{{ error }}</p>
+        <footer class="usage-dialog-actions">
+          <button
+            v-if="canDelete"
+            type="button"
+            class="usage-dialog-delete"
+            @click="emit('delete')"
+          >
+            Delete appearance
+          </button>
+          <button type="button" @click="emit('cancel')">Cancel</button>
+          <button type="button" class="usage-dialog-apply" @click="apply">Apply</button>
+        </footer>
+      </section>
+    </div>
+  </Teleport>
+</template>
+
+<style scoped>
+.usage-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1600;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(3 6 18 / 78%);
+}
+.usage-dialog {
+  display: flex;
+  width: min(760px, 100%);
+  max-height: min(88vh, 900px);
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--ed-border-accent);
+  border-radius: 8px;
+  background: var(--ed-surface-1);
+  box-shadow: 0 18px 60px rgb(0 0 0 / 65%);
+  color: var(--ed-text);
+}
+.usage-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.usage-dialog-head h3 {
+  margin: 0;
+  color: var(--ed-accent);
+  font-size: calc(17px * var(--editor-text-scale, 1));
+}
+.usage-dialog-head p {
+  margin: 2px 0 0;
+  color: var(--ed-text-muted);
+  font-size: calc(11px * var(--editor-text-scale, 1));
+}
+.usage-dialog-close {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--ed-border-control);
+  border-radius: 4px;
+  background: var(--ed-surface-3);
+  color: var(--ed-text);
+  font-size: 20px;
+  cursor: pointer;
+}
+.usage-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.usage-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.usage-dialog-actions button {
+  padding: 6px 12px;
+  border: 1px solid var(--ed-border-control);
+  border-radius: 4px;
+  background: var(--ed-surface-3);
+  color: var(--ed-text);
+  cursor: pointer;
+}
+.usage-dialog-apply {
+  border-color: var(--ed-border-accent) !important;
+  background: var(--ed-accent) !important;
+  color: var(--ed-surface-0) !important;
+}
+.usage-dialog-delete {
+  margin-right: auto;
+  border-color: #b44 !important;
+  color: #ff8a8a !important;
+}
+.usage-field {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) 2fr;
+  align-items: center;
+  gap: 8px;
+}
+.usage-field input,
+.usage-field select {
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--ed-border);
+  border-radius: 3px;
+  background: var(--ed-surface-0);
+  color: var(--ed-text);
+  font: inherit;
+}
+.usage-fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--ed-border);
+  border-radius: 4px;
+}
+.usage-fieldset legend {
+  padding: 0 4px;
+  color: var(--ed-text-muted);
+}
+.usage-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.usage-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--ed-border);
+  border-radius: 4px;
+  background: var(--ed-surface-0);
+}
+.usage-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.usage-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 6px 12px;
+}
+.usage-hint {
+  margin: 0;
+  color: var(--ed-text-muted);
+  font-size: calc(11px * var(--editor-text-scale, 1));
+}
+.usage-hint code {
+  color: var(--ed-accent);
+}
+.usage-error {
+  margin: 0;
+  color: #ff8a8a;
+  font-size: calc(11px * var(--editor-text-scale, 1));
+}
+.usage-danger {
+  border: 1px solid #b44;
+  border-radius: 3px;
+  background: transparent;
+  color: #ff8a8a;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+.usage-collision {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.usage-collision-modes {
+  display: flex;
+  gap: 4px;
+}
+.usage-collision-modes button {
+  border: 1px solid var(--ed-border-control);
+  border-radius: 3px;
+  background: var(--ed-surface-2);
+  color: var(--ed-text);
+  cursor: pointer;
+  padding: 2px 8px;
+}
+.usage-collision-modes button.active {
+  border-color: var(--ed-border-accent);
+  background: var(--ed-surface-3);
+  color: var(--ed-accent);
+}
+.usage-collision-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.usage-collision-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--ed-text-muted);
+  font-size: calc(10px * var(--editor-text-scale, 1));
+}
+.usage-collision-row input {
+  width: 56px;
+  padding: 2px 4px;
+  border: 1px solid var(--ed-border);
+  border-radius: 3px;
+  background: var(--ed-surface-0);
+  color: var(--ed-text);
+}
+.usage-error.usage-dialog-error {
+  padding: 0 2px;
+}
+</style>

@@ -36,13 +36,20 @@
         },
         "mapUsages": [
           {
-            "type": "decor"
+            "type": "decor",
+            "tileCenter": {
+              "x": 16,
+              "y": 16
+            }
           }
         ],
         "colors": {
-          "background": "#f4e6e6",
-          "border": "#b12525"
-        }
+          "background": "#f4e7e6",
+          "border": "#b12c25"
+        },
+        "mapUsage": true,
+        "walkCost": 1,
+        "dither": "bayer2"
       },
       {
         "format": "codefun-tile@1",

@@ -15,8 +15,10 @@ import { PAINT_CLONE_NONE, roofStampCells, shapeCells, sideRoofVariants, type Pa
 import { wallVariant } from '@/game/autotile'
 import { editorFloor } from '@/game/editorFloor'
 import type { TileInfo, GameTileSummary } from '@/game/tiles'
-import type { Collision, MapUsage } from '@/game/codefunPng'
-import type { Orientation, TileCenter } from '@/game/anchor'
+import type { AssetUsage, Collision } from '@/game/codefunPng'
+import { resolveAnchor, type Orientation, type TileCenter } from '@/game/anchor'
+import { usageRenderOps } from '@/game/assetUsages'
+import type { FilterOp } from '@/game/imageFilters'
 import type { CharSkinMeta } from '@/game/charSkinMeta'
 import type { NpcAppearance } from '@/game/npcs'
 import type { MapSettingsRequest } from '@/game/mapSettings'
@@ -105,6 +107,7 @@ const assetEditorName = ref('Decoration')
 const assetEditorCollision = ref<Collision | null>(null)
 const assetEditorVariantCollisions = ref<Collision[] | null>(null)
 const assetEditorId = ref<string | null>(null)
+const assetEditorProposedId = ref<string | null>(null)
 const assetEditorCell = ref<{
   w: number
   h: number
@@ -116,7 +119,7 @@ const assetEditorCell = ref<{
   tileCenter?: TileCenter
   tags?: string[]
   mapUsage?: boolean
-  mapUsages?: MapUsage[]
+  usages?: AssetUsage[]
   walkSound?: string
   walkCost?: number
   fps?: number
@@ -237,6 +240,11 @@ const pageTitle = computed(() => {
       documentName = effect?.name ?? route.effectId
       documentKind = effect?.kind === 'filter' ? 'Image filter' : 'Visual effect'
     }
+    if (route.screen === 'image') {
+      const tile = codeGameTilesData.value.find((entry) => entry.id === route.assetId)
+      documentName = tile?.name ?? route.assetId
+      documentKind = 'Image'
+    }
     return idePageTitle(route, pageGameName.value, { mapName, documentName, documentKind })
   }
   return `Play - ${pageGameName.value}`
@@ -258,6 +266,8 @@ function isPaintTool(tool: EditTool): tool is PaintTool {
 type PaintPaletteTile = {
   id: string
   name: string
+  imageId: string
+  imageName: string
   kind: 'ground' | 'decor'
   url: string
   w: number
@@ -273,6 +283,7 @@ type PaintPaletteTile = {
   anchorY?: number
   fps?: number
   loop?: boolean
+  ops?: FilterOp[]
 }
 const ideScreen = ref('paint')
 const paintScreen = computed(
@@ -419,24 +430,43 @@ const houseInnerWallId = ref('')
 const houseRoofId = ref('')
 let roofHover: { x: number; y: number } | null = null
 /** Palette built from the complete catalog, never from loaded tiles only. */
-const paintCatalog = computed<PaintPaletteTile[]>(() =>
-  codeGameTilesData.value.map((tile) => ({
-    id: tile.id,
-    name: tile.name,
-    kind: tile.kind,
-    url: tile.url,
-    w: tile.w,
-    h: tile.h,
-    anim: tile.anim,
-    variants: tile.variants,
-    layer: tile.layer,
-    tags: tile.tags,
-    autotile: tile.autotile,
-    role: tile.role,
-    anchorX: tile.anchorVector.x,
-    anchorY: tile.anchorVector.y,
-  })),
-)
+const paintCatalog = computed<PaintPaletteTile[]>(() => {
+  const effects = gameData.value?.effects ?? []
+  return codeGameTilesData.value.flatMap((tile) =>
+    (tile.usages ?? [])
+      .filter((usage) => usage.map !== undefined)
+      .map((usage) => {
+        const anchor = resolveAnchor({
+          orientation: usage.orientation,
+          tileCenter: usage.tileCenter,
+          kind: usage.map,
+          role: usage.role,
+        })
+        return {
+          id: usage.id,
+          name: usage.name,
+          imageId: tile.id,
+          imageName: tile.name,
+          kind: usage.map!,
+          url: tile.url,
+          w: tile.w,
+          h: tile.h,
+          anim: tile.anim,
+          variants: tile.variants,
+          layer: usage.layer,
+          tags: usage.tags,
+          autotile: usage.autotile,
+          role: usage.role,
+          orientation: usage.orientation,
+          anchorX: anchor.x,
+          anchorY: anchor.y,
+          fps: tile.fps,
+          loop: tile.loop,
+          ops: usageRenderOps(usage, effects),
+        }
+      }),
+  )
+})
 /** L'outil décide de la palette : sol, revêtement autotile, ou décor de lieu. */
 /** Tri alphabétique (français, accents ignorés) de la palette de peinture. */
 const byName = new Intl.Collator('fr', { sensitivity: 'base' }).compare
@@ -1242,6 +1272,7 @@ async function saveFilterEffect(meta: GameEffectAsset): Promise<GameEffectAsset 
   if (!saved) return null
   game.registerGameEffect(saved)
   codeEffects.value = game.getEffectAssets()
+  void game.refreshUsageFilters()
   return saved
 }
 
@@ -1251,6 +1282,7 @@ async function deleteFilterEffect(id: string): Promise<boolean> {
   if (!deleted) return false
   game.unregisterGameEffect(id)
   codeEffects.value = game.getEffectAssets()
+  void game.refreshUsageFilters()
   return true
 }
 
@@ -1377,7 +1409,8 @@ function changeNpcScripts(slots: { interact: string; movement: string }): void {
 }
 
 function tileUrl(id: string): string | undefined {
-  return codeGameTilesData.value.find((tile) => tile.id === id)?.url
+  const imageId = gameData.value?.imageIdForUsage(id) ?? id
+  return codeGameTilesData.value.find((tile) => tile.id === imageId)?.url
 }
 
 function openAssetEditor(
@@ -1389,15 +1422,17 @@ function openAssetEditor(
   if (!game) return
   codeGameAssets.value = game.getGameAssets()
   const count = codeGameTilesData.value.filter((tile) => tile.kind === kind).length
+  const imageId = asset ? (gameData.value?.imageIdForUsage(asset.id) ?? asset.id) : null
   assetEditorKind.value = kind
-  const isOverlay = Boolean(asset && codeGameTilesData.value.find((item) => item.id === asset.id)?.layer === 'surface')
+  const isOverlay = Boolean(imageId && codeGameTilesData.value.find((item) => item.id === imageId)?.layer === 'surface')
   assetEditorLabel.value = isOverlay ? 'surface' : kind === 'ground' ? 'ground' : 'decoration'
   assetEditorForceOpaque.value = kind === 'ground' && !isOverlay
   assetEditorPng.value = asset ? (tileUrl(asset.id) ?? null) : null
   // Le nom ne fige pas la taille : elle se choisit dans l'éditeur.
   assetEditorName.value = asset?.name ?? `${kind === 'ground' ? 'Ground' : 'Decoration'} ${count + 1}`
-  assetEditorId.value = asset?.id ?? null
-  const tile = asset ? codeGameTilesData.value.find((item) => item.id === asset.id) : undefined
+  assetEditorId.value = imageId
+  assetEditorProposedId.value = imageId ? null : game.nextImageId(kind)
+  const tile = imageId ? codeGameTilesData.value.find((item) => item.id === imageId) : undefined
   assetEditorCollision.value = tile ? tile.collision : null
   assetEditorVariantCollisions.value = tile?.variantCollisions ?? null
   assetEditorCell.value = tile
@@ -1412,7 +1447,7 @@ function openAssetEditor(
         tileCenter: tile.tileCenter,
         tags: tile.tags,
         mapUsage: tile.mapUsage,
-        mapUsages: tile.mapUsages,
+        usages: tile.usages,
         walkSound: tile.walkSound,
         walkCost: tile.walkCost ?? 1,
         fps: tile.fps,
@@ -1456,7 +1491,8 @@ function editAssetInGame(
   target: { x: number; y: number },
   variant = 0,
 ): void {
-  const tile = id ? codeGameTilesData.value.find((item) => item.id === id) : undefined
+  const imageId = id ? (gameData.value?.imageIdForUsage(id) ?? id) : null
+  const tile = imageId ? codeGameTilesData.value.find((item) => item.id === imageId) : undefined
   if (!tile) return
   flushScripts()
   openAssetEditor(
@@ -1520,7 +1556,10 @@ async function saveGameAsset(
       })
       return false
     }
-    if (!existing || forceNew) assetEditorId.value = saved.id
+    if (!existing || forceNew) {
+      assetEditorId.value = saved.id
+      assetEditorProposedId.value = null
+    }
     if (target) {
       const current = game.getTileInfo(target)
       const onSameSlot =
@@ -1600,6 +1639,7 @@ function closeAssetEditor(): void {
   assetEditorOpen.value = false
   assetEditorTarget.value = null
   assetEditorId.value = null
+  assetEditorProposedId.value = null
   syncLocationUrl()
   finishAssetEditor()
 }
@@ -2665,7 +2705,6 @@ async function onClearMap(): Promise<void> {
   const width = Math.max(1, size.width)
   const height = Math.max(1, size.height)
   const defaultGround =
-    codeGameTilesData.value.find((tile) => tile.kind === 'ground' && tile.layer !== 'surface')?.id ??
     paintCatalog.value.find((tile) => tile.kind === 'ground' && tile.layer !== 'surface')?.id
   if (!defaultGround) {
     window.alert('No base ground available to create the map.')
@@ -3871,6 +3910,7 @@ onBeforeUnmount(() => {
     :initial-name="assetEditorName"
     :game-id="gameId"
     :asset-id="assetEditorId ?? ''"
+    :proposed-id="assetEditorProposedId ?? ''"
     :initial-collision="assetEditorCollision"
     :initial-variant-collisions="assetEditorVariantCollisions"
     :kind="assetEditorKind"
@@ -3885,7 +3925,7 @@ onBeforeUnmount(() => {
     :initial-tile-center="assetEditorCell.tileCenter ?? null"
     :initial-tags="assetEditorCell.tags"
     :initial-map-usage="assetEditorCell.mapUsage"
-    :initial-map-usages="assetEditorCell.mapUsages"
+    :initial-usages="assetEditorCell.usages"
     :initial-walk-sound="assetEditorCell.walkSound"
     :initial-walk-cost="assetEditorCell.walkCost"
     :initial-fps="assetEditorCell.fps"

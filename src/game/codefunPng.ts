@@ -1,7 +1,7 @@
 import { TILE, WALL_WIDTH } from '@/AppConsts'
-import type { DitherMode } from '@/bitmap/quantize'
 import { resolveTileCenter, type Orientation, type TileCenter } from './anchor'
 import type { ImageColors } from './imageColors'
+import type { FilterOp } from './imageFilters'
 
 /** Rectangle de collision exprimé dans le repère de la frame : origine en bas à gauche, y vers le haut. */
 export interface CollisionBox {
@@ -36,19 +36,52 @@ export interface CellEdges {
   w?: boolean
 }
 
-/** Usage d'une même image sur la carte. */
-export interface MapUsage {
-  type: 'ground' | 'decor'
+/** A usage entry references either a saved filter preset or inline operations. */
+export type UsageFilter =
+  | { preset: string }
+  | { ops: FilterOp[] }
+
+/** Rendering mode available to one usage. */
+export type UsageDitherMode = 'bayer2' | 'bayer3' | 'bayer4' | 'nearest' | 'truecolor'
+
+/** Named rendering of an image, optionally usable on the map and/or as an item. */
+export interface AssetUsage {
+  id: string
+  name: string
+  /** Map use type of this usage. At most one map type per usage. */
+  map?: 'ground' | 'decor'
+  /** True when this usage is linked to the bag item in `itemId`. */
+  item?: boolean
+  itemId?: string
+  filters?: UsageFilter[]
+  category?: string
+  tags?: string[]
+  dither?: UsageDitherMode
+  /** Map settings, only meaningful when `map` is defined. */
   orientation?: Orientation
   /** Image point aligned with the tile centre, in frame pixels from bottom-left. */
   tileCenter?: TileCenter
   collision?: Collision
+  variantCollisions?: Collision[]
   walkSound?: string
+  walkCost?: number
   role?: string
   autotile?: string
   layer?: string
   shadow?: { asset: string; w?: number; h?: number }
   shoreFoam?: string
+  impassable?: boolean
+  digInto?: string
+}
+
+/** @deprecated Use AssetUsage. */
+export type MapUsage = AssetUsage
+
+/** A usage projected into the runtime tile shape. */
+export interface UsageTileSource {
+  image: CodefunTileMeta
+  usage: AssetUsage
+  filters: FilterOp[]
 }
 
 /** Métadonnées d'un asset, stockées dans un fichier `.json` à côté du PNG. */
@@ -66,8 +99,8 @@ export interface CodefunTileMeta {
   colors?: ImageColors
   /** Custom data statique de l'image, lisible par les scripts. */
   custom?: Record<string, unknown>
-  /** Usages map de cette image. */
-  mapUsages?: MapUsage[]
+  /** Named usages of this image. */
+  usages?: AssetUsage[]
   /** Root kind used when the asset has no map usage. */
   kind?: string
   /** L'image peut être utilisée comme tuile de carte. Absent = oui. */
@@ -77,7 +110,7 @@ export interface CodefunTileMeta {
   /** Orientation de rendu : horizontale (au sol) ou verticale (face caméra). */
   orientation?: Orientation
   /** Exclusion au sol par défaut (origine bas-gauche, y vers le haut). */
-  collision: Collision
+  collision?: Collision
   /** Exclusions propres aux variantes ; absent = `collision` commune. */
   variantCollisions?: Collision[]
   /** Slot d'édition prévu pour l'asset : `structure` pour les murs et toits, `surface` pour les revêtements. */
@@ -110,7 +143,9 @@ export interface CodefunTileMeta {
   fps?: number
   loop?: boolean
   /** Mode de rendu couleur de l'asset. */
-  dither?: DitherMode
+  dither?: UsageDitherMode
+  /** Resolved filter operations for a projected usage tile. Runtime only. */
+  renderOps?: FilterOp[]
 }
 
 /** Convertit deux coins normalisés en boîte interne `x, y, w, h`. */
@@ -169,6 +204,166 @@ function finitePoint(value: unknown): value is TileCenter {
   return finiteNumber(point.x) && finiteNumber(point.y)
 }
 
+function normalizeUsageFilter(value: unknown): UsageFilter | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const entry = value as Record<string, unknown>
+  if (typeof entry.preset === 'string' && entry.preset.trim()) {
+    return { preset: entry.preset.trim() }
+  }
+  if (Array.isArray(entry.ops)) {
+    return { ops: entry.ops as FilterOp[] }
+  }
+  return null
+}
+
+function normalizeUsage(
+  value: unknown,
+  image: { id: string; name?: string; w?: number; h?: number },
+): AssetUsage | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const raw = value as Record<string, unknown>
+  const id = typeof raw.id === 'string' ? raw.id.trim() : ''
+  if (!id) return null
+  const map =
+    raw.map === 'ground' || raw.map === 'decor' ? raw.map : undefined
+  const item = raw.item === true
+  if (!map && !item) return null
+  const orientation =
+    raw.orientation === 'horizontal' || raw.orientation === 'vertical'
+      ? raw.orientation
+      : undefined
+  const tileCenter = resolveTileCenter({
+    orientation,
+    tileCenter: finitePoint(raw.tileCenter) ? raw.tileCenter : undefined,
+    kind: map,
+    role: typeof raw.role === 'string' ? raw.role : undefined,
+  })
+  const variantCollisions = Array.isArray(raw.variantCollisions)
+    ? raw.variantCollisions.map(collisionFromJson)
+    : undefined
+  const filters = Array.isArray(raw.filters)
+    ? raw.filters
+        .map(normalizeUsageFilter)
+        .filter((entry): entry is UsageFilter => entry !== null)
+    : []
+  const tags = Array.isArray(raw.tags)
+    ? [...new Set(raw.tags
+        .filter((tag): tag is string => typeof tag === 'string')
+        .map((tag) => tag.trim().toLowerCase())
+        .filter(Boolean))]
+    : []
+  const name =
+    typeof raw.name === 'string' && raw.name.trim()
+      ? raw.name.trim().slice(0, 60)
+      : typeof image.name === 'string' && image.name.trim()
+        ? image.name.trim().slice(0, 60)
+        : id
+  return {
+    id,
+    name,
+    ...(map ? { map } : {}),
+    ...(item ? { item: true } : {}),
+    ...(typeof raw.itemId === 'string' && raw.itemId.trim()
+      ? { itemId: raw.itemId.trim() }
+      : {}),
+    ...(filters.length ? { filters } : {}),
+    ...(typeof raw.category === 'string' && raw.category.trim()
+      ? { category: raw.category.trim().slice(0, 32) }
+      : {}),
+    ...(tags.length ? { tags } : {}),
+    ...(raw.dither === 'bayer2' || raw.dither === 'bayer3' ||
+    raw.dither === 'bayer4' || raw.dither === 'nearest' || raw.dither === 'truecolor'
+      ? { dither: raw.dither }
+      : {}),
+    ...(map
+      ? {
+          orientation,
+          tileCenter,
+          collision: collisionFromJson(raw.collision),
+          ...(variantCollisions ? { variantCollisions } : {}),
+          ...(typeof raw.walkSound === 'string' && raw.walkSound.trim()
+            ? { walkSound: raw.walkSound.trim() }
+            : {}),
+          ...(finiteNumber(raw.walkCost)
+            ? { walkCost: Math.min(1000, Math.max(1, Math.round(raw.walkCost))) }
+            : {}),
+          ...(typeof raw.role === 'string' && raw.role.trim()
+            ? { role: raw.role.trim() }
+            : {}),
+          ...(typeof raw.autotile === 'string' && raw.autotile.trim()
+            ? { autotile: raw.autotile.trim() }
+            : {}),
+          ...(typeof raw.layer === 'string' && raw.layer.trim()
+            ? { layer: raw.layer.trim() }
+            : {}),
+          ...(raw.shadow && typeof raw.shadow === 'object' &&
+          !Array.isArray(raw.shadow) &&
+          typeof (raw.shadow as { asset?: unknown }).asset === 'string'
+            ? {
+                shadow: {
+                  ...(raw.shadow as { asset: string; w?: number; h?: number }),
+                },
+              }
+            : {}),
+          ...(typeof raw.shoreFoam === 'string' && raw.shoreFoam.trim()
+            ? { shoreFoam: raw.shoreFoam.trim() }
+            : {}),
+          ...(raw.impassable === true ? { impassable: true } : {}),
+          ...(typeof raw.digInto === 'string' && raw.digInto.trim()
+            ? { digInto: raw.digInto.trim() }
+            : {}),
+        }
+      : {}),
+  }
+}
+
+function serializeUsageFilter(filter: UsageFilter): Record<string, unknown> {
+  return 'preset' in filter ? { preset: filter.preset } : { ops: filter.ops }
+}
+
+function serializeUsage(usage: AssetUsage): Record<string, unknown> {
+  return {
+    ...usage,
+    ...(usage.collision !== undefined ? { collision: collisionToJson(usage.collision) } : {}),
+    ...(usage.variantCollisions
+      ? { variantCollisions: usage.variantCollisions.map(collisionToJson) }
+      : {}),
+    ...(usage.tileCenter ? { tileCenter: { ...usage.tileCenter } } : {}),
+    ...(usage.filters ? { filters: usage.filters.map(serializeUsageFilter) } : {}),
+  }
+}
+
+/** Projects a named usage into the runtime tile shape. */
+export function usageTileMeta(image: CodefunTileMeta, usage: AssetUsage): CodefunTileMeta {
+  const orientation =
+    usage.orientation ?? (usage.map === 'ground' ? 'horizontal' : 'vertical')
+  return {
+    ...image,
+    id: usage.id,
+    name: usage.name,
+    kind: usage.map ?? 'decor',
+    mapUsage: usage.map !== undefined,
+    tags: usage.tags,
+    category: usage.category,
+    custom: image.custom,
+    usages: undefined,
+    collision: usage.collision ?? false,
+    ...(usage.variantCollisions ? { variantCollisions: usage.variantCollisions } : {}),
+    orientation,
+    ...(usage.tileCenter ? { tileCenter: usage.tileCenter } : {}),
+    ...(usage.layer ? { layer: usage.layer } : {}),
+    ...(usage.role ? { role: usage.role } : {}),
+    ...(usage.autotile ? { autotile: usage.autotile } : {}),
+    ...(usage.walkSound ? { walkSound: usage.walkSound } : {}),
+    ...(usage.walkCost !== undefined ? { walkCost: usage.walkCost } : {}),
+    ...(usage.shadow ? { shadow: usage.shadow } : {}),
+    ...(usage.shoreFoam ? { shoreFoam: usage.shoreFoam } : {}),
+    ...(usage.impassable ? { impassable: true } : {}),
+    ...(usage.digInto ? { digInto: usage.digInto } : {}),
+    ...(usage.dither ? { dither: usage.dither } : {}),
+  }
+}
+
 /** Normalise les métadonnées lues du disque ou d'un bundle. */
 export function normalizeTileMeta(raw: unknown): CodefunTileMeta {
   const source = { ...(raw as Record<string, unknown>) }
@@ -185,25 +380,24 @@ export function normalizeTileMeta(raw: unknown): CodefunTileMeta {
   const variantCollisions = Array.isArray(source.variantCollisions)
     ? source.variantCollisions.map(collisionFromJson)
     : undefined
-  const mapUsages = Array.isArray(source.mapUsages)
-    ? source.mapUsages.map((entry) => {
-        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return entry
-        const usage = { ...(entry as Record<string, unknown>) }
-        if ('collision' in usage) usage.collision = collisionFromJson(usage.collision)
-        usage.tileCenter = resolveTileCenter({
-          orientation: usage.orientation === 'horizontal' || usage.orientation === 'vertical'
-            ? usage.orientation
-            : orientation,
-          tileCenter: finitePoint(usage.tileCenter) ? usage.tileCenter : undefined,
-        })
-        return usage
-      })
+  const usages = Array.isArray(source.usages)
+    ? source.usages
+        .map((entry) => normalizeUsage(entry, {
+          id: typeof source.id === 'string' ? source.id : '',
+          name: typeof source.name === 'string' ? source.name : undefined,
+        }))
+        .filter((entry): entry is AssetUsage => entry !== null)
     : undefined
+  if (usages?.length) {
+    return {
+      ...source,
+      ...(usages ? { usages } : {}),
+    } as unknown as CodefunTileMeta
+  }
   return {
     ...source,
     collision,
     ...(variantCollisions ? { variantCollisions } : {}),
-    ...(mapUsages ? { mapUsages } : {}),
     tileCenter,
   } as unknown as CodefunTileMeta
 }
@@ -212,24 +406,35 @@ export function normalizeTileMeta(raw: unknown): CodefunTileMeta {
 export function serializeTileMeta(meta: CodefunTileMeta): Record<string, unknown> {
   const {
     hasShadow: _hasShadow,
+    usages,
+    renderOps: _renderOps,
+    kind: _kind,
+    mapUsage: _mapUsage,
+    tags: _tags,
+    category: _category,
+    orientation: _orientation,
+    collision: _collision,
+    variantCollisions: _variantCollisions,
+    layer: _layer,
+    autotile: _autotile,
+    role: _role,
+    shadow: _shadow,
+    shoreFoam: _shoreFoam,
+    impassable: _impassable,
+    digInto: _digInto,
+    walkSound: _walkSound,
+    walkCost: _walkCost,
+    tileCenter: _tileCenter,
+    dither: _dither,
     ...rest
   } = meta as CodefunTileMeta & {
     hasShadow?: unknown
   }
-  const tileCenter = resolveTileCenter(meta)
-  const mapUsages = meta.mapUsages?.map((usage) => ({
-    ...usage,
-    ...(usage.collision !== undefined ? { collision: collisionToJson(usage.collision) } : {}),
-    ...(usage.tileCenter ? { tileCenter: { ...usage.tileCenter } } : {}),
-  }))
   return {
     ...rest,
-    collision: collisionToJson(meta.collision),
-    ...(meta.variantCollisions
-      ? { variantCollisions: meta.variantCollisions.map(collisionToJson) }
+    ...(usages
+      ? { usages: usages.map(serializeUsage) }
       : {}),
-    ...(mapUsages ? { mapUsages } : {}),
-    tileCenter: { ...tileCenter },
   }
 }
 

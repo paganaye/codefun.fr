@@ -1,5 +1,5 @@
 {
-  "revision": 11,
+  "revision": 12,
   "content": {
     "format": "codefun-npc@1",
     "id": "char4",
@@ -11,18 +11,19 @@
         "00Skin": "female001-03.json",
         "01Costume": "woman-clothes009-thief.png",
         "02Eye": "shared-eyes009.png",
-        "03Hair": "woman-hair001-01.json",
         "13Shadow": "shadow1.png",
-        "08Makeup": "makeup001-eyebrows-01.png"
+        "08Makeup": "makeup001-eyebrows-01.png",
+        "05Hat": "hat006-wizard.png",
+        "03HairHat": "woman-hair001-01.png"
       }
+    },
+    "colors": {
+      "background": "#eaeef0",
+      "border": "#457291"
     },
     "tags": [
       "abc",
       "def"
-    ],
-    "colors": {
-      "background": "#efeceb",
-      "border": "#8b6660"
-    }
+    ]
   }
 }

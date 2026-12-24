@@ -64,7 +64,8 @@ function prepareThumbnails(): void {
       pendingImages = Math.max(0, pendingImages - 1)
       scheduleDraw()
     }
-    image.src = withGameVersion(`/api/games/${encodeURIComponent(props.map.game)}/assets/tiles/${encodeURIComponent(asset.id)}.png`)
+    const imageId = asset.imageId ?? asset.id
+    image.src = withGameVersion(`/api/games/${encodeURIComponent(props.map.game)}/assets/tiles/${encodeURIComponent(imageId)}.png`)
     images.set(asset.id, image)
   }
 }

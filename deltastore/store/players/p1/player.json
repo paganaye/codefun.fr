@@ -1,22 +1,21 @@
 {
-  "revision": 477,
+  "revision": 590,
   "content": {
     "format": "codefun-user@1",
     "uid": "1",
     "name": "Dev local",
     "role": "god",
     "createdAt": "2026-12-08T11:22:41.237Z",
-    "lastSeenAt": "2026-12-23T21:28:15.457Z",
+    "lastSeenAt": "2026-12-24T14:50:29.945Z",
     "appearance": {
       "set": "pipoya",
       "layers": {
-        "00Skin": "male001-04.json",
-        "01Costume": "man-clothes014-student-03.png",
-        "02Eye": "shared-eyes004.png",
+        "00Skin": "female001-05.json",
+        "01Costume": "woman-clothes005-brave.png",
+        "02Eye": "shared-eyes014.png",
+        "03Hair": "woman-hair014-02.json",
         "13Shadow": "shadow1.png",
-        "05Hat": "hat016-ribbon02.json",
-        "09Beard": "beard004-02.json",
-        "03HairHat": "man-hair006-01.png"
+        "11Tail": "tail003-dog.png"
       }
     },
     "settings": {

@@ -6,7 +6,8 @@ import { parseJs } from '@/lang/parse'
 ZZFX.volume = 1
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, watch } from 'vue'
 import type { CellSides, DzValue, FlipMode, TileOffset, GameAsset, MapData } from '@/game/GameMap'
-import type { Collision, MapUsage } from '@/game/codefunPng'
+import type { AssetUsage, Collision } from '@/game/codefunPng'
+import type { FilterOp } from '@/game/imageFilters'
 import type { ImageColors } from '@/game/imageColors'
 import type { Orientation, TileCenter } from '@/game/anchor'
 import type { DitherMode } from '@/bitmap/quantize'
@@ -245,7 +246,7 @@ const props = defineProps<{
     colors?: ImageColors
     custom?: Record<string, unknown>
     mapUsage?: boolean
-    mapUsages?: MapUsage[]
+    usages?: AssetUsage[]
     walkSound?: string
     walkCost?: number
     dither?: DitherMode
@@ -258,6 +259,8 @@ const props = defineProps<{
   paintTiles: Array<{
     id: string
     name: string
+    imageId: string
+    imageName: string
     url: string
     w: number
     h: number
@@ -270,6 +273,7 @@ const props = defineProps<{
     role?: string
     /** Tags de l'asset, choisis parmi les tags déclarés pour les images. */
     tags?: string[]
+    ops?: FilterOp[]
   }>
   paintTileId: string
   /** Variante imposée pour l'outil Sol. */
@@ -734,6 +738,7 @@ const ItemEditorScreen = defineAsyncComponent(() => import('@/components/ItemEdi
 const ItemEditor = defineAsyncComponent(() => import('@/components/ItemEditor.vue'))
 const BitmapEditor = defineAsyncComponent(() => import('@/components/BitmapEditor.vue'))
 const ZzfxEditor = defineAsyncComponent(() => import('@/components/ZzfxEditor.vue'))
+const MidiEditor = defineAsyncComponent(() => import('@/components/MidiEditor.vue'))
 
 /** Les outils de peinture forment la sous-barre de la page Map. */
 const pipetteTool = computed(
@@ -1041,6 +1046,9 @@ const ideVisibleRoute = computed<IdeRoute>(() => {
   }
   if (active && isFilterTabId(active)) {
     return { screen: 'effect', effectId: filterTabPresetId(active) }
+  }
+  if (active && isImageTabId(active)) {
+    return { screen: 'image', assetId: imageTabAssetId(active) }
   }
   return { screen: 'workspace' }
 })
@@ -2093,7 +2101,9 @@ const filteredPaintGroups = computed(() => {
   return paintGroups.value
     .map((group) => ({
       ...group,
-      tiles: group.tiles.filter((tile) => tile.name.toLowerCase().includes(query)),
+      tiles: group.tiles.filter((tile) =>
+        tile.name.toLowerCase().includes(query) ||
+        tile.imageName.toLowerCase().includes(query)),
     }))
     .filter((group) => group.tiles.length > 0)
 })
@@ -2230,6 +2240,11 @@ const imageLibraryAssets = computed<LibraryAsset[]>(() =>
         tile.layer ?? '',
         tile.role ?? '',
         ...(tile.tags ?? []),
+        ...(tile.usages ?? []).flatMap((usage) => [
+          usage.name,
+          usage.category ?? '',
+          ...(usage.tags ?? []),
+        ]),
       ].join(' '),
       typePaths,
       tile,
@@ -2681,7 +2696,9 @@ function openLibraryAsset(asset: LibraryAsset): void {
     else if (asset.effect.kind === 'filter') void openFilterTab(asset.effect.id)
   } else if (
     asset.kind === 'audio' &&
-    (asset.asset.source.type === 'zzfx' || asset.asset.source.type === 'zzfx-sequence')
+    (asset.asset.source.type === 'zzfx' ||
+      asset.asset.source.type === 'zzfx-sequence' ||
+      asset.asset.source.type === 'midi')
   ) {
     editSoundAsset(asset.asset)
   }
@@ -3339,6 +3356,9 @@ function buildNewImagePayload(): BitmapSavePayload {
   const fixedSize = fixedNewImageSize()
   const size = fixedSize ?? selectedNewImageSize()
   const isGround = type === 'ground' || type === 'surface'
+  const name =
+    newImageNameDraft.value.trim() ||
+    newImageDefaultName(type, newImageDecorTypeDraft.value, newImageHouseTypeDraft.value)
   const orientation: Orientation =
     isGround
       ? 'horizontal'
@@ -3359,15 +3379,10 @@ function buildNewImagePayload(): BitmapSavePayload {
   let role: string | undefined
   let autotile: string | undefined
   let variants = 1
-  let mapUsage = true
-  const mapUsages: MapUsage[] = []
-  if (type === 'ground') {
-    mapUsages.push({ type: 'ground' })
-  } else if (type === 'surface') {
+  if (type === 'surface') {
     layer = 'surface'
     autotile = 'blob47'
     variants = 47
-    mapUsages.push({ type: 'ground' })
   } else if (type === 'decor') {
     if (newImageDecorTypeDraft.value === 'fence') {
       role = 'fence-deco'
@@ -3377,12 +3392,6 @@ function buildNewImagePayload(): BitmapSavePayload {
       role = 'heap-deco'
       variants = 5
     }
-    mapUsages.push({
-      type: 'decor',
-      ...(role ? { role } : {}),
-      ...(autotile ? { autotile } : {}),
-      orientation,
-    })
   } else if (type === 'house') {
     const houseType = newImageHouseTypeDraft.value
     if (houseType === 'wall') role = 'wall'
@@ -3390,39 +3399,35 @@ function buildNewImagePayload(): BitmapSavePayload {
     else if (houseType === 'door') role = 'door'
     else if (houseType === 'window') role = 'window'
     if (houseType !== 'door' && houseType !== 'window') layer = 'structure'
-    mapUsages.push({
-      type: 'decor',
-      ...(role ? { role } : {}),
-      ...(layer ? { layer } : {}),
-      orientation,
-    })
   } else if (type === 'other') {
     layer = 'other'
-    mapUsage = false
   }
+  const usages: AssetUsage[] = type === 'other'
+    ? []
+    : [{
+        id: 'new_usage',
+        name,
+        map: isGround ? 'ground' : 'decor',
+        orientation,
+        collision: false,
+        ...(layer ? { layer } : {}),
+        ...(role ? { role } : {}),
+        ...(autotile ? { autotile } : {}),
+        dither: 'truecolor',
+      }]
   return {
     png: blankImagePng(size.width * variants, size.height),
     collision: false,
     variantCollisions: [],
-    name:
-      newImageNameDraft.value.trim() ||
-      newImageDefaultName(type, newImageDecorTypeDraft.value, newImageHouseTypeDraft.value),
+    name,
     width: size.width,
     height: size.height,
     variants,
     kind: isGround ? 'ground' : 'decor',
-    ...(layer ? { layer } : {}),
-    ...(role ? { role } : {}),
-    ...(autotile ? { autotile } : {}),
-    mapUsages,
-    orientation,
-    tileCenter: { x: size.width / 2, y: size.height / 2 },
-    tags: [...newImageTagsDraft.value],
+    usages,
     ...(newImageCustomDataDraft.value && Object.keys(newImageCustomDataDraft.value).length
       ? { custom: { ...newImageCustomDataDraft.value } }
       : {}),
-    mapUsage,
-    dither: 'truecolor',
     variantNames: [],
   }
 }
@@ -3579,7 +3584,7 @@ function imageEditorPropsForAsset(assetId: string) {
     initialCategory: tile.category,
     initialCustom: tile.custom,
     initialMapUsage: tile.mapUsage,
-    initialMapUsages: tile.mapUsages,
+    initialUsages: tile.usages,
     initialWalkSound: tile.walkSound,
     initialWalkCost: tile.walkCost ?? 1,
     initialFps: tile.fps,
@@ -3760,8 +3765,24 @@ async function deleteSoundTab(assetId: string): Promise<void> {
 }
 
 function editSoundAsset(asset: (typeof props.audioAssets)[number]): void {
-  if (asset.source.type !== 'zzfx' && asset.source.type !== 'zzfx-sequence') return
+  if (
+    asset.source.type !== 'zzfx' &&
+    asset.source.type !== 'zzfx-sequence' &&
+    asset.source.type !== 'midi'
+  ) {
+    return
+  }
   void openSoundTab(asset.id)
+}
+
+function soundTabMidiAsset(tabId: string): (typeof props.audioAssets)[number] | null {
+  const asset = props.audioAssets.find((entry) => entry.id === soundTabAssetId(tabId))
+  return asset?.source.type === 'midi' ? asset : null
+}
+
+function toggleSoundTabPreview(tabId: string): void {
+  const asset = props.audioAssets.find((entry) => entry.id === soundTabAssetId(tabId))
+  if (asset) toggleAudio(asset)
 }
 
 function closeSoundAssetPicker(): void {
@@ -6113,6 +6134,7 @@ async function openMapBrowserEntry(id: string): Promise<void> {
 
 async function openImageTab(assetId: string): Promise<void> {
   const tabId = imageTabId(assetId)
+  leftSidebarOpen.value = false
   if (findWorkspaceTabSlot(tabId) !== null) {
     activateWorkspaceTab(tabId)
     return
@@ -6851,6 +6873,7 @@ function sameIdeRoute(a: IdeRoute, b: IdeRoute): boolean {
   if (a.screen !== b.screen) return false
   if (a.screen === 'list' && b.screen === 'list') return a.list === b.list
   if (a.screen === 'map' && b.screen === 'map') return a.mapId === b.mapId
+  if (a.screen === 'image' && b.screen === 'image') return a.assetId === b.assetId
   if (a.screen === 'effect' && b.screen === 'effect') return a.effectId === b.effectId
   return true
 }
@@ -6872,6 +6895,11 @@ async function applyIdeRoute(route: IdeRoute): Promise<void> {
       return
     }
     openLeftScreen('library-effects')
+    return
+  }
+  if (route.screen === 'image') {
+    await openImageTab(route.assetId)
+    leftSidebarOpen.value = false
     return
   }
   if (route.screen === 'map') {
@@ -8430,7 +8458,7 @@ onBeforeUnmount(() => {
                                       </svg>
                                     </button>
                                     <button
-                                      v-if="asset.asset.source.type === 'zzfx' || asset.asset.source.type === 'zzfx-sequence'"
+                                      v-if="asset.asset.source.type === 'zzfx' || asset.asset.source.type === 'zzfx-sequence' || asset.asset.source.type === 'midi'"
                                       type="button"
                                       class="resource-edit-icon"
                                       title="Edit"
@@ -8520,8 +8548,18 @@ onBeforeUnmount(() => {
                           <p v-else class="script-tile-info-empty">Image not found.</p>
                         </template>
                         <template v-else-if="isSoundTabId(tabId)">
+                          <MidiEditor
+                            v-if="soundTabMidiAsset(tabId)"
+                            :key="`midi-${tabId}`"
+                            :asset-id="soundTabAssetId(tabId)"
+                            :name="soundTabMidiAsset(tabId)?.name ?? ''"
+                            :url="soundTabMidiAsset(tabId)?.url ?? ''"
+                            :playing="playingAudioId === soundTabAssetId(tabId)"
+                            @toggle-preview="toggleSoundTabPreview(tabId)"
+                            @delete-sound="deleteSoundTab(soundTabAssetId(tabId))"
+                          />
                           <ZzfxEditor
-                            v-if="soundTabAssetExists(tabId)"
+                            v-else-if="soundTabAssetExists(tabId)"
                             :key="tabId"
                             :tab-id="tabId || ''"
                             :save-document="

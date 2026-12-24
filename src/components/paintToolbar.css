@@ -357,6 +357,34 @@
   background: var(--ed-button-bg);
 }
 
+.map-tile-usage-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 0 6px 8px;
+}
+
+.map-tile-usage-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.map-tile-usage-name {
+  width: 78px;
+  flex: 0 0 78px;
+  overflow: hidden;
+  padding-top: 4px;
+  color: var(--ed-text-muted);
+  font-size: calc(10px * var(--editor-text-scale, 1));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-tile-usage-row .map-tile-variants {
+  padding: 0;
+}
+
 .map-tile-empty {
   padding: 6px 7px;
   color: var(--ed-text-muted);

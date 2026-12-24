@@ -1,16 +1,16 @@
 {
-  "revision": 228,
+  "revision": 265,
   "content": {
     "format": "codefun-game@1",
     "language": "en",
     "id": "g2",
-    "name": "Green Island",
+    "name": "Landing",
     "author": "Pascal",
     "ownerUid": "8bd09317-0eeb-4323-8d39-6a0431ee97fe",
     "visibility": "public",
     "createdAt": "2026-12-02T14:14:35.494Z",
-    "updatedAt": "2026-12-23T18:53:58.769Z",
-    "version": 5109,
+    "updatedAt": "2026-12-24T14:55:07.463Z",
+    "version": 5146,
     "mapChanges": "personal",
     "defaultMap": "m1",
     "gamevars": {
@@ -77,7 +77,7 @@
     "maps": [
       {
         "id": "m1",
-        "name": "Green Island",
+        "name": "Landing",
         "file": "maps/m1.json",
         "maxPlayers": 10
       },

@@ -9,6 +9,7 @@ import AccordionSection from '@/components/AccordionSection.vue'
 import AddMenu, { type AddMenuItem } from '@/components/AddMenu.vue'
 import CustomDataEditor from '@/components/CustomDataEditor.vue'
 import type { CustomVarDefinition } from '@/game/customVars'
+import type { AssetUsage } from '@/game/codefunPng'
 import RowActionButton from '@/components/RowActionButton.vue'
 import TileThumb from '@/components/TileThumb.vue'
 import type {
@@ -38,6 +39,7 @@ interface LoadedTile {
   anim: number
   variants: number
   kind: 'ground' | 'decor'
+  usages?: AssetUsage[]
 }
 
 interface LayerContent {
@@ -317,7 +319,20 @@ const missingChoices = computed<AddChoice[]>(() => {
 })
 
 function tileOf(id: string): LoadedTile | undefined {
-  return props.loadedTiles.find((tile) => tile.id === id)
+  const direct = props.loadedTiles.find((tile) => tile.id === id)
+  if (direct) return direct
+  for (const tile of props.loadedTiles) {
+    const usage = tile.usages?.find((entry) => entry.id === id)
+    if (usage) {
+      return {
+        ...tile,
+        id: usage.id,
+        name: usage.name,
+        kind: usage.map ?? tile.kind,
+      }
+    }
+  }
+  return undefined
 }
 
 function assetName(id: string): string {
