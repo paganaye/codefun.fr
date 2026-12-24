@@ -2025,7 +2025,6 @@ async function applyLocationRoute(ide: IdeRoute | null): Promise<void> {
         charEditTarget.value = null
       }
       if (ideOpen.value) {
-        if (game) await game.closeEditingMap()
         hideIdeSurface()
       }
       ideRoute.value = null
@@ -2664,10 +2663,6 @@ async function closeCode(): Promise<void> {
   await flushGlobalCode()
   await flushUserCode()
   if (previewingEffectId) stopEffect(previewingEffectId)
-  if (game && !(await game.closeEditingMap())) {
-    window.alert("Unable to return to the player's map.")
-    return
-  }
   hideIdeSurface()
   syncLocationUrl()
 }

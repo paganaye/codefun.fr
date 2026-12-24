@@ -227,10 +227,6 @@ export interface GameHandle {
   getCurrentMap(): string
   /** Case d'entrée (spawn) de la carte chargée. */
   getMapSpawn(): { x: number; y: number; floor: number }
-  /** Charge une carte dans l'éditeur sans déplacer le joueur. */
-  openEditingMap(mapId: string): Promise<boolean>
-  /** Rend de nouveau la carte du joueur à l'éditeur. */
-  closeEditingMap(): Promise<boolean>
   /** Cartes déclarées par le jeu. */
   getMaps(): Array<{ id: string; name: string }>
   /** Crée une carte vierge et met à jour la liste du jeu. */
@@ -1053,10 +1049,6 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   }
 
   const map = gameData.map
-  /** Carte du joueur quand l'éditeur affiche une autre carte. */
-  let editingDetachedFromId: string | null = null
-  /** Position sauvegardée du joueur pendant l'édition d'une autre carte. */
-  let detachedPlayer: { x: number; y: number; floor: number; facing: Facing } | null = null
   function fitUiToMap(): void {
     const width = Math.min(VIEW_W, map.width * TILE)
     const height = Math.min(VIEW_H, map.height * TILE)
@@ -1479,9 +1471,6 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     floor: number
     facing: Facing
   } {
-    if (editingDetachedFromId && detachedPlayer) {
-      return { map: editingDetachedFromId, ...detachedPlayer }
-    }
     return {
       map: map.data.id,
       x: player.cell.x,
@@ -5413,93 +5402,6 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     return true
   }
 
-  /** Remplace le contenu de la carte affichée par celle d'une autre carte. */
-  async function loadMapForEditor(mapId: string): Promise<boolean> {
-    const started = performance.now()
-    const remoteMap = await gameData.loadMapData(mapId, { fresh: true })
-    const fetchMs = performance.now() - started
-    if (!remoteMap) return false
-    const incoming = new GameMap(remoteMap)
-    const ids = incoming.collectTileIds()
-    const tilesStart = performance.now()
-    await gameData.ensureTilesLoaded([...ids.grounds, ...ids.decors])
-    const tilesMs = performance.now() - tilesStart
-    const applyStart = performance.now()
-    gameData.cacheMapData(map.toData())
-    map.replaceFrom(remoteMap)
-    map.setGameAssets(gameData.gameAssets)
-    gameData.syncMapTileMetas()
-    map.setInstanceOverrides(instanceData.maps[mapId]?.tiles ?? {})
-    lastSavedMap = structuredClone(map.toData())
-    scriptRunner.compile(map, gameCode)
-    showCompileErrors()
-    mapVars = mapVarsFor()
-    selectedTile = null
-    updateSelection()
-    fitUiToMap()
-    void loadMapNpcs()
-    markMapDirty()
-    if (DEBUG.MAP_LOAD_TIME) {
-      console.log('[debug][map-load] loadMapForEditor', {
-        map: mapId,
-        fetchMs: Math.round(fetchMs),
-        tilesMs: Math.round(tilesMs),
-        applyMs: Math.round(performance.now() - applyStart),
-        totalMs: Math.round(performance.now() - started),
-        tileCount: gameData.tiles.tiles.size,
-      })
-    }
-    return true
-  }
-
-  /**
-   * L'éditeur peut afficher une autre carte que celle du joueur. La carte du
-   * joueur reste en place : position, sauvegarde et visite ne changent pas.
-   */
-  async function openEditingMap(mapId: string): Promise<boolean> {
-    if (mapId === map.data.id) return true
-    const playerMapId = editingDetachedFromId ?? map.data.id
-    const original = detachedPlayer ?? {
-      x: player.cell.x,
-      y: player.cell.y,
-      floor: player.floor,
-      facing: player.facing,
-    }
-    const returningToPlayerMap = editingDetachedFromId !== null && mapId === playerMapId
-    if (!(await flushMapBeforeSwitch())) return false
-    if (!(await loadMapForEditor(mapId))) return false
-    if (returningToPlayerMap) {
-      editingDetachedFromId = null
-      detachedPlayer = null
-      player.teleport(original.x, original.y, map, original.floor)
-      player.facing = original.facing
-    } else {
-      detachedPlayer = original
-      editingDetachedFromId = playerMapId
-      const spawn = map.data.spawn
-      player.teleport(spawn.x, spawn.y, map, spawn.floor)
-    }
-    syncCamera()
-    return true
-  }
-
-  /** Revient sur la carte du joueur après une édition sur une autre carte. */
-  async function closeEditingMap(): Promise<boolean> {
-    if (!editingDetachedFromId) return true
-    const playerMapId = editingDetachedFromId
-    const original = detachedPlayer
-    if (!(await flushMapBeforeSwitch())) return false
-    if (!(await loadMapForEditor(playerMapId))) return false
-    editingDetachedFromId = null
-    detachedPlayer = null
-    if (original) {
-      player.teleport(original.x, original.y, map, original.floor)
-      player.facing = original.facing
-    }
-    syncCamera()
-    return true
-  }
-
   async function duplicateMapOption(mapId: string, rawName: string): Promise<string | null> {
     if (!canEdit) return null
     const name = rawName.trim().slice(0, 80)
@@ -6009,14 +5911,6 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   }
 
   function getPlayerPlacement(): { x: number; y: number; floor: number; map: string } {
-    if (editingDetachedFromId && detachedPlayer) {
-      return {
-        x: detachedPlayer.x,
-        y: detachedPlayer.y,
-        floor: detachedPlayer.floor,
-        map: editingDetachedFromId,
-      }
-    }
     return { x: player.cell.x, y: player.cell.y, floor: player.floor, map: map.data.id }
   }
 
@@ -6427,8 +6321,6 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     getMapSpawn(): { x: number; y: number; floor: number } {
       return { ...map.data.spawn }
     },
-    openEditingMap,
-    closeEditingMap,
     getMaps(): Array<{ id: string; name: string }> {
       return gameData.maps.map((map) => ({ id: map.id, name: map.name }))
     },
