@@ -484,6 +484,8 @@ export interface ScriptBreakpoint {
 }
 
 export interface GameOptions {
+  /** Existing store loaded by the IDE, reused to keep local edits visible. */
+  gameData?: GameData
   /** Partie serveur unique : si absente, ancien mode local. */
   saveId?: string
   /** Jeu chargé ; `g2` par défaut. */
@@ -581,7 +583,9 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   const [, gameData, initialPlayerFrames, loadedSave, loadedInstance, loadedUserGame, translationFile, engineTranslationFile, loadedProgram] =
     await Promise.all([
       traceBootPhase('Loading pixel font', loadPixelFont()),
-      traceBootPhase('Loading game data', GameData.load(gameId, demoData as unknown as MapData, Boolean(options.saveId))),
+      options.gameData
+        ? Promise.resolve(options.gameData)
+        : traceBootPhase('Loading game data', GameData.load(gameId, demoData as unknown as MapData, Boolean(options.saveId))),
       traceBootPhase('Loading player frames', loadPlayerFrames(localAppearance, gameId)),
       options.saveId
         ? traceBootPhase('Loading save', GameData.loadSaveFor(options.saveId))

@@ -775,6 +775,22 @@ export class GameData {
     return true
   }
 
+  /** Loads the data needed by the game runtime into this shared store. */
+  async prepareForRuntime(): Promise<void> {
+    const [audio, effects, itemFile] = await Promise.all([
+      this.audio.length ? Promise.resolve(this.audio) : loadGameAudio(this.gameId).catch(() => null),
+      this.effects.length ? Promise.resolve(this.effects) : loadGameEffects(this.gameId).catch(() => null),
+      this.items.length ? Promise.resolve(null) : loadItems(this.gameId).catch(() => null),
+    ])
+    if (audio) this.audio = audio
+    if (effects) this.effects = effects
+    if (itemFile) this.items = itemFile.items
+    const icons = await loadIconManifest(this.gameId).catch(() => ({}))
+    Object.assign(this.icons, icons)
+    if (!this.assetManager.complete) await this.loadAssetCatalog()
+    await this.buildItemUsageIcons()
+  }
+
   async preloadCachedImages(ids: Iterable<string>): Promise<Set<string>> {
     return preloadGameAssets(this.gameId, tileAssetPaths(ids))
   }
