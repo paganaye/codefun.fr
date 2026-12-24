@@ -6137,7 +6137,6 @@
         "anim": 4,
         "variants": 47,
         "fps": 6,
-        "shoreFoam": "foam_soft",
         "impassable": true,
         "walkSound": "water",
         "orientation": "horizontal",
@@ -7918,11 +7917,6 @@
         "h": 32,
         "anim": 1,
         "variants": 1,
-        "shadow": {
-          "asset": "shadow_soft",
-          "w": 26,
-          "h": 8
-        },
         "orientation": "vertical",
         "tags": [
           "outdoor"
@@ -8005,11 +7999,6 @@
         "h": 64,
         "anim": 1,
         "variants": 1,
-        "shadow": {
-          "asset": "shadow_soft",
-          "w": 28,
-          "h": 8
-        },
         "orientation": "vertical",
         "tags": [
           "outdoor"

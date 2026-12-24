@@ -381,8 +381,6 @@ export interface GameHandle {
     fps?: number
     loop?: boolean
     dither?: DitherMode
-    shadow?: { asset: string; w?: number; h?: number }
-    shoreFoam?: string
   }): Promise<GameAsset | null>
   /** Modifie un asset existant (nom, collision, pixels, métadonnées). */
   updateGameAsset(
@@ -411,8 +409,6 @@ export interface GameHandle {
       fps?: number
       loop?: boolean
       dither?: DitherMode
-      shadow?: { asset: string; w?: number; h?: number }
-      shoreFoam?: string
     },
   ): Promise<GameAsset | null>
   /** Supprime un asset créé dans le jeu. */
@@ -6969,8 +6965,6 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
             ...(input.autotile ? { autotile: input.autotile } : {}),
             ...(input.walkSound ? { walkSound: input.walkSound } : {}),
             ...(input.walkCost !== undefined ? { walkCost: input.walkCost } : {}),
-            ...(input.shadow ? { shadow: input.shadow } : {}),
-            ...(input.shoreFoam ? { shoreFoam: input.shoreFoam } : {}),
             ...(input.tags?.length ? { tags: input.tags } : {}),
             ...(input.category ? { category: input.category } : {}),
           }]

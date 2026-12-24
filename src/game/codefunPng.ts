@@ -65,8 +65,6 @@ export interface AssetUsage {
   role?: string
   autotile?: string
   layer?: string
-  shadow?: { asset: string; w?: number; h?: number }
-  shoreFoam?: string
   impassable?: boolean
   digInto?: string
 }
@@ -116,12 +114,8 @@ export interface CodefunTileMeta {
   autotile?: string
   /** Famille : `wall` (murs), `roof` (toits), `door` (portes), `window` (fenêtres), `wall-deco` (décorations murales) ou `fence-deco` (décorations de clôture). */
   role?: string
-  /** Ombre portée : asset de type décor/effet et dimensions du quad au sol. */
-  shadow?: { asset: string; w?: number; h?: number }
   /** Fichier `<id>.shadow.png` présent à côté du PNG. */
   hasShadow?: boolean
-  /** Asset d'écume animé, dessiné au bord de cette surface. */
-  shoreFoam?: string
   /** Cet élément bloque le passage même sans collision de décor. */
   impassable?: boolean
   /** Sol obtenu en creusant depuis cet asset. */
@@ -295,18 +289,6 @@ function normalizeUsage(
           ...(typeof raw.layer === 'string' && raw.layer.trim()
             ? { layer: raw.layer.trim() }
             : {}),
-          ...(raw.shadow && typeof raw.shadow === 'object' &&
-          !Array.isArray(raw.shadow) &&
-          typeof (raw.shadow as { asset?: unknown }).asset === 'string'
-            ? {
-                shadow: {
-                  ...(raw.shadow as { asset: string; w?: number; h?: number }),
-                },
-              }
-            : {}),
-          ...(typeof raw.shoreFoam === 'string' && raw.shoreFoam.trim()
-            ? { shoreFoam: raw.shoreFoam.trim() }
-            : {}),
           ...(raw.impassable === true ? { impassable: true } : {}),
           ...(typeof raw.digInto === 'string' && raw.digInto.trim()
             ? { digInto: raw.digInto.trim() }
@@ -355,8 +337,6 @@ export function usageTileMeta(image: CodefunTileMeta, usage: AssetUsage): Codefu
     ...(usage.autotile ? { autotile: usage.autotile } : {}),
     ...(usage.walkSound ? { walkSound: usage.walkSound } : {}),
     ...(usage.walkCost !== undefined ? { walkCost: usage.walkCost } : {}),
-    ...(usage.shadow ? { shadow: usage.shadow } : {}),
-    ...(usage.shoreFoam ? { shoreFoam: usage.shoreFoam } : {}),
     ...(usage.impassable ? { impassable: true } : {}),
     ...(usage.digInto ? { digInto: usage.digInto } : {}),
   }
@@ -416,8 +396,6 @@ export function serializeTileMeta(meta: CodefunTileMeta): Record<string, unknown
     layer: _layer,
     autotile: _autotile,
     role: _role,
-    shadow: _shadow,
-    shoreFoam: _shoreFoam,
     impassable: _impassable,
     digInto: _digInto,
     walkSound: _walkSound,

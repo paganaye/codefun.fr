@@ -12,16 +12,15 @@ import {
   applyFilterOpsToSheet,
   type FilterOp,
 } from '@/game/imageFilters'
-import AccordionSection from '@/components/AccordionSection.vue'
-import AddMenu, { type AddMenuItem } from '@/components/AddMenu.vue'
-import PaletteColorPicker from '@/components/PaletteColorPicker.vue'
-import RowActionButton from '@/components/RowActionButton.vue'
+import FilterOperationsPanel from '@/components/FilterOperationsPanel.vue'
 import EditorSaveAsDialog from '@/components/EditorSaveAsDialog.vue'
 import PreviewSourceControl from '@/components/PreviewSourceControl.vue'
 import type { PreviewAsset, PreviewSourceSelection } from '@/components/previewSource'
 import { extractVariantRow } from '@/components/previewCanvas'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { useEditorDocumentGuard } from '@/editor/editorDocuments'
+import { cloneFilterOps } from '@/components/filterOps'
+import type { UsageFilter } from '@/game/codefunPng'
 
 const props = defineProps<{
   preset: GameEffectAsset | null
@@ -44,7 +43,6 @@ const previewAssetId = ref('')
 const previewVariant = ref(0)
 const deleteDialogOpen = ref(false)
 let applyingSave = false
-const openOps = ref<boolean[]>([])
 const previewBeforeCanvas = ref<HTMLCanvasElement | null>(null)
 const previewAfterCanvas = ref<HTMLCanvasElement | null>(null)
 const saveAsDialogOpen = ref(false)
@@ -77,93 +75,12 @@ const previewSource = computed<PreviewSourceSelection>({
   },
 })
 
-const OP_LABELS: Record<FilterOp['type'], string> = {
-  adjust: 'Hue / Contrast / Luminance',
-  replace_color: 'Replace color',
-  pixelate: 'Pixelate',
-  rotate: 'Rotate',
-  dither: 'Dither',
-}
-
-const OP_ICONS: Record<string, string[]> = {
-  adjust: ['M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2Z', 'M8 2v12M2 8h12'],
-  replace_color: ['M8 2 4 8a4 4 0 1 0 8 0L8 2Z', 'M8 9v3'],
-  pixelate: ['M3 3h4v4H3zM9 3h4v4H9zM3 9h4v4H3zM9 9h4v4H9z'],
-  rotate: ['M13 8a5 5 0 1 1-1.5-3.5', 'M13 3v3h-3'],
-  dither: ['M2 2h4v4H2zM10 2h4v4h-4zM6 6h4v4H6zM2 10h4v4H2zM10 10h4v4h-4z'],
-}
-
-const OP_OPTIONS: Array<{
-  id: string
-  label: string
-  iconPaths: string[]
-  create: () => FilterOp
-}> = [
-  {
-    id: 'adjust',
-    label: 'Hue / Contrast / Luminance',
-    iconPaths: OP_ICONS.adjust!,
-    create: () => ({ type: 'adjust', hue: 0, contrast: 0, luminance: 0 }),
-  },
-  {
-    id: 'replace_color',
-    label: 'Replace color',
-    iconPaths: OP_ICONS.replace_color!,
-    create: () => ({
-      type: 'replace_color',
-      mappings: [{ from: '#de6655', to: '#4a65dc' }],
-    }),
-  },
-  {
-    id: 'pixelate',
-    label: 'Pixelate',
-    iconPaths: OP_ICONS.pixelate!,
-    create: () => ({ type: 'pixelate', size: 2 }),
-  },
-  {
-    id: 'rotate',
-    label: 'Rotate',
-    iconPaths: OP_ICONS.rotate!,
-    create: () => ({ type: 'rotate', angle: 90 }),
-  },
-  {
-    id: 'dither',
-    label: 'Dither',
-    iconPaths: OP_ICONS.dither!,
-    create: () => ({ type: 'dither', mode: 'bayer2' }),
-  },
-]
-
-function opLabel(op: FilterOp): string {
-  if (op.type === 'dither') {
-    const mode =
-      op.mode === 'bayer2'
-        ? '2×2'
-        : op.mode === 'bayer3'
-          ? '3×3'
-          : op.mode === 'bayer4'
-            ? '4×4'
-            : 'nearest'
-    return `Dither ${mode}`
-  }
-  return OP_LABELS[op.type]
-}
-
-function cloneOps(source: FilterOp[]): FilterOp[] {
-  return source.map((op) =>
-    op.type === 'replace_color'
-      ? { ...op, mappings: op.mappings.map((mapping) => ({ ...mapping })) }
-      : { ...op },
-  )
-}
-
 function resetFromPreset(): void {
   const preset = props.preset
   name.value = preset?.name ?? 'New filter'
   ops.value = preset?.ops?.length
-    ? cloneOps(preset.ops)
+    ? cloneFilterOps(preset.ops)
     : [{ type: 'adjust', hue: 0, contrast: 0, luminance: 0 }]
-  openOps.value = ops.value.map((_, index) => index === 0)
   const preview = preset?.preview
   if (preview?.asset && props.assets.some((asset) => asset.id === preview.asset)) {
     previewMode.value = 'asset'
@@ -191,50 +108,8 @@ watch(
   { deep: true },
 )
 
-function addOp(op: FilterOp): void {
-  ops.value.push(op)
-  openOps.value.push(true)
-}
-
-function addOption(id: string): void {
-  const option = OP_OPTIONS.find((entry) => entry.id === id)
-  if (option) addOp(option.create())
-}
-
-const addOpItems = computed<AddMenuItem[]>(() =>
-  OP_OPTIONS.map((option) => ({
-    id: option.id,
-    label: option.label,
-    iconPaths: option.iconPaths,
-  })),
-)
-
-function onAddOpSelect(id: string): void {
-  addOption(id)
-}
-
-function addReplaceMapping(op: FilterOp): void {
-  if (op.type !== 'replace_color') return
-  op.mappings.push({ from: '#000000', to: '#ffffff' })
-}
-
-function removeReplaceMapping(op: FilterOp, index: number): void {
-  if (op.type !== 'replace_color' || op.mappings.length <= 1) return
-  op.mappings.splice(index, 1)
-}
-
-function removeOp(index: number): void {
-  ops.value.splice(index, 1)
-  openOps.value.splice(index, 1)
-}
-
-function moveOp(index: number, delta: number): void {
-  const next = index + delta
-  if (next < 0 || next >= ops.value.length) return
-  const [item] = ops.value.splice(index, 1)
-  const [open] = openOps.value.splice(index, 1)
-  if (item) ops.value.splice(next, 0, item)
-  if (open !== undefined) openOps.value.splice(next, 0, open)
+function onOpsUpdate(value: UsageFilter[]): void {
+  ops.value = value.filter((entry): entry is FilterOp => !('preset' in entry))
 }
 
 function loadImage(url: string): Promise<HTMLImageElement> {
@@ -355,7 +230,7 @@ async function persistFilter(id: string, rawName: string): Promise<boolean> {
     name: trimmed.slice(0, 80),
     kind: 'filter',
     duration: 0,
-    ops: cloneOps(ops.value),
+    ops: cloneFilterOps(ops.value),
     ...(preview ? { preview } : {}),
   }
   try {
@@ -426,142 +301,11 @@ useEditorDocumentGuard(
   <div class="filter-editor">
 
     <div class="filter-editor-body">
-      <section class="filter-ops-pane">
-        <div class="filter-ops-head">
-          <strong>Operations</strong>
-          <div class="filter-ops-head-right">
-            <span>{{ ops.length }}</span>
-            <AddMenu :items="addOpItems" @select="onAddOpSelect" />
-          </div>
-        </div>
-        <p v-if="!ops.length" class="filter-ops-empty">No operation yet.</p>
-        <AccordionSection
-          v-for="(op, index) in ops"
-          :key="`op-${index}`"
-          :open="openOps[index] === true"
-          @update:open="openOps[index] = $event"
-        >
-          <template #header>
-            <div class="filter-op-header">
-              <span class="filter-op-title">{{ index + 1 }}. {{ opLabel(op) }}</span>
-              <div class="filter-op-move">
-                <RowActionButton
-                  title="Move up"
-                  aria-label="Move up"
-                  :disabled="index === 0"
-                  @click.stop="moveOp(index, -1)"
-                >
-                  ↑
-                </RowActionButton>
-                <RowActionButton
-                  title="Move down"
-                  aria-label="Move down"
-                  :disabled="index === ops.length - 1"
-                  @click.stop="moveOp(index, 1)"
-                >
-                  ↓
-                </RowActionButton>
-                <RowActionButton
-                  danger
-                  title="Remove"
-                  aria-label="Remove"
-                  @click.stop="removeOp(index)"
-                >
-                  ×
-                </RowActionButton>
-              </div>
-            </div>
-          </template>
-          <div class="filter-op-body">
-          <template v-if="op.type === 'adjust'">
-            <label class="filter-op-field">
-              <span>Hue</span>
-              <div class="filter-op-range">
-                <input v-model.number="op.hue" type="range" min="-180" max="180" step="1" />
-                <input v-model.number="op.hue" type="number" min="-180" max="180" step="1" />
-              </div>
-            </label>
-            <label class="filter-op-field">
-              <span>Contrast</span>
-              <div class="filter-op-range">
-                <input v-model.number="op.contrast" type="range" min="-100" max="100" step="1" />
-                <input v-model.number="op.contrast" type="number" min="-100" max="100" step="1" />
-              </div>
-            </label>
-            <label class="filter-op-field">
-              <span>Luminance</span>
-              <div class="filter-op-range">
-                <input v-model.number="op.luminance" type="range" min="-100" max="100" step="1" />
-                <input v-model.number="op.luminance" type="number" min="-100" max="100" step="1" />
-              </div>
-            </label>
-          </template>
-          <template v-else-if="op.type === 'replace_color'">
-            <p class="filter-op-hint">
-              Matches the nearest palette color in OKLab to each pixel.
-            </p>
-            <div
-              v-for="(mapping, mappingIndex) in op.mappings"
-              :key="`mapping-${mappingIndex}`"
-              class="filter-mapping"
-            >
-              <label class="filter-op-field">
-                <span>From palette</span>
-                <PaletteColorPicker v-model="mapping.from" />
-              </label>
-              <label class="filter-op-field">
-                <span>To palette</span>
-                <PaletteColorPicker v-model="mapping.to" align="right" />
-              </label>
-              <button
-                type="button"
-                class="filter-mapping-remove"
-                title="Remove color"
-                aria-label="Remove color"
-                :disabled="op.mappings.length <= 1"
-                @click="removeReplaceMapping(op, mappingIndex)"
-              >
-                ×
-              </button>
-            </div>
-            <button
-              type="button"
-              class="filter-op-add-mapping"
-              @click="addReplaceMapping(op)"
-            >
-              + Add color
-            </button>
-          </template>
-          <template v-else-if="op.type === 'dither'">
-            <label class="filter-op-field">
-              <span>Matrix</span>
-              <select v-model="op.mode">
-                <option value="bayer2">Bayer 2×2</option>
-                <option value="bayer3">Bayer 3×3</option>
-                <option value="bayer4">Bayer 4×4</option>
-                <option value="nearest">Nearest color</option>
-              </select>
-            </label>
-          </template>
-          <template v-else-if="op.type === 'pixelate'">
-            <label class="filter-op-field">
-              <span>Block size (px)</span>
-              <input v-model.number="op.size" type="number" min="1" max="64" step="1" />
-            </label>
-          </template>
-          <template v-else-if="op.type === 'rotate'">
-            <label class="filter-op-field">
-              <span>Angle</span>
-              <select v-model.number="op.angle">
-                <option :value="90">90°</option>
-                <option :value="180">180°</option>
-                <option :value="270">270°</option>
-              </select>
-            </label>
-          </template>
-          </div>
-        </AccordionSection>
-      </section>
+      <FilterOperationsPanel
+        :model-value="ops"
+        open-first
+        @update:model-value="onOpsUpdate"
+      />
       <section class="filter-preview-pane">
         <div class="filter-preview-head">
           <strong>Preview</strong>
@@ -747,9 +491,7 @@ useEditorDocumentGuard(
 .filter-editor-name input,
 .filter-preview-head select,
 .filter-preview-asset select,
-.filter-preview-asset input,
-.filter-op-field input[type='number'],
-.filter-op-field select {
+.filter-preview-asset input {
   padding: 5px 7px;
   border: 1px solid var(--ed-border-control);
   border-radius: 4px;
@@ -765,8 +507,7 @@ useEditorDocumentGuard(
   gap: 12px;
 }
 
-.filter-preview-pane,
-.filter-ops-pane {
+.filter-preview-pane {
   display: flex;
   min-width: 0;
   flex: 1 1 260px;
@@ -778,24 +519,12 @@ useEditorDocumentGuard(
   background: var(--ed-surface-2);
 }
 
-.filter-preview-head,
-.filter-ops-head {
+.filter-preview-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   font-size: calc(12px * var(--editor-text-scale, 1));
-}
-
-.filter-ops-head span {
-  color: var(--ed-text-muted);
-  font-size: calc(11px * var(--editor-text-scale, 1));
-}
-
-.filter-ops-head-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
 .filter-preview-asset {
@@ -932,115 +661,11 @@ useEditorDocumentGuard(
   }
 }
 
-.filter-preview-hint,
-.filter-ops-empty {
+.filter-preview-hint {
   margin: 0;
   color: var(--ed-text-muted);
   font-size: calc(10px * var(--editor-text-scale, 1));
   line-height: 1.4;
 }
 
-.filter-op-header {
-  display: flex;
-  flex: 1 1 auto;
-  min-width: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.filter-op-title {
-  overflow: hidden;
-  color: var(--ed-text-soft);
-  font-size: calc(12px * var(--editor-text-scale, 1));
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.filter-op-move {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 3px;
-}
-
-.filter-op-field {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  flex-direction: column;
-  gap: 3px;
-  color: var(--ed-text-muted);
-  font-size: calc(10px * var(--editor-text-scale, 1));
-}
-
-.filter-op-range {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.filter-op-range input[type='range'] {
-  min-width: 0;
-  flex: 1;
-  accent-color: var(--ed-accent);
-}
-
-.filter-op-range input[type='number'] {
-  width: 60px;
-}
-
-.filter-op-hint {
-  margin: 0;
-  color: var(--ed-text-muted);
-  font-size: calc(10px * var(--editor-text-scale, 1));
-  line-height: 1.4;
-}
-
-.filter-mapping {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-}
-
-.filter-mapping .filter-op-field {
-  flex: 1;
-}
-
-.filter-mapping-remove {
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: 1px solid var(--ed-border-control);
-  border-radius: 4px;
-  background: var(--ed-surface-1);
-  color: var(--ed-text-soft);
-  font-size: calc(14px * var(--editor-text-scale, 1)); line-height: 1; font-family: system-ui, sans-serif;
-  cursor: pointer;
-}
-
-.filter-mapping-remove:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-.filter-mapping-remove:hover:not(:disabled) {
-  border-color: var(--ed-accent);
-  color: var(--ed-accent);
-}
-
-.filter-op-add-mapping {
-  align-self: flex-start;
-  padding: 4px 8px;
-  border: 1px solid var(--ed-border-accent);
-  border-radius: 4px;
-  background: var(--ed-surface-3);
-  color: var(--ed-text-soft);
-  font-size: calc(11px * var(--editor-text-scale, 1)); font-family: system-ui, sans-serif;
-  cursor: pointer;
-}
-
-.filter-op-add-mapping:hover {
-  border-color: var(--ed-accent);
-  color: var(--ed-accent);
-}
 </style>

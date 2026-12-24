@@ -250,8 +250,6 @@ const props = defineProps<{
     walkSound?: string
     walkCost?: number
     dither?: DitherMode
-    shadow?: { asset: string; w?: number; h?: number }
-    shoreFoam?: string
     /** URL du PNG d'origine ; la vignette est découpée en CSS. */
     url: string
   }>
@@ -3589,8 +3587,6 @@ function imageEditorPropsForAsset(assetId: string) {
     initialFps: tile.fps,
     initialLoop: tile.loop,
     initialDither: tile.dither ?? 'bayer2',
-    initialShadow: tile.shadow,
-    initialShoreFoam: tile.shoreFoam,
     showMetadata: true,
     editableVariants: true,
     resizable: imageTypePaths(tile).some(

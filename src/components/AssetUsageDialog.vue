@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import AccordionSection from '@/components/AccordionSection.vue'
+import AddMenu, { type AddMenuItem } from '@/components/AddMenu.vue'
 import CustomDataEditor from '@/components/CustomDataEditor.vue'
 import ItemFields from '@/components/ItemFields.vue'
 import UsageFiltersEditor from '@/components/UsageFiltersEditor.vue'
 import UsagePreview from '@/components/UsagePreview.vue'
+import UsageThumb from '@/components/UsageThumb.vue'
 import type { GameEffectAsset } from '@/game/api'
 import type { GameEffectAsset as EffectAsset } from '@/game/api'
 import {
@@ -18,6 +20,7 @@ import type { CustomVarDefinition, CustomVarOption } from '@/game/customVars'
 import { formatIconRef } from '@/game/iconRef'
 import type { ItemDef } from '@/game/items'
 import { resolveUsageFilterOps } from '@/game/assetUsages'
+import { filterOpLabel } from '@/components/filterOps'
 
 const props = defineProps<{
   open: boolean
@@ -61,20 +64,23 @@ const itemDraft = ref<ItemDef | null>(null)
 const itemAction = ref<'none' | 'create' | 'update' | 'delete'>('none')
 const itemDeleteArmed = ref(false)
 const error = ref('')
-const filtersOpen = ref(true)
-const tagsOpen = ref(false)
-const bagItemOpen = ref(false)
-const mapOpen = reactive<{ ground: boolean; decor: boolean }>({ ground: false, decor: false })
+type SectionId = 'image' | 'tags' | 'ground' | 'decor' | 'item'
+const activeSection = ref<SectionId | null>('image')
+const WALK_COST_OPTIONS = [
+  { value: 1, label: 'Normal (1x)' },
+  { value: 2, label: 'Slow (2x)' },
+  { value: 4, label: 'Very slow (4x)' },
+  { value: 8, label: 'Crawl (8x)' },
+] as const
+const walkCostCustom = ref(false)
 const MAP_SECTIONS = [
   {
     type: 'ground',
     label: 'Map Floor',
-    hint: 'Enable this section to use the image as a map floor.',
   },
   {
     type: 'decor',
     label: 'Map Decoration',
-    hint: 'Enable this section to use the image as a map decoration.',
   },
 ] as const
 const collisionMode = ref<'none' | 'simple' | 'advanced'>('none')
@@ -158,7 +164,7 @@ function changeBox(index: number, field: number, event: Event): void {
 const nameError = computed(() => {
   const name = draft.value?.name.trim() ?? ''
   if (!name) return 'Name is required.'
-  if (props.existingUsageNames.includes(name)) return 'This appearance name is already used.'
+  if (props.existingUsageNames.includes(name)) return 'This usage name is already used.'
   return ''
 })
 
@@ -169,13 +175,76 @@ const hasUse = computed(() =>
 const previewOps = computed(() =>
   resolveUsageFilterOps(draft.value?.filters, props.effects),
 )
+const previewTileCenter = computed(() =>
+  draft.value?.tileCenter ?? { x: props.imageWidth / 2, y: props.imageHeight / 2 },
+)
+const previewCollision = computed(() => draft.value?.collision ?? false)
+
+const filterSummary = computed(() => {
+  const filters = draft.value?.filters ?? []
+  if (!filters.length) return []
+  const labels = filters.map((filter) => {
+    if ('preset' in filter) {
+      return props.effects.find((effect) =>
+        effect.kind === 'filter' && effect.id === filter.preset)?.name ?? filter.preset
+    }
+    return filterOpLabel(filter)
+  })
+  return [
+    `${filters.length} filter${filters.length === 1 ? '' : 's'}`,
+    labels.join(' · '),
+  ]
+})
+
+const categorySummary = computed(() => {
+  const category = draft.value?.category
+  const tags = draft.value?.tags ?? []
+  if (!category && !tags.length) return []
+  return [
+    `Category: ${category || 'none'}`,
+    `Tags: ${tags.length ? tags.join(', ') : 'none'}`,
+  ]
+})
+
+function mapSummary(type: 'ground' | 'decor'): string[] {
+  const usage = draft.value
+  if (!usage) return []
+  const orientation = usage.orientation ?? (type === 'ground' ? 'horizontal' : 'vertical')
+  const center = usage.tileCenter ?? { x: props.imageWidth / 2, y: props.imageHeight / 2 }
+  const details = [
+    `Walk cost: ${usage.walkCost ?? 1}`,
+    ...(type === 'ground' ? [`Footstep: ${usage.walkSound ?? 'none'}`] : []),
+    `Collision: ${usage.collision ? 'yes' : 'no'}`,
+  ]
+  return [
+    `Orientation: ${orientation} · Tile center: ${center.x}, ${center.y}`,
+    details.join(' · '),
+  ]
+}
+
+const bagItemSummary = computed(() => {
+  if (!draft.value?.item) return []
+  const item = itemDraft.value
+  if (!item) return [draft.value.itemId ?? 'Bag item', '']
+  return [
+    item.name || item.id,
+    `${item.category ?? 'material'} · ${item.price ?? 0} gold`,
+  ]
+})
+
+const sectionAddItems = computed<AddMenuItem[]>(() => [
+  { id: 'ground', label: 'Map Floor', disabled: draft.value?.map === 'ground' },
+  { id: 'decor', label: 'Map Decoration', disabled: draft.value?.map === 'decor' },
+  { id: 'item', label: 'Bag Item', disabled: Boolean(draft.value?.item) },
+])
 
 const itemChecked = computed({
   get: () => Boolean(draft.value?.item),
   set: (checked: boolean) => {
     const usage = draft.value
     if (!usage) return
-    bagItemOpen.value = checked
+    if (checked) activeSection.value = 'item'
+    else if (activeSection.value === 'item') activeSection.value = null
     if (checked) {
       usage.item = true
       itemDeleteArmed.value = false
@@ -255,19 +324,55 @@ function onFilters(value: UsageFilter[]): void {
   if (draft.value) draft.value.filters = value.length ? value : undefined
 }
 
-function toggleMap(type: 'ground' | 'decor', event: Event): void {
+function setSectionOpen(id: SectionId, open: boolean): void {
+  if (open) activeSection.value = id
+  else if (activeSection.value === id) activeSection.value = null
+}
+
+function addSection(id: string): void {
   if (!draft.value) return
-  const active = (event.target as HTMLInputElement).checked
-  if (active) {
+  if (id === 'ground' || id === 'decor') {
+    const type = id
     draft.value.map = type
-    mapOpen[type] = true
-    mapOpen[type === 'ground' ? 'decor' : 'ground'] = false
+    activeSection.value = type
     refreshCollisionState()
-  } else if (draft.value.map === type) {
-    draft.value.map = undefined
-    mapOpen[type] = false
+  } else if (id === 'item') {
+    itemChecked.value = true
   }
 }
+
+function removeMap(type: 'ground' | 'decor'): void {
+  if (!draft.value || draft.value.map !== type) return
+  draft.value.map = undefined
+  if (activeSection.value === type) activeSection.value = null
+}
+
+function removeItemSection(): void {
+  itemChecked.value = false
+}
+
+function setOrientation(event: Event): void {
+  if (!draft.value) return
+  draft.value.orientation =
+    (event.target as HTMLSelectElement).value === 'horizontal' ? 'horizontal' : 'vertical'
+}
+
+const walkCostChoice = computed({
+  get: () => {
+    const value = draft.value?.walkCost ?? 1
+    const preset = WALK_COST_OPTIONS.find((option) => option.value === value)
+    return !walkCostCustom.value && preset ? String(preset.value) : 'custom'
+  },
+  set: (value: string) => {
+    if (!draft.value) return
+    if (value === 'custom') {
+      walkCostCustom.value = true
+      return
+    }
+    walkCostCustom.value = false
+    draft.value.walkCost = Number(value)
+  },
+})
 
 function updateNumber(axis: 'x' | 'y', event: Event): void {
   if (!draft.value) return
@@ -277,28 +382,6 @@ function updateNumber(axis: 'x' | 'y', event: Event): void {
     x: draft.value.tileCenter?.x ?? props.imageWidth / 2,
     y: draft.value.tileCenter?.y ?? props.imageHeight / 2,
     [axis]: Math.max(0, axis === 'x' ? Math.min(props.imageWidth, value) : Math.min(props.imageHeight, value)),
-  }
-}
-
-function updateShadowAsset(event: Event): void {
-  if (!draft.value) return
-  const value = (event.target as HTMLInputElement).value.trim()
-  if (!value) {
-    draft.value.shadow = undefined
-    return
-  }
-  draft.value.shadow = {
-    ...(draft.value.shadow ?? { asset: '' }),
-    asset: value,
-  }
-}
-
-function updateShadowSize(axis: 'w' | 'h', event: Event): void {
-  if (!draft.value?.shadow) return
-  const value = Number((event.target as HTMLInputElement).value)
-  draft.value.shadow = {
-    ...draft.value.shadow,
-    [axis]: Number.isFinite(value) && value > 0 ? value : undefined,
   }
 }
 
@@ -338,11 +421,8 @@ watch(
       itemAction.value = 'none'
       itemDeleteArmed.value = false
       error.value = ''
-      filtersOpen.value = true
-      tagsOpen.value = false
-      bagItemOpen.value = false
-      mapOpen.ground = false
-      mapOpen.decor = false
+      activeSection.value = 'image'
+      walkCostCustom.value = false
       return
     }
     draft.value = cloneUsage(usage)
@@ -353,11 +433,9 @@ watch(
     itemAction.value = 'none'
     itemDeleteArmed.value = false
     error.value = ''
-    filtersOpen.value = true
-    tagsOpen.value = false
-    bagItemOpen.value = Boolean(draft.value.item)
-    mapOpen.ground = draft.value.map === 'ground'
-    mapOpen.decor = draft.value.map === 'decor'
+    activeSection.value = 'image'
+    walkCostCustom.value = !WALK_COST_OPTIONS.some((option) =>
+      option.value === (draft.value?.walkCost ?? 1))
     if (draft.value.item && !existing && props.canCreateItem) {
       if (!draft.value.itemId) draft.value.itemId = nextItemId()
       itemDraft.value = {
@@ -380,34 +458,60 @@ watch(
 <template>
   <Teleport to="body">
     <div v-if="open && draft" class="usage-dialog-backdrop" @click.self="emit('cancel')">
-      <section class="usage-dialog" role="dialog" aria-modal="true" aria-label="Image appearance">
+      <section class="usage-dialog" role="dialog" aria-modal="true" aria-label="Image usage">
         <header class="usage-dialog-head">
           <div>
-            <h3>Image appearance</h3>
+            <h3>Image usage</h3>
             <p>{{ imageName }}</p>
           </div>
           <button type="button" class="usage-dialog-close" aria-label="Close" @click="emit('cancel')">×</button>
         </header>
 
-        <div class="usage-dialog-body">
-          <label class="usage-field">
-            <span>Name</span>
-            <input v-model="draft.name" type="text" maxlength="60" placeholder="Appearance name" />
-          </label>
+        <div class="usage-dialog-name">
+          <div class="usage-dialog-name-row">
+            <label class="usage-field">
+              <span>Name</span>
+              <input v-model="draft.name" type="text" maxlength="60" placeholder="Usage name" />
+            </label>
+            <AddMenu :items="sectionAddItems" label="Add usage" @select="addSection" />
+          </div>
           <p v-if="nameError" class="usage-error">{{ nameError }}</p>
+        </div>
 
-          <AccordionSection compact :open="filtersOpen" @update:open="filtersOpen = $event">
+        <div class="usage-dialog-body">
+          <AccordionSection
+            compact
+            :open="activeSection === 'image'"
+            @update:open="setSectionOpen('image', $event)"
+          >
             <template #header>
-              <strong>Filters</strong>
-            </template>
-            <div class="usage-filters-layout">
-              <div class="usage-filters-pane">
-                <UsageFiltersEditor
-                  :model-value="draft.filters"
-                  :effects="effects"
-                  @update:model-value="onFilters"
+              <div class="usage-section-header">
+                <div class="usage-section-heading">
+                  <strong>Image</strong>
+                  <div v-if="activeSection !== 'image' && filterSummary.length" class="usage-section-summary">
+                    <span v-for="(line, lineIndex) in filterSummary" :key="lineIndex">{{ line }}</span>
+                  </div>
+                </div>
+                <UsageThumb
+                  v-if="activeSection !== 'image' && imageUrl"
+                  class="usage-filters-summary-thumb"
+                  :url="imageUrl"
+                  :w="imageWidth"
+                  :h="imageHeight"
+                  :anim="animCount"
+                  :variants="variantCount"
+                  :variant="Math.min(variant, variantCount - 1)"
+                  :size="48"
+                  :ops="previewOps"
                 />
               </div>
+            </template>
+            <div class="usage-filters-layout">
+              <UsageFiltersEditor
+                :model-value="draft.filters"
+                :effects="effects"
+                @update:model-value="onFilters"
+              />
               <UsagePreview
                 :url="imageUrl"
                 :w="imageWidth"
@@ -420,9 +524,18 @@ watch(
             </div>
           </AccordionSection>
 
-          <AccordionSection compact :open="tagsOpen" @update:open="tagsOpen = $event">
+          <AccordionSection
+            compact
+            :open="activeSection === 'tags'"
+            @update:open="setSectionOpen('tags', $event)"
+          >
             <template #header>
-              <strong>Category and tags</strong>
+              <div class="usage-section-heading">
+                <strong>Category and tags</strong>
+                <div v-if="activeSection !== 'tags' && categorySummary.length" class="usage-section-summary">
+                  <span v-for="(line, lineIndex) in categorySummary" :key="lineIndex">{{ line }}</span>
+                </div>
+              </div>
             </template>
             <CustomDataEditor
               mode="meta"
@@ -437,30 +550,53 @@ watch(
             />
           </AccordionSection>
 
-          <AccordionSection
-            v-for="section in MAP_SECTIONS"
-            :key="section.type"
-            compact
-            :open="mapOpen[section.type]"
-            @update:open="mapOpen[section.type] = $event"
-          >
-            <template #header>
-              <strong>{{ section.label }}</strong>
-              <label class="usage-section-toggle" @click.stop>
-                <input
-                  type="checkbox"
-                  :checked="draft.map === section.type"
-                  @change="toggleMap(section.type, $event)"
-                />
-                Enabled
-              </label>
-            </template>
-            <template v-if="draft.map === section.type">
+          <template v-for="section in MAP_SECTIONS" :key="section.type">
+            <AccordionSection
+              v-if="draft.map === section.type"
+              compact
+              :open="activeSection === section.type"
+              @update:open="setSectionOpen(section.type, $event)"
+            >
+              <template #header>
+                <div class="usage-section-heading">
+                  <strong>{{ section.label }}</strong>
+                  <div
+                    v-if="activeSection !== section.type"
+                    class="usage-section-summary"
+                  >
+                    <span v-for="(line, lineIndex) in mapSummary(section.type)" :key="lineIndex">
+                      {{ line }}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="usage-section-remove"
+                  title="Remove this section"
+                  aria-label="Remove this section"
+                  @click.stop="removeMap(section.type)"
+                >×</button>
+              </template>
+            <UsagePreview
+              :url="imageUrl"
+              :w="imageWidth"
+              :h="imageHeight"
+              :anim="animCount"
+              :variants="variantCount"
+              :variant="variant"
+              :ops="previewOps"
+              :tile-center="previewTileCenter"
+              :collision="previewCollision"
+              show-tile-center
+              show-collision
+            />
             <div class="usage-grid">
               <label class="usage-field">
                 <span>Orientation</span>
-                <select v-model="draft.orientation">
-                  <option :value="undefined">Default</option>
+                <select
+                  :value="draft.orientation ?? (section.type === 'ground' ? 'horizontal' : 'vertical')"
+                  @change="setOrientation"
+                >
                   <option value="horizontal">Horizontal</option>
                   <option value="vertical">Vertical</option>
                 </select>
@@ -489,41 +625,25 @@ watch(
               </label>
               <label class="usage-field">
                 <span>Walk cost</span>
+                <select v-model="walkCostChoice">
+                  <option
+                    v-for="option in WALK_COST_OPTIONS"
+                    :key="option.value"
+                    :value="String(option.value)"
+                  >
+                    {{ option.label }}
+                  </option>
+                  <option value="custom">Custom...</option>
+                </select>
+              </label>
+              <label v-if="walkCostCustom" class="usage-field">
+                <span>Custom cost</span>
                 <input v-model.number="draft.walkCost" type="number" min="1" max="1000" step="1" />
               </label>
-              <label class="usage-field">
-                <span>Layer</span>
-                <select v-model="draft.layer">
-                  <option :value="undefined">Default</option>
-                  <option value="surface">Surface</option>
-                  <option value="structure">Structure</option>
-                  <option value="other">Other</option>
-                </select>
-              </label>
-              <label class="usage-field">
-                <span>Role</span>
-                <select v-model="draft.role">
-                  <option :value="undefined">None</option>
-                  <option value="wall">Wall</option>
-                  <option value="roof">Roof</option>
-                  <option value="door">Door</option>
-                  <option value="window">Window</option>
-                  <option value="wall-deco">Wall decoration</option>
-                  <option value="fence-deco">Fence</option>
-                  <option value="heap">Heap</option>
-                  <option value="heap-deco">Heap decoration</option>
-                  <option value="effect">Effect</option>
-                </select>
-              </label>
-              <label class="usage-field">
-                <span>Autotile</span>
-                <select v-model="draft.autotile">
-                  <option :value="undefined">None</option>
-                  <option value="blob47">Blob 47</option>
-                  <option value="fence16">Fence 16</option>
-                </select>
-              </label>
             </div>
+            <p class="usage-hint">
+              Movement speed is 0.75 / cost. Higher costs slow movement and make pathfinding avoid this tile.
+            </p>
 
             <label v-if="section.type === 'ground'" class="usage-field">
               <span>Footstep sound</span>
@@ -536,42 +656,6 @@ watch(
                 <option value="wood">Wood</option>
               </select>
             </label>
-
-            <template v-else>
-              <label class="usage-field">
-                <span>Shadow asset</span>
-                <input
-                  type="text"
-                  :value="draft.shadow?.asset ?? ''"
-                  placeholder="shadow-soft"
-                  @input="updateShadowAsset"
-                />
-              </label>
-              <div v-if="draft.shadow?.asset" class="usage-grid">
-                <label class="usage-field">
-                  <span>Shadow width</span>
-                  <input
-                    type="number"
-                    min="0"
-                    :value="draft.shadow?.w ?? ''"
-                    @input="updateShadowSize('w', $event)"
-                  />
-                </label>
-                <label class="usage-field">
-                  <span>Shadow height</span>
-                  <input
-                    type="number"
-                    min="0"
-                    :value="draft.shadow?.h ?? ''"
-                    @input="updateShadowSize('h', $event)"
-                  />
-                </label>
-              </div>
-              <label class="usage-field">
-                <span>Shore foam asset</span>
-                <input v-model="draft.shoreFoam" type="text" placeholder="foam-soft" />
-              </label>
-            </template>
 
             <div class="usage-collision">
               <strong>Collision</strong>
@@ -619,48 +703,55 @@ watch(
               </div>
               <button v-if="collisionMode === 'advanced'" type="button" @click="addBox">+ Add box</button>
             </div>
-            </template>
-            <p v-else class="usage-hint">{{ section.hint }}</p>
-          </AccordionSection>
+            </AccordionSection>
+          </template>
 
-          <AccordionSection compact :open="bagItemOpen" @update:open="bagItemOpen = $event">
+          <AccordionSection
+            v-if="draft.item"
+            compact
+            :open="activeSection === 'item'"
+            @update:open="setSectionOpen('item', $event)"
+          >
             <template #header>
-              <strong>Bag Item</strong>
-              <label
-                class="usage-section-toggle"
-                :title="canCreateItem ? '' : 'Save the image before adding a bag item'"
-                @click.stop
-              >
-                <input v-model="itemChecked" type="checkbox" :disabled="!canCreateItem && !draft.item" />
-                Enabled
-              </label>
-            </template>
-            <template v-if="draft.item">
-              <div class="usage-section-head">
-                <strong>Linked item</strong>
-                <button
-                  v-if="draft.itemId && itemDraft && itemAction !== 'create'"
-                  type="button"
-                  class="usage-danger"
-                  @click="armDeleteItem"
-                >
-                  Delete linked item
-                </button>
+              <div class="usage-section-heading">
+                <strong>Bag Item</strong>
+                <div v-if="activeSection !== 'item' && bagItemSummary.length" class="usage-section-summary">
+                  <span v-for="(line, lineIndex) in bagItemSummary" :key="lineIndex">{{ line }}</span>
+                </div>
               </div>
-              <p v-if="itemDeleteArmed" class="usage-error">The item will be deleted when you apply.</p>
-              <p v-else-if="itemAction === 'create'" class="usage-hint">
-                A new item will be created with id <code>{{ draft.itemId }}</code>.
-              </p>
-              <ItemFields
-                v-if="itemDraft"
-                :item="itemDraft"
-                :custom-vars="itemCustomVars"
-                :item-options="itemRefOptions"
-                :character-options="itemCharacterOptions"
-                @change="onItemField"
-              />
+              <button
+                type="button"
+                class="usage-section-remove"
+                title="Remove this section"
+                aria-label="Remove this section"
+                @click.stop="removeItemSection"
+              >
+                ×
+              </button>
             </template>
-            <p v-else class="usage-hint">Enable this section to use the image as a bag item.</p>
+            <div class="usage-section-head">
+              <strong>Linked item</strong>
+              <button
+                v-if="draft.itemId && itemDraft && itemAction !== 'create'"
+                type="button"
+                class="usage-danger"
+                @click="armDeleteItem"
+              >
+                Delete linked item
+              </button>
+            </div>
+            <p v-if="itemDeleteArmed" class="usage-error">The item will be deleted when you apply.</p>
+            <p v-else-if="itemAction === 'create'" class="usage-hint">
+              A new item will be created with id <code>{{ draft.itemId }}</code>.
+            </p>
+            <ItemFields
+              v-if="itemDraft"
+              :item="itemDraft"
+              :custom-vars="itemCustomVars"
+              :item-options="itemRefOptions"
+              :character-options="itemCharacterOptions"
+              @change="onItemField"
+            />
           </AccordionSection>
         </div>
 
@@ -672,10 +763,10 @@ watch(
             class="usage-dialog-delete"
             @click="emit('delete')"
           >
-            Delete appearance
+            Delete usage
           </button>
           <button type="button" @click="emit('cancel')">Cancel</button>
-          <button type="button" class="usage-dialog-apply" @click="apply">Apply</button>
+          <button type="button" class="usage-dialog-apply" @click="apply">OK</button>
         </footer>
       </section>
     </div>
@@ -690,7 +781,8 @@ watch(
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgb(3 6 18 / 78%);
+  background: rgb(3 6 18 / 48%);
+  backdrop-filter: blur(2px);
 }
 .usage-dialog {
   display: flex;
@@ -701,7 +793,7 @@ watch(
   padding: 14px;
   border: 1px solid var(--ed-border-accent);
   border-radius: 8px;
-  background: var(--ed-surface-1);
+  background: var(--ed-surface-4);
   box-shadow: 0 18px 60px rgb(0 0 0 / 65%);
   color: var(--ed-text);
 }
@@ -738,6 +830,21 @@ watch(
   min-height: 0;
   overflow-y: auto;
   padding-right: 4px;
+}
+.usage-dialog-name {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 4px;
+}
+.usage-dialog-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.usage-dialog-name-row .usage-field {
+  flex: 1;
+  min-width: 0;
 }
 .usage-dialog-actions {
   display: flex;
@@ -784,25 +891,54 @@ watch(
   align-items: flex-start;
   gap: 12px;
 }
-.usage-filters-pane {
+.usage-section-remove {
+  display: inline-grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  place-items: center;
+  margin-left: auto;
+  border: 1px solid var(--ed-border-control);
+  border-radius: 3px;
+  background: var(--ed-surface-2);
+  color: var(--ed-text);
+  font: inherit;
+  cursor: pointer;
+}
+.usage-section-remove:hover {
+  border-color: #b44;
+  color: #ff8a8a;
+}
+.usage-section-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.usage-section-heading {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.usage-section-summary {
   display: flex;
   min-width: 0;
-  flex: 1 1 260px;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid var(--ed-border);
-  border-radius: 5px;
-  background: var(--ed-surface-2);
-}
-.usage-section-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-left: auto;
+  gap: 1px;
   color: var(--ed-text-muted);
-  font-size: calc(11px * var(--editor-text-scale, 1));
-  cursor: pointer;
+  font-size: calc(10px * var(--editor-text-scale, 1));
+  line-height: 1.3;
+}
+.usage-section-summary span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.usage-filters-summary-thumb {
+  margin-left: auto;
 }
 .usage-section-head {
   display: flex;

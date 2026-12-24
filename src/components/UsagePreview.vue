@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { applyFilterOpsToSheet, type FilterOp } from '@/game/imageFilters'
+import type { Collision } from '@/game/codefunPng'
 import { extractVariantRow } from '@/components/previewCanvas'
+import TilePlacementOverlay from '@/components/TilePlacementOverlay.vue'
 
 const props = withDefaults(defineProps<{
   url?: string | null
@@ -11,17 +13,50 @@ const props = withDefaults(defineProps<{
   variants?: number
   variant?: number
   ops?: FilterOp[]
+  tileCenter?: { x: number; y: number } | null
+  collision?: Collision
+  showTileCenter?: boolean
+  showCollision?: boolean
 }>(), {
   url: null,
   anim: 1,
   variants: 1,
   variant: 0,
   ops: () => [],
+  tileCenter: null,
+  collision: false,
+  showTileCenter: false,
+  showCollision: false,
 })
 
+const PREVIEW_WIDTH = 420
+const PREVIEW_HEIGHT = 260
 const beforeCanvas = ref<HTMLCanvasElement | null>(null)
 const afterCanvas = ref<HTMLCanvasElement | null>(null)
 let token = 0
+
+const frameCount = computed(() => Math.max(1, props.anim ?? 1))
+
+const overlayGridStyle = computed(() => {
+  const anim = frameCount.value
+  const srcW = Math.max(1, props.w * anim)
+  const srcH = Math.max(1, props.h)
+  const scale = Math.min(
+    (PREVIEW_WIDTH - 16) / srcW,
+    (PREVIEW_HEIGHT - 16) / srcH,
+  )
+  const width = Math.max(1, Math.round(srcW * scale))
+  const height = Math.max(1, Math.round(srcH * scale))
+  const left = Math.round((PREVIEW_WIDTH - width) / 2)
+  const top = Math.round((PREVIEW_HEIGHT - height) / 2)
+  return {
+    left: `${(left / PREVIEW_WIDTH) * 100}%`,
+    top: `${(top / PREVIEW_HEIGHT) * 100}%`,
+    width: `${(width / PREVIEW_WIDTH) * 100}%`,
+    height: `${(height / PREVIEW_HEIGHT) * 100}%`,
+    gridTemplateColumns: `repeat(${anim}, minmax(0, 1fr))`,
+  }
+})
 
 function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -132,7 +167,29 @@ onBeforeUnmount(() => {
         <figcaption>Before</figcaption>
       </figure>
       <figure>
-        <canvas ref="afterCanvas" class="usage-preview-canvas" width="420" height="260" />
+        <div class="usage-preview-canvas-wrap">
+          <canvas ref="afterCanvas" class="usage-preview-canvas" width="420" height="260" />
+          <div
+            v-if="showTileCenter || showCollision"
+            class="usage-preview-overlay-grid"
+            :style="overlayGridStyle"
+          >
+            <div
+              v-for="frame in frameCount"
+              :key="frame"
+              class="usage-preview-overlay-cell"
+            >
+              <TilePlacementOverlay
+                :width="w"
+                :height="h"
+                :tile-center="tileCenter"
+                :collision="collision"
+                :show-tile-center="showTileCenter"
+                :show-collision="showCollision"
+              />
+            </div>
+          </div>
+        </div>
         <figcaption>After</figcaption>
       </figure>
     </div>
@@ -184,6 +241,18 @@ onBeforeUnmount(() => {
   background: var(--ed-bg);
   image-rendering: pixelated;
   object-fit: contain;
+}
+.usage-preview-canvas-wrap {
+  position: relative;
+}
+.usage-preview-overlay-grid {
+  position: absolute;
+  display: grid;
+  pointer-events: none;
+}
+.usage-preview-overlay-cell {
+  position: relative;
+  min-width: 0;
 }
 .usage-preview-hint {
   margin: 0;

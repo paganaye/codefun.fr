@@ -125,8 +125,6 @@ const assetEditorCell = ref<{
   fps?: number
   loop?: boolean
   dither?: DitherMode
-  shadow?: { asset: string; w?: number; h?: number }
-  shoreFoam?: string
 }>({
   w: 32,
   h: 32,
@@ -1453,8 +1451,6 @@ function openAssetEditor(
         fps: tile.fps,
         loop: tile.loop,
         dither: tile.dither ?? 'bayer2',
-        shadow: tile.shadow,
-        shoreFoam: tile.shoreFoam,
       }
     : {
         w: 32,
@@ -3931,8 +3927,6 @@ onBeforeUnmount(() => {
     :initial-fps="assetEditorCell.fps"
     :initial-loop="assetEditorCell.loop"
     :initial-dither="assetEditorCell.dither"
-    :initial-shadow="assetEditorCell.shadow"
-    :initial-shore-foam="assetEditorCell.shoreFoam"
     :show-metadata="true"
     :editable-variants="true"
     :allow-save-as="false"

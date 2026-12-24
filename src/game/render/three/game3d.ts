@@ -613,8 +613,6 @@ export function createGame3D(
     // est opaque.
     const opaque = new Map<THREE.Texture, Batch>()
     const previewTileBatches = new Map<THREE.Texture, Batch>()
-    const shadows = new Map<THREE.Texture, DecalBatch>()
-    const foam = new Map<THREE.Texture, DecalBatch>()
     const customTileShadows = new Map<THREE.Texture, DecalBatch>()
     const silhouetteTileShadows = new Map<THREE.Texture, DecalBatch>()
 
@@ -1113,44 +1111,6 @@ export function createGame3D(
             offsetZ,
           )
         }
-        // Écume : l'asset d'surface déclare lui-même l'asset animé à dessiner
-        // sur ses bords, sans que le renderer connaisse son identifiant.
-        if (layer === 'surface' && tile.meta.shoreFoam) {
-          const foamTile = currentTiles.get(tile.meta.shoreFoam)
-          const foamTexture = foamTile ? textureOf(foamTile, 0) : null
-          if (foamTexture) {
-            let batch = foam.get(foamTexture)
-            if (!batch) {
-              batch = { positions: [], uvs: [], indices: [] }
-              foam.set(foamTexture, batch)
-            }
-            const sameSurface = (wx: number, wy: number): boolean =>
-              map.surfaceAt(wx, wy, item.floor) === item.asset
-            const x0 = x * TILE + offsetX
-            const x1 = x0 + TILE
-            const y0 = y * TILE + offsetY
-            const y1 = y0 + TILE
-            const fz = itemZ + dz + Z_SURFACE + 0.03 + offsetZ
-            const foamUvs: Array<[number, number]> = [
-              [0, 0],
-              [1, 0],
-              [1, 1],
-              [0, 1],
-            ]
-            if (!sameSurface(x, y - 1)) {
-              addDecalQuad(batch, [[x0, y0 + 1, fz], [x1, y0 + 1, fz], [x1, y0 + 4, fz], [x0, y0 + 4, fz]], foamUvs)
-            }
-            if (!sameSurface(x, y + 1)) {
-              addDecalQuad(batch, [[x0, y1 - 1, fz], [x1, y1 - 1, fz], [x1, y1 - 4, fz], [x0, y1 - 4, fz]], foamUvs)
-            }
-            if (!sameSurface(x - 1, y)) {
-              addDecalQuad(batch, [[x0 + 1, y0, fz], [x0 + 1, y1, fz], [x0 + 4, y1, fz], [x0 + 4, y0, fz]], foamUvs)
-            }
-            if (!sameSurface(x + 1, y)) {
-              addDecalQuad(batch, [[x1 - 1, y0, fz], [x1 - 1, y1, fz], [x1 - 4, y1, fz], [x1 - 4, y0, fz]], foamUvs)
-            }
-          }
-        }
         return
       }
       // Un toit est une surface horizontale posée au-dessus des murs de son
@@ -1190,37 +1150,6 @@ export function createGame3D(
           offsetZ,
         )
         return
-      }
-      if (layer === 'decor' && tile.meta.shadow) {
-        const shadowTile = currentTiles.get(tile.meta.shadow.asset)
-        const shadowTexture = shadowTile ? textureOf(shadowTile, 0) : null
-        if (shadowTexture) {
-          let batch = shadows.get(shadowTexture)
-          if (!batch) {
-            batch = { positions: [], uvs: [], indices: [] }
-            shadows.set(shadowTexture, batch)
-          }
-          const shadowW = tile.meta.shadow.w ?? Math.min(tile.meta.w, TILE * 1.35)
-          const shadowH = tile.meta.shadow.h ?? Math.max(7, Math.min(14, shadowW * 0.26))
-          const cx = x * TILE + TILE / 2 + offsetX
-          const cy = y * TILE + 3 + offsetY
-          const sz = itemZ + dz + 0.035 + offsetZ
-          addDecalQuad(
-            batch,
-            [
-              [cx - shadowW / 2, cy - shadowH / 2, sz],
-              [cx + shadowW / 2, cy - shadowH / 2, sz],
-              [cx + shadowW / 2, cy + shadowH / 2, sz],
-              [cx - shadowW / 2, cy + shadowH / 2, sz],
-            ],
-            [
-              [0, 0],
-              [1, 0],
-              [1, 1],
-              [0, 1],
-            ],
-          )
-        }
       }
       const offset =
         layer === 'decor'
@@ -1480,20 +1409,6 @@ export function createGame3D(
       materials.push(material)
     }
 
-    for (const [texture, batch] of shadows) {
-      addDecalMesh(
-        batch,
-        new THREE.MeshBasicMaterial({
-          map: texture,
-          transparent: true,
-          opacity: 0.42,
-          depthWrite: false,
-          toneMapped: false,
-          side: THREE.DoubleSide,
-        }),
-        4,
-      )
-    }
     for (const [texture, batch] of customTileShadows) {
       addDecalMesh(
         batch,
@@ -1525,21 +1440,6 @@ export function createGame3D(
         }),
         SHADOW_RENDER_ORDER,
         tileShadowGroup,
-      )
-    }
-    for (const [texture, batch] of foam) {
-      addDecalMesh(
-        batch,
-        new THREE.MeshBasicMaterial({
-          map: texture,
-          transparent: true,
-          opacity: 0.82,
-          alphaTest: 0.04,
-          depthWrite: false,
-          toneMapped: false,
-          side: THREE.DoubleSide,
-        }),
-        6,
       )
     }
     applyPlayer()

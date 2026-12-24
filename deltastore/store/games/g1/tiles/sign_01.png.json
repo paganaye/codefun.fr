@@ -24,11 +24,6 @@
     "h": 32,
     "anim": 1,
     "variants": 1,
-    "shadow": {
-      "asset": "shadow_soft",
-      "w": 26,
-      "h": 8
-    },
     "orientation": "vertical",
     "tags": [
       "outdoor"

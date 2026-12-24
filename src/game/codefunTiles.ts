@@ -269,8 +269,6 @@ export interface GameTileInfo {
   usages?: AssetUsage[]
   walkSound?: string
   walkCost?: number
-  shadow?: { asset: string; w?: number; h?: number }
-  shoreFoam?: string
   colors?: ImageColors
   url: string
 }
@@ -323,8 +321,6 @@ export function gameTileInfoFromMeta(meta: CodefunTileMeta, url: string): GameTi
     usages: usages.length ? usages : undefined,
     walkSound: firstUsage?.walkSound ?? meta.walkSound,
     walkCost: firstUsage?.walkCost ?? meta.walkCost,
-    shadow: firstUsage?.shadow ?? meta.shadow,
-    shoreFoam: firstUsage?.shoreFoam ?? meta.shoreFoam,
     colors: meta.colors,
     url,
   }

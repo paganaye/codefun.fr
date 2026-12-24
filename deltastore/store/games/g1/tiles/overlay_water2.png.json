@@ -22,7 +22,6 @@
     "anim": 4,
     "variants": 47,
     "fps": 6,
-    "shoreFoam": "foam_soft",
     "impassable": true,
     "walkSound": "water",
     "orientation": "horizontal",

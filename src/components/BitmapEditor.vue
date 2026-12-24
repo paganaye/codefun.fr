@@ -33,6 +33,7 @@ import { composeAppearanceFrame } from '@/game/render/three/characterFrames'
 import type { NpcAppearance } from '@/game/npcs'
 import { variantDisplayName } from '@/components/characterEditor'
 import TileThumb from '@/components/TileThumb.vue'
+import TilePlacementOverlay from '@/components/TilePlacementOverlay.vue'
 import ItemFields from '@/components/ItemFields.vue'
 import CustomDataEditor from '@/components/CustomDataEditor.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
@@ -99,8 +100,6 @@ const props = withDefaults(
   initialFps?: number
   initialLoop?: boolean
   initialDither?: DitherMode
-  initialShadow?: { asset: string; w?: number; h?: number }
-  initialShoreFoam?: string
   initialVariantNames?: string[]
   /** Contexte complet pour l'aperçu animé des variantes. */
   previewAppearance?: NpcAppearance | null
@@ -173,8 +172,6 @@ export interface BitmapSavePayload {
   fps?: number
   loop?: boolean
   dither?: DitherMode
-  shadow?: { asset: string; w?: number; h?: number }
-  shoreFoam?: string
   variantNames: string[]
 }
 
@@ -394,7 +391,7 @@ function allUsageNames(): string[] {
 
 function nextUsageName(base: string): string {
   const taken = new Set(allUsageNames())
-  const root = base.trim() || 'Appearance'
+  const root = base.trim() || 'Usage'
   if (!taken.has(root)) return root
   let index = 2
   while (taken.has(`${root} ${index}`)) index += 1
@@ -409,13 +406,16 @@ function newUsage(map: 'ground' | 'decor' | undefined, item = false): AssetUsage
       ? 'decoration'
       : item
         ? 'item'
-        : 'appearance'
+        : 'usage'
   const usageName = nextUsageName(
     `${name.value.trim() || props.initialName || 'Image'} ${label}`,
   )
   return {
     id,
     name: usageName,
+    ...(props.initialLayer ? { layer: props.initialLayer } : {}),
+    ...(props.initialRole ? { role: props.initialRole } : {}),
+    ...(props.autotile ? { autotile: props.autotile } : {}),
     ...(map ? { map } : {}),
     ...(item ? { item: true } : {}),
     ...(map === 'ground'
@@ -535,10 +535,6 @@ const walkCost = ref(props.initialWalkCost ?? 1)
 const fps = ref(props.initialFps ?? 4)
 const loop = ref(props.initialLoop ?? true)
 const dither = ref<DitherMode>(props.initialDither ?? 'bayer2')
-const shadowAsset = ref(props.initialShadow?.asset ?? '')
-const shadowWidth = ref(props.initialShadow?.w ?? 0)
-const shadowHeight = ref(props.initialShadow?.h ?? 0)
-const shoreFoam = ref(props.initialShoreFoam ?? '')
 
 /** Frame d'animation courante : une colonne de la planche (axe X). */
 const animFrame = ref(0)
@@ -2034,6 +2030,9 @@ async function load(): Promise<void> {
         ? [{
             id: props.proposedId,
             name: name.value,
+            ...(props.initialLayer ? { layer: props.initialLayer } : {}),
+            ...(props.initialRole ? { role: props.initialRole } : {}),
+            ...(props.autotile ? { autotile: props.autotile } : {}),
             map: props.kind === 'ground' ? 'ground' as const : 'decor' as const,
             orientation: props.kind === 'ground' ? 'horizontal' as const : 'vertical' as const,
             collision: false,
@@ -2351,14 +2350,6 @@ function buildSavePayload(nameOverride?: string): BitmapSavePayload {
     walkCost: Math.min(1000, Math.max(1, Math.round(Number(walkCost.value) || 1))),
     ...(animCount.value > 1 ? { fps: fps.value, loop: loop.value } : {}),
     dither: dither.value,
-    shadow: shadowAsset.value.trim()
-      ? {
-          asset: shadowAsset.value.trim(),
-          ...(shadowWidth.value > 0 ? { w: shadowWidth.value } : {}),
-          ...(shadowHeight.value > 0 ? { h: shadowHeight.value } : {}),
-        }
-      : undefined,
-    shoreFoam: shoreFoam.value.trim() || undefined,
     variantNames: variantNames.value,
   }
 }
@@ -2521,31 +2512,6 @@ const tileCenterGuidesVisible = computed(() => {
   return false
 })
 
-const tileCenterHorizontalGuide = computed(() => {
-  if (!tileCenterGuidesVisible.value) return null
-  const y = Math.min(cellH.value, Math.max(0, tileCenter.value.y))
-  return { bottom: `${(y / Math.max(1, cellH.value)) * 100}%` }
-})
-
-const tileCenterVerticalGuide = computed(() => {
-  if (!tileCenterGuidesVisible.value) return null
-  const x = Math.min(cellW.value, Math.max(0, tileCenter.value.x))
-  return { left: `${(x / Math.max(1, cellW.value)) * 100}%` }
-})
-
-const wallBoxes = computed(() =>
-  collisionBoxes.value.map((box) => {
-    // Repère bas-gauche/y vers le haut → coordonnées CSS depuis le haut.
-    const top = cellH.value - box.y - box.h
-    return {
-      left: `${(box.x / cellW.value) * 100}%`,
-      top: `${(top / cellH.value) * 100}%`,
-      width: `${(box.w / cellW.value) * 100}%`,
-      height: `${(box.h / cellH.value) * 100}%`,
-    }
-  }),
-)
-
 function setCollision(next: Collision): void {
   collision.value = next
 }
@@ -2689,10 +2655,6 @@ watch(
     fps.value,
     loop.value,
     dither.value,
-    shadowAsset.value,
-    shadowWidth.value,
-    shadowHeight.value,
-    shoreFoam.value,
     variantNames.value,
     collisions.value,
     collisionMode.value,
@@ -3008,25 +2970,13 @@ onBeforeUnmount(() => {
             @pointerup="onPointerUp"
             @pointercancel="onPointerUp"
           />
-          <template v-if="wallPreview">
-            <div
-              v-for="(box, index) in wallBoxes"
-              :key="`wall-${index}`"
-              class="wall-box"
-              :style="box"
-            />
-          </template>
-          <div
-            v-if="tileCenterHorizontalGuide"
-            class="tile-center-guide tile-center-guide--horizontal"
-            :style="tileCenterHorizontalGuide"
-            aria-hidden="true"
-          />
-          <div
-            v-if="tileCenterVerticalGuide"
-            class="tile-center-guide tile-center-guide--vertical"
-            :style="tileCenterVerticalGuide"
-            aria-hidden="true"
+          <TilePlacementOverlay
+            :width="cellW"
+            :height="cellH"
+            :tile-center="tileCenter"
+            :collision="collision"
+            :show-tile-center="tileCenterGuidesVisible"
+            :show-collision="wallPreview"
           />
         </div>
 
@@ -3146,10 +3096,10 @@ onBeforeUnmount(() => {
         </details>
 
         <div v-if="showMetadata" class="meta-panel">
-          <strong class="meta-panel-title">Appearances</strong>
+          <strong class="meta-panel-title">Usage</strong>
           <div class="usage-list">
             <button type="button" class="usage-new-button" @click="openNewUsage">
-              + New appearance...
+              + New usage...
             </button>
             <button
               v-for="usage in usages"
@@ -3387,9 +3337,9 @@ onBeforeUnmount(() => {
 
   <ConfirmDialog
     :open="Boolean(usageDeleteTarget)"
-    title="Delete appearance"
+    title="Delete usage"
     :message="usageDeleteTarget
-      ? `The appearance “${usageDeleteTarget.name}” and its linked item will be permanently deleted.`
+      ? `The usage “${usageDeleteTarget.name}” and its linked item will be permanently deleted.`
       : ''"
     confirm-label="Delete"
     cancel-label="Cancel"
@@ -4034,33 +3984,6 @@ onBeforeUnmount(() => {
   transform: translate(-6px, -6px);
   cursor: nwse-resize;
   touch-action: none;
-}
-
-.wall-box {
-  position: absolute;
-  box-sizing: border-box;
-  border: 1px solid rgb(255 93 93 / 75%);
-  background: rgb(255 93 93 / 22%);
-  pointer-events: none;
-}
-
-.tile-center-guide {
-  position: absolute;
-  z-index: 4;
-  pointer-events: none;
-  border: 0 dashed var(--ed-accent);
-}
-
-.tile-center-guide--horizontal {
-  right: 0;
-  left: 0;
-  border-top-width: 1px;
-}
-
-.tile-center-guide--vertical {
-  top: 0;
-  bottom: 0;
-  border-left-width: 1px;
 }
 
 .pixel-grid {
