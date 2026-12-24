@@ -40,9 +40,10 @@ const busy = ref(false)
 const error = ref('')
 
 const AUDIO_EXTENSIONS = ['mp3', 'ogg', 'wav', 'm4a']
+const MUSIC_EXTENSIONS = [...AUDIO_EXTENSIONS, 'mid']
 
 const dialogTitle = computed(() => {
-  if (kind.value === 'music') return 'New MP3 music'
+  if (kind.value === 'music') return 'New music'
   const sourceLabel = source.value === 'file' ? 'MP3' : 'VST'
   return `New ${sourceLabel} sound`
 })
@@ -102,8 +103,11 @@ async function submit(): Promise<void> {
     return
   }
   const extension = extensionOf(selected.name)
-  if (!AUDIO_EXTENSIONS.includes(extension)) {
-    error.value = 'Audio file must be MP3, OGG, WAV or M4A.'
+  const allowed = kind.value === 'music' ? MUSIC_EXTENSIONS : AUDIO_EXTENSIONS
+  if (!allowed.includes(extension)) {
+    error.value = kind.value === 'music'
+      ? 'Audio file must be MP3, OGG, WAV, M4A or MIDI.'
+      : 'Audio file must be MP3, OGG, WAV or M4A.'
     return
   }
   if (!props.uploadAudio) {
@@ -169,7 +173,7 @@ async function submit(): Promise<void> {
             File
             <input
               type="file"
-              accept=".mp3,.ogg,.wav,.m4a,audio/mpeg,audio/ogg,audio/wav,audio/mp4"
+              accept=".mp3,.ogg,.wav,.m4a,.mid,audio/mpeg,audio/ogg,audio/wav,audio/mp4,audio/midi"
               @change="onFileChange"
             />
           </label>

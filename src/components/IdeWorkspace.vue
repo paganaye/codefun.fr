@@ -25,6 +25,7 @@ import ScriptInsertMenu from '@/components/ScriptInsertMenu.vue'
 import type { BitmapSavePayload } from '@/components/BitmapEditor.vue'
 import { normalizeZzfxParams, type ZzfxSavePayload } from '@/components/zzfxEditor'
 import { loadGamePublication, type GameAudioAsset, type GameEffectAsset, type GamePublication } from '@/game/api'
+import { MidiMusicPlayback } from '@/game/midiMusic'
 import type { GameData } from '@/game/gameData'
 import AudioCreateDialog from '@/components/AudioCreateDialog.vue'
 import VisualEffectEditor from '@/components/VisualEffectEditor.vue'
@@ -218,22 +219,7 @@ const props = defineProps<{
     description?: string
     currentValue?: string
   }>
-  audioAssets: Array<{
-    id: string
-    name: string
-    kind: 'music' | 'sound'
-    volume: number
-    loop: boolean
-    license: string
-    category?: string
-    tags?: string[]
-    custom?: Record<string, unknown>
-    source:
-      | { type: 'file'; file: string }
-      | { type: 'zzfx'; params: number[] }
-      | { type: 'zzfx-sequence'; parts: number[][] }
-    url: string
-  }>
+  audioAssets: Array<Omit<GameAudioAsset, 'format'> & { url: string }>
   loadedTiles: Array<{
     id: string
     name: string
@@ -3828,6 +3814,7 @@ const visualEffectPreviewAnchor = ref({ x: 16, y: 16 })
 let visualEffectPreviewCloseTimer: ReturnType<typeof setTimeout> | undefined
 let previewAudio: HTMLAudioElement | null = null
 let previewSource: AudioBufferSourceNode | null = null
+let previewMidi: MidiMusicPlayback | null = null
 
 function stopPreviewAudio(): void {
   if (previewAudio) {
@@ -3846,11 +3833,14 @@ function stopPreviewAudio(): void {
     }
   }
   previewSource = null
+  previewMidi?.stop()
   playingAudioId.value = ''
 }
 
 function disposePreviewAudio(): void {
   stopPreviewAudio()
+  previewMidi?.destroy()
+  previewMidi = null
   if (!previewAudio) return
   previewAudio.onended = null
   previewAudio.removeAttribute('src')
@@ -4149,21 +4139,26 @@ function stopEffectPreview(effect: EffectSummary): void {
   emit('effectStop', effect.id)
 }
 
-function toggleAudio(asset: {
-  id: string
-  url: string
-  volume: number
-  source:
-    | { type: 'file'; file: string }
-    | { type: 'zzfx'; params: number[] }
-    | { type: 'zzfx-sequence'; parts: number[][] }
-}): void {
+function toggleAudio(
+  asset: Omit<GameAudioAsset, 'format'> & { url: string },
+): void {
   if (playingAudioId.value === asset.id) {
     stopPreviewAudio()
     return
   }
   stopPreviewAudio()
   const gain = Math.min(1, Math.max(0, asset.volume))
+  if (asset.source.type === 'midi') {
+    const playback = (previewMidi ??= new MidiMusicPlayback())
+    playingAudioId.value = asset.id
+    void playback.start(asset, { gain, loop: false }).then((started) => {
+      if (started) return
+      void playback.resume().then((resumed) => {
+        if (!resumed && playingAudioId.value === asset.id) stopPreviewAudio()
+      })
+    })
+    return
+  }
   if (asset.source.type === 'zzfx' || asset.source.type === 'zzfx-sequence') {
     void ZZFX.audioContext.resume()
     let samples: Float32Array

@@ -652,8 +652,17 @@ export type GameAudioKind = 'music' | 'sound'
 
 export type GameAudioSource =
   | { type: 'file'; file: string }
+  | { type: 'midi'; file: string }
   | { type: 'zzfx'; params: number[] }
   | { type: 'zzfx-sequence'; parts: number[][] }
+
+/** Parsed MIDI shared with the player, tick-addressed like the source file. */
+export interface GameMidiSequence {
+  format: 'codefun-midi@1'
+  timebase: number
+  endOfSong: number
+  events: import('@signal-app/player').PlayerEvent[]
+}
 
 export interface GameAudioAsset {
   format: 'codefun-audio@1'
@@ -661,6 +670,8 @@ export interface GameAudioAsset {
   name: string
   kind: GameAudioKind
   source: GameAudioSource
+  /** Present when `source.type` is `midi`. */
+  sequence?: GameMidiSequence
   volume: number
   loop: boolean
   license: string
@@ -680,7 +691,7 @@ export interface GameAudioResponse {
 export async function loadGameAudio(id: string): Promise<GameAudioAsset[] | null> {
   const data = await fetchJson<GameAudioResponse>(
     withGameVersion(`/api/games/${encodeURIComponent(id)}/audio`),
-    { headers: authHeaders(), signal: AbortSignal.timeout(1500) },
+    { headers: authHeaders(), signal: AbortSignal.timeout(8000) },
   )
   return data && Array.isArray(data.audio) ? data.audio : null
 }

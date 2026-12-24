@@ -98,22 +98,7 @@ function syncLocationUrl(options: { replace?: boolean } = {}): void {
 }
 
 const error = ref<string | null>(null)
-const audioAssets = ref<Array<{
-  id: string
-  name: string
-  kind: 'music' | 'sound'
-  volume: number
-  loop: boolean
-  license: string
-  category?: string
-  tags?: string[]
-  custom?: Record<string, unknown>
-  source:
-    | { type: 'file'; file: string }
-    | { type: 'zzfx'; params: number[] }
-    | { type: 'zzfx-sequence'; parts: number[][] }
-  url: string
-}>>([])
+const audioAssets = ref<Array<Omit<GameAudioAsset, 'format'> & { url: string }>>([])
 const assetEditorOpen = ref(false)
 const assetEditorPng = ref<string | null>(null)
 const assetEditorName = ref('Decoration')
@@ -1134,6 +1119,7 @@ async function refreshAudioAssets(): Promise<void> {
     tags: asset.tags,
     custom: asset.custom,
     source: asset.source,
+    sequence: asset.sequence,
     url: asset.source.type === 'file' ? (gameData.value?.audioUrl(asset) ?? '') : '',
   }))
 }

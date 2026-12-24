@@ -12,6 +12,12 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
+      '@signal-app/player': fileURLToPath(
+        new URL('./vendor/signal/packages/player/src/index.ts', import.meta.url),
+      ),
+      '@signal-app/observable': fileURLToPath(
+        new URL('./vendor/signal/packages/observable/src/index.ts', import.meta.url),
+      ),
     },
   },
   server: {

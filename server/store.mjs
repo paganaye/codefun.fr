@@ -2260,7 +2260,8 @@ function isEffectMeta(meta, id) {
 }
 
 /** Identifiant d'asset audio du jeu. */
-const AUDIO_EXT = /\.(mp3|ogg|wav|m4a)$/i
+const AUDIO_EXT = /\.(mp3|ogg|wav|m4a|mid)$/i
+const MIDI_EXT = /\.mid$/i
 const AUDIO_KINDS = new Set(['music', 'sound'])
 
 function audioDirName(kind) {
@@ -2273,6 +2274,9 @@ function isAudioSource(source) {
   if (!source || typeof source !== 'object' || Array.isArray(source)) return false
   if (source.type === 'file') {
     return typeof source.file === 'string' && AUDIO_EXT.test(source.file)
+  }
+  if (source.type === 'midi') {
+    return typeof source.file === 'string' && MIDI_EXT.test(source.file)
   }
   const validParams = (params) =>
     Array.isArray(params) &&
@@ -2293,6 +2297,31 @@ function isAudioSource(source) {
   return false
 }
 
+function isMidiSequence(sequence) {
+  return (
+    sequence &&
+    typeof sequence === 'object' &&
+    !Array.isArray(sequence) &&
+    sequence.format === 'codefun-midi@1' &&
+    Number.isInteger(sequence.timebase) &&
+    sequence.timebase > 0 &&
+    Number.isInteger(sequence.endOfSong) &&
+    sequence.endOfSong > 0 &&
+    Array.isArray(sequence.events) &&
+    sequence.events.length > 0 &&
+    sequence.events.length <= 200000 &&
+    sequence.events.every(
+      (event) =>
+        event &&
+        typeof event === 'object' &&
+        !Array.isArray(event) &&
+        Number.isInteger(event.tick) &&
+        event.tick >= 0 &&
+        isJsonValue(event),
+    )
+  )
+}
+
 function isAudioMeta(meta, id, kind) {
   return (
     meta &&
@@ -2308,8 +2337,120 @@ function isAudioMeta(meta, id, kind) {
     meta.volume <= 1 &&
     typeof meta.loop === 'boolean' &&
     typeof meta.license === 'string' &&
-    meta.license.trim().length > 0
+    meta.license.trim().length > 0 &&
+    (meta.source.type !== 'midi' ||
+      (kind === 'music' && isMidiSequence(meta.sequence)))
   )
+}
+
+const AUDIO_CATALOG_FORMAT = 'codefun-audio-catalog@1'
+
+function audioCatalogRelative(id) {
+  return `games/${id}/audio-catalog.json`
+}
+
+async function readAudioCatalog(store, id) {
+  let content
+  try {
+    content = (await store.deltaStore.getJson(audioCatalogRelative(id))).content
+  } catch (error) {
+    if (
+      error.code === 'not_found' ||
+      error.code === 'invalid_json' ||
+      error.code === 'invalid_json_envelope'
+    ) {
+      return null
+    }
+    throw error
+  }
+  if (
+    !content ||
+    content.format !== AUDIO_CATALOG_FORMAT ||
+    !Array.isArray(content.audio)
+  ) {
+    return null
+  }
+  return content.audio
+}
+
+async function writeAudioCatalog(store, id, audio) {
+  await store.deltaStore.setJson(audioCatalogRelative(id), {
+    format: AUDIO_CATALOG_FORMAT,
+    audio,
+  })
+}
+
+async function invalidateAudioCatalogs(store) {
+  const delta = store.deltaStore
+  const listing = await delta.listDirectory('games')
+  for (const entry of listing.entries) {
+    if (entry.kind !== 'directory') continue
+    try {
+      await delta.deleteJson(audioCatalogRelative(entry.name))
+    } catch (error) {
+      if (error.code !== 'not_found') throw error
+    }
+  }
+}
+
+/** Scans the game chain and builds the complete audio metadata catalog. */
+async function buildAudioCatalog(store, id) {
+  const delta = store.deltaStore
+  const out = new Map()
+  for (const kind of ['music', 'sound']) {
+    for (const worldId of await store.gameChain(id)) {
+      const dir = `games/${worldId}/${audioDirName(kind)}`
+      let listing
+      try {
+        listing = await delta.listDirectory(dir)
+      } catch (error) {
+        if (error.code === 'not_found') continue
+        throw error
+      }
+      for (const entry of listing.entries) {
+        if (entry.kind !== 'file') continue
+        let meta
+        let assetId = ''
+        if (AUDIO_EXT.test(entry.name)) {
+          try {
+            meta = (await delta.getJson(`${entry.path}.json`)).content
+            assetId = typeof meta?.id === 'string' ? meta.id : ''
+            if (
+              (meta?.source?.type === 'file' || meta?.source?.type === 'midi') &&
+              meta.source.file !== entry.name
+            ) {
+              continue
+            }
+          } catch {
+            continue
+          }
+        } else if (entry.name.endsWith('.json')) {
+          assetId = entry.name.slice(0, -5)
+          try {
+            meta = (await delta.getJson(entry.path)).content
+          } catch {
+            continue
+          }
+        } else {
+          continue
+        }
+        if (!isValidId(assetId)) continue
+        const key = `${kind}:${assetId}`
+        if (out.has(key)) continue
+        try {
+          if (!isAudioMeta(meta, assetId, kind)) throw new Error('invalid audio metadata')
+          if (meta.source.type === 'file' || meta.source.type === 'midi') {
+            const filePath = `${dir}/${meta.source.file}`
+            if (!(await delta.exists(filePath))) throw new Error('missing audio file')
+          }
+          out.set(key, meta)
+        } catch (error) {
+          console.warn(`[audio] ${entry.name} ignored: ${error.message}`)
+        }
+      }
+    }
+  }
+  return [...out.values()].sort((a, b) => `${a.kind}:${a.id}`.localeCompare(`${b.kind}:${b.id}`))
 }
 
 /**
@@ -2326,57 +2467,17 @@ export class GameAudioStore {
   }
 
   async list(id) {
-    const delta = this.store.deltaStore
-    const out = new Map()
-    for (const kind of ['music', 'sound']) {
-      for (const worldId of await this.store.gameChain(id)) {
-        const dir = `games/${worldId}/${audioDirName(kind)}`
-        let listing
-        try {
-          listing = await delta.listDirectory(dir)
-        } catch (error) {
-          if (error.code === 'not_found') continue
-          throw error
-        }
-        for (const entry of listing.entries) {
-          if (entry.kind !== 'file') continue
-          let meta
-          let assetId = ''
-          if (AUDIO_EXT.test(entry.name)) {
-            try {
-              meta = (await delta.getJson(`${entry.path}.json`)).content
-              assetId = typeof meta?.id === 'string' ? meta.id : ''
-              if (meta?.source?.type === 'file' && meta.source.file !== entry.name) continue
-            } catch {
-              continue
-            }
-          } else if (entry.name.endsWith('.json')) {
-            assetId = entry.name.slice(0, -5)
-            try {
-              meta = (await delta.getJson(entry.path)).content
-            } catch {
-              continue
-            }
-          } else {
-            continue
-          }
-          if (!isValidId(assetId)) continue
-          const key = `${kind}:${assetId}`
-          if (out.has(key)) continue
-          try {
-            if (!isAudioMeta(meta, assetId, kind)) throw new Error('métadonnées audio invalides')
-            if (meta.source.type === 'file') {
-              const filePath = `${dir}/${meta.source.file}`
-              if (!(await delta.exists(filePath))) throw new Error('fichier audio manquant')
-            }
-            out.set(key, meta)
-          } catch (error) {
-            console.warn(`[audio] ${entry.name} ignoré : ${error.message}`)
-          }
-        }
+    const cached = await readAudioCatalog(this.store, id)
+    if (cached) return cached
+    const audio = await buildAudioCatalog(this.store, id)
+    if (typeof this.store.deltaStore.setJson === 'function') {
+      try {
+        await writeAudioCatalog(this.store, id, audio)
+      } catch (error) {
+        console.warn(`[audio] catalog not saved: ${error.message}`)
       }
     }
-    return [...out.values()].sort((a, b) => `${a.kind}:${a.id}`.localeCompare(`${b.kind}:${b.id}`))
+    return audio
   }
 
   async resolve(id, kind, assetId) {
@@ -2387,12 +2488,15 @@ export class GameAudioStore {
       const dir = `games/${worldId}/${audioDirName(kind)}`
       let meta = null
       let fileRel = ''
-      for (const extension of ['mp3', 'ogg', 'wav', 'm4a']) {
+      for (const extension of ['mp3', 'ogg', 'wav', 'm4a', 'mid']) {
         const candidate = `${dir}/${assetId}.${extension}`
         if (!(await delta.exists(candidate))) continue
         try {
           const candidateMeta = (await delta.getJson(`${candidate}.json`)).content
-          if (isAudioMeta(candidateMeta, assetId, kind) && candidateMeta.source.type === 'file') {
+          if (
+            isAudioMeta(candidateMeta, assetId, kind) &&
+            (candidateMeta.source.type === 'file' || candidateMeta.source.type === 'midi')
+          ) {
             meta = candidateMeta
             fileRel = candidate
             break
@@ -2415,7 +2519,7 @@ export class GameAudioStore {
             const candidateMeta = (await delta.getJson(`${entry.path}.json`)).content
             if (
               isAudioMeta(candidateMeta, assetId, kind) &&
-              candidateMeta.source.type === 'file' &&
+              (candidateMeta.source.type === 'file' || candidateMeta.source.type === 'midi') &&
               candidateMeta.source.file === entry.name
             ) {
               meta = candidateMeta
@@ -2454,6 +2558,7 @@ export class GameAudioStore {
       throw new ValidationError('this audio is a file, not a zzfx sound')
     }
     await delta.setJson(jsonPath, meta)
+    await invalidateAudioCatalogs(this.store)
     return meta
   }
 
@@ -2461,11 +2566,14 @@ export class GameAudioStore {
   async writeFile(id, kind, assetId, meta, fileName, data) {
     if (!AUDIO_KINDS.has(kind)) throw new ValidationError('invalid audio type')
     if (!isValidId(assetId)) throw new ValidationError('invalid audio id')
-    if (!/^[A-Za-z_][A-Za-z0-9_]*\.(mp3|ogg|wav|m4a)$/i.test(fileName)) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*\.(mp3|ogg|wav|m4a|mid)$/i.test(fileName)) {
       throw new ValidationError('invalid audio file name')
     }
     if (!isAudioMeta(meta, assetId, kind)) throw new ValidationError('invalid audio metadata')
-    if (meta.source.type !== 'file' || meta.source.file !== fileName) {
+    if (
+      (meta.source.type !== 'file' && meta.source.type !== 'midi') ||
+      meta.source.file !== fileName
+    ) {
       throw new ValidationError('invalid audio file source')
     }
     const delta = this.store.deltaStore
@@ -2476,6 +2584,7 @@ export class GameAudioStore {
     } catch (error) {
       if (error.code !== 'not_found') throw error
     }
+    await invalidateAudioCatalogs(this.store)
     return meta
   }
 
@@ -2496,6 +2605,7 @@ export class GameAudioStore {
     }
     if (existing?.source?.type !== 'zzfx' && existing?.source?.type !== 'zzfx-sequence') return false
     await delta.deleteJson(jsonPath)
+    await invalidateAudioCatalogs(this.store)
     return true
   }
 }

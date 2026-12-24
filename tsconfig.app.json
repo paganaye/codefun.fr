@@ -8,7 +8,9 @@
 
     // Path mapping for cleaner imports.
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@signal-app/player": ["./vendor/signal/packages/player/src/index.ts"],
+      "@signal-app/observable": ["./vendor/signal/packages/observable/src/index.ts"]
     },
 
     // `vue-tsc --build` produces a .tsbuildinfo file for incremental type-checking.
