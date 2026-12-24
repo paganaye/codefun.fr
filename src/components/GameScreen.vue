@@ -2578,9 +2578,10 @@ async function testTileScript(request: ScriptTestRequest): Promise<void> {
     ? `${request.name}(${request.args.map((value) => JSON.stringify(value)).join(', ')})`
     : `${request.kind} at (${request.x}, ${request.y}), floor ${request.floor}`
   pushScriptLog('info', `Test ${label}`)
-  // Pour un trigger de case/PNJ, on masque l'IDE le temps de voir le jeu,
-  // sauf si le playground inline l'affiche déjà.
-  const showInGame = request.kind !== 'function' && !gameplayHostAttached.value
+  // For a tile/NPC trigger, hide the IDE while the game runs,
+  // unless an inline playground already displays it.
+  const showInGame =
+    request.kind !== 'function' && !gameplayHostAttached.value && !mapPlaygroundHostElement
   const returnToEditor = ideOpen.value
   const toggleVersion = ideToggleVersion
   if (returnToEditor && showInGame) hideIdeSurface()
