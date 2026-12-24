@@ -3405,9 +3405,9 @@ function buildNewImagePayload(): BitmapSavePayload {
     : [{
         id: 'new_usage',
         name,
-        map: isGround ? 'ground' : 'decor',
-        orientation,
-        collision: false,
+        ...(isGround
+          ? { ground: { id: 'new_usage', orientation, collision: false } }
+          : { decor: { id: 'new_usage', orientation, collision: false } }),
         ...(layer ? { layer } : {}),
         ...(role ? { role } : {}),
         ...(autotile ? { autotile } : {}),

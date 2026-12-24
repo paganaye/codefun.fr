@@ -27,7 +27,7 @@ import { BLOB47_ORDER, fenceMaskForVariant, fenceVariantForMask } from '@/game/a
 import { formatIconRef, parseIconRef } from '@/game/iconRef'
 import type { ItemDef, ItemFile } from '@/game/items'
 import { defaultCustomVarsFor, type CustomVarOption } from '@/game/customVars'
-import { collisionBoxes as boxesFromCollision, type AssetUsage, type Collision, type CollisionBox, type MapUsage } from '@/game/codefunPng'
+import { collisionBoxes as boxesFromCollision, type AssetMapUsage, type AssetUsage, type Collision, type CollisionBox, type MapUsage } from '@/game/codefunPng'
 import type { Orientation, TileCenter } from '@/game/anchor'
 import { composeAppearanceFrame } from '@/game/render/three/characterFrames'
 import type { NpcAppearance } from '@/game/npcs'
@@ -365,9 +365,17 @@ function usageSubtitle(usage: AssetUsage): string {
 function allUsageIds(): Set<string> {
   const ids = new Set<string>()
   for (const tile of gameData.value?.getTileCatalog() ?? []) {
-    for (const usage of tile.usages ?? []) ids.add(usage.id)
+    for (const usage of tile.usages ?? []) {
+      ids.add(usage.id)
+      if (usage.ground) ids.add(usage.ground.id)
+      if (usage.decor) ids.add(usage.decor.id)
+    }
   }
-  for (const usage of usages.value) ids.add(usage.id)
+  for (const usage of usages.value) {
+    ids.add(usage.id)
+    if (usage.ground) ids.add(usage.ground.id)
+    if (usage.decor) ids.add(usage.decor.id)
+  }
   return ids
 }
 
@@ -398,7 +406,7 @@ function nextUsageName(base: string): string {
   return `${root} ${index}`
 }
 
-function newUsage(map: 'ground' | 'decor' | undefined, item = false): AssetUsage {
+function newUsage(): AssetUsage {
   const id = nextUsageId()
   const usageName = nextUsageName(
     name.value.trim() || props.initialName || 'Image',
@@ -409,13 +417,25 @@ function newUsage(map: 'ground' | 'decor' | undefined, item = false): AssetUsage
     ...(props.initialLayer ? { layer: props.initialLayer } : {}),
     ...(props.initialRole ? { role: props.initialRole } : {}),
     ...(props.autotile ? { autotile: props.autotile } : {}),
-    ...(map ? { map } : {}),
-    ...(item ? { item: true } : {}),
-    ...(map === 'ground'
-      ? { orientation: 'horizontal' as const, collision: false }
-      : map === 'decor'
-        ? { orientation: 'vertical' as const, collision: false }
-        : {}),
+    filters: [{ type: 'dither', mode: 'bayer2' as const }],
+  }
+}
+
+function proposedUsage(): AssetUsage {
+  const id = props.proposedId ?? ''
+  const mapType = props.kind === 'ground' ? 'ground' as const : 'decor' as const
+  const map: AssetMapUsage = {
+    id,
+    orientation: mapType === 'ground' ? 'horizontal' as const : 'vertical' as const,
+    collision: false,
+  }
+  return {
+    id,
+    name: name.value,
+    ...(props.initialLayer ? { layer: props.initialLayer } : {}),
+    ...(props.initialRole ? { role: props.initialRole } : {}),
+    ...(props.autotile ? { autotile: props.autotile } : {}),
+    ...(mapType === 'ground' ? { ground: map } : { decor: map }),
     filters: [{ type: 'dither', mode: 'bayer2' as const }],
   }
 }
@@ -430,7 +450,7 @@ async function loadItemFile(): Promise<void> {
 
 function openNewUsage(): void {
   usageDialogMode.value = 'new'
-  usageDialogDraft.value = newUsage(undefined, false)
+  usageDialogDraft.value = newUsage()
   usageDialogOpen.value = true
 }
 
@@ -2020,17 +2040,7 @@ async function load(): Promise<void> {
     usages.value = props.initialUsages?.length
       ? cloneJson(props.initialUsages)
       : !props.assetId && props.proposedId
-        ? [{
-            id: props.proposedId,
-            name: name.value,
-            ...(props.initialLayer ? { layer: props.initialLayer } : {}),
-            ...(props.initialRole ? { role: props.initialRole } : {}),
-            ...(props.autotile ? { autotile: props.autotile } : {}),
-            map: props.kind === 'ground' ? 'ground' as const : 'decor' as const,
-            orientation: props.kind === 'ground' ? 'horizontal' as const : 'vertical' as const,
-            collision: false,
-            filters: [{ type: 'dither', mode: 'bayer2' as const }],
-          }]
+        ? [proposedUsage()]
         : []
     const inheritedCollision = props.initialCollision
       ? cloneCollision(props.initialCollision)
@@ -2282,7 +2292,11 @@ function onImageCustom(value: Record<string, unknown> | undefined): void {
 function buildSavePayload(nameOverride?: string): BitmapSavePayload {
   const trimmed = (nameOverride ?? name.value).trim().slice(0, 40) || 'Decoration'
   if (props.showMetadata) {
-    const firstMapUsage = usages.value.find((usage) => usage.map)
+    const firstMapType = usages.value.find((usage) => usage.ground)
+      ? 'ground'
+      : usages.value.find((usage) => usage.decor)
+        ? 'decor'
+        : undefined
     return {
       ...(!props.assetId && props.proposedId ? { id: props.proposedId } : {}),
       png: sheetToPng(currentSheet(), opaque.value ? background.value : undefined),
@@ -2292,7 +2306,7 @@ function buildSavePayload(nameOverride?: string): BitmapSavePayload {
       width: cellW.value,
       height: cellH.value,
       variants: variantCount.value,
-      kind: firstMapUsage?.map ?? props.kind ?? 'decor',
+      kind: firstMapType ?? props.kind ?? 'decor',
       usages: cloneJson(usages.value),
       ...(customData.value && Object.keys(customData.value).length
         ? { custom: { ...customData.value } }
@@ -3119,8 +3133,8 @@ onBeforeUnmount(() => {
                   {{ usageSubtitle(usage) }}
                 </span>
                 <span class="usage-button-types">
-                  <span v-if="usage.map === 'ground'" class="usage-type">Map floor</span>
-                  <span v-if="usage.map === 'decor'" class="usage-type">Map decoration</span>
+                  <span v-if="usage.ground" class="usage-type">Map floor</span>
+                  <span v-if="usage.decor" class="usage-type">Map decoration</span>
                   <span v-if="usage.item" class="usage-type">Bag item</span>
                 </span>
               </span>

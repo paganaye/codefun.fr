@@ -57,6 +57,7 @@ import {
   type GameTileInfo,
 } from './codefunTiles'
 import {
+  type AssetMapUsage,
   type Collision,
   type AssetUsage,
   type CodefunTileMeta,
@@ -6948,27 +6949,38 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
         : gameData.nextImageId(input.kind)
       const width = input.width ?? TILE
       const height = input.height ?? TILE
-      const sourceUsages = input.usages?.length
+      const fallbackType = input.kind === 'ground' ? 'ground' as const : 'decor' as const
+      const fallbackMap: AssetMapUsage = {
+        id,
+        ...(input.orientation ? { orientation: input.orientation } : {}),
+        ...(input.tileCenter ? { tileCenter: input.tileCenter } : {}),
+        collision: fallbackType === 'ground' ? false : input.collision ?? false,
+        ...(input.variantCollisions?.length
+          ? { variantCollisions: input.variantCollisions }
+          : {}),
+        ...(input.walkSound ? { walkSound: input.walkSound } : {}),
+        ...(input.walkCost !== undefined ? { walkCost: input.walkCost } : {}),
+      }
+      const fallbackUsage: AssetUsage = {
+        id,
+        name: input.name.trim().slice(0, 40) || id,
+        ...(fallbackType === 'ground' ? { ground: fallbackMap } : { decor: fallbackMap }),
+        ...(input.layer ? { layer: input.layer } : {}),
+        ...(input.role ? { role: input.role } : {}),
+        ...(input.autotile ? { autotile: input.autotile } : {}),
+        ...(input.tags?.length ? { tags: input.tags } : {}),
+        ...(input.category ? { category: input.category } : {}),
+      }
+      const sourceUsages: AssetUsage[] = input.usages?.length
         ? structuredClone(input.usages)
-        : [{
-            id,
-            name: input.name.trim().slice(0, 40) || id,
-            map: input.kind ?? 'decor',
-            collision: input.kind === 'ground' ? false : input.collision ?? false,
-            ...(input.variantCollisions?.length
-              ? { variantCollisions: input.variantCollisions }
-              : {}),
-            ...(input.orientation ? { orientation: input.orientation } : {}),
-            ...(input.tileCenter ? { tileCenter: input.tileCenter } : {}),
-            ...(input.layer ? { layer: input.layer } : {}),
-            ...(input.role ? { role: input.role } : {}),
-            ...(input.autotile ? { autotile: input.autotile } : {}),
-            ...(input.walkSound ? { walkSound: input.walkSound } : {}),
-            ...(input.walkCost !== undefined ? { walkCost: input.walkCost } : {}),
-            ...(input.tags?.length ? { tags: input.tags } : {}),
-            ...(input.category ? { category: input.category } : {}),
-          }]
-      sourceUsages[0]!.id = id
+        : [fallbackUsage]
+      const firstUsage = sourceUsages[0]
+      if (firstUsage) {
+        const previousId = firstUsage.id
+        firstUsage.id = id
+        if (firstUsage.ground && firstUsage.ground.id === previousId) firstUsage.ground.id = id
+        if (firstUsage.decor && firstUsage.decor.id === previousId) firstUsage.decor.id = id
+      }
       const meta: CodefunTileMeta = {
         format: 'codefun-tile@1',
         id,
@@ -7040,7 +7052,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       game.refresh()
       return map.updateGameAsset(id, {
         name: saved.name,
-        tags: usages?.find((usage) => usage.map)?.tags,
+        tags: usages?.[0]?.tags,
         colors: saved.colors,
         solid: saved.solid,
       })

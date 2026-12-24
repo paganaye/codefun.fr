@@ -3,7 +3,7 @@ import { normalizeTileMeta, tileBlocks, type AssetUsage, type Collision, type Co
 import { resolveAnchor, resolveOrientation, type AssetAnchor, type Orientation, type TileCenter } from './anchor'
 import type { ImageColors } from './imageColors'
 import type { GameEffectAsset } from './api'
-import { buildUsageIndex, usageTile } from './assetUsages'
+import { buildUsageIndex, usageMapEntries, usageTile } from './assetUsages'
 
 export interface TileFrame {
   x: number
@@ -181,7 +181,7 @@ export async function loadCodefunUsageTiles(
   }> = []
   for (const id of wanted) {
     const entry = index.get(id)
-    if (!entry) continue
+    if (!entry || !entry.map || !entry.mapType) continue
     sources.push({
       image: entry.image,
       meta: usageTile(entry, effects),
@@ -276,11 +276,14 @@ export interface GameTileInfo {
 /** Builds a catalog entry from metadata only. */
 export function gameTileInfoFromMeta(meta: CodefunTileMeta, url: string): GameTileInfo {
   const usages = meta.usages ?? []
-  const firstUsage = usages.find((usage) => usage.map)
+  const firstMapEntry = usages
+    .flatMap((usage) => usageMapEntries(usage).map((entry) => ({ ...entry, usage })))[0]
+  const firstUsage = firstMapEntry?.usage
+  const firstMap = firstMapEntry?.map
   const anchorSource = {
-    orientation: firstUsage?.orientation ?? meta.orientation,
-    tileCenter: firstUsage?.tileCenter ?? meta.tileCenter,
-    kind: firstUsage?.map ?? meta.kind,
+    orientation: firstMap?.orientation ?? meta.orientation,
+    tileCenter: firstMap?.tileCenter ?? meta.tileCenter,
+    kind: firstMapEntry?.type ?? meta.kind,
     role: firstUsage?.role ?? meta.role,
   }
   const tags = usages.length
@@ -290,7 +293,7 @@ export function gameTileInfoFromMeta(meta: CodefunTileMeta, url: string): GameTi
   return {
     id: meta.id,
     name: meta.name,
-    kind: (firstUsage?.map ?? meta.kind) === 'ground' ? 'ground' : 'decor',
+    kind: (firstMapEntry?.type ?? meta.kind) === 'ground' ? 'ground' : 'decor',
     w: meta.w,
     h: meta.h,
     anim: Math.max(1, meta.anim),
@@ -299,16 +302,16 @@ export function gameTileInfoFromMeta(meta: CodefunTileMeta, url: string): GameTi
     loop: meta.loop,
     dither: meta.dither,
     solid: usages.length
-      ? usages.some((usage) => usage.map && tileBlocks({
+      ? usages.some((usage) => usageMapEntries(usage).some((entry) => tileBlocks({
           ...meta,
-          collision: usage.collision ?? false,
-          variantCollisions: usage.variantCollisions,
+          collision: entry.map.collision ?? false,
+          variantCollisions: entry.map.variantCollisions,
           variants: meta.variants,
-        }))
+        })))
       : tileBlocks(meta),
-    collision: firstUsage?.collision ?? meta.collision ?? false,
-    variantCollisions: firstUsage?.variantCollisions ?? meta.variantCollisions,
-    tileCenter: firstUsage?.tileCenter ?? meta.tileCenter,
+    collision: firstMap?.collision ?? meta.collision ?? false,
+    variantCollisions: firstMap?.variantCollisions ?? meta.variantCollisions,
+    tileCenter: firstMap?.tileCenter ?? meta.tileCenter,
     anchorVector: resolveAnchor(anchorSource),
     orientation: resolveOrientation(anchorSource),
     layer: firstUsage?.layer ?? meta.layer,
@@ -319,8 +322,8 @@ export function gameTileInfoFromMeta(meta: CodefunTileMeta, url: string): GameTi
     custom: meta.custom,
     mapUsage: meta.mapUsage,
     usages: usages.length ? usages : undefined,
-    walkSound: firstUsage?.walkSound ?? meta.walkSound,
-    walkCost: firstUsage?.walkCost ?? meta.walkCost,
+    walkSound: firstMap?.walkSound ?? meta.walkSound,
+    walkCost: firstMap?.walkCost ?? meta.walkCost,
     colors: meta.colors,
     url,
   }

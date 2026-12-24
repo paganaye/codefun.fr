@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import AccordionSection from '@/components/AccordionSection.vue'
-import AddMenu, { type AddMenuItem } from '@/components/AddMenu.vue'
 import CustomDataEditor from '@/components/CustomDataEditor.vue'
 import ItemFields from '@/components/ItemFields.vue'
+import RowActionButton from '@/components/RowActionButton.vue'
 import UsageFiltersEditor from '@/components/UsageFiltersEditor.vue'
 import UsagePreview from '@/components/UsagePreview.vue'
 import UsageThumb from '@/components/UsageThumb.vue'
@@ -11,6 +11,7 @@ import type { GameEffectAsset } from '@/game/api'
 import type { GameEffectAsset as EffectAsset } from '@/game/api'
 import {
   collisionBoxes as boxesFromCollision,
+  type AssetMapUsage,
   type AssetUsage,
   type Collision,
   type CollisionBox,
@@ -73,18 +74,28 @@ const WALK_COST_OPTIONS = [
   { value: 8, label: 'Crawl (8x)' },
 ] as const
 const walkCostCustom = ref(false)
-const MAP_SECTIONS = [
-  {
-    type: 'ground',
-    label: 'Map Floor',
-  },
-  {
-    type: 'decor',
-    label: 'Map Decoration',
-  },
-] as const
+const MAP_LABELS: Record<'ground' | 'decor', string> = {
+  ground: 'Map Floor',
+  decor: 'Map Decoration',
+}
 const collisionMode = ref<'none' | 'simple' | 'advanced'>('none')
 const boxes = ref<CollisionBox[]>([])
+const mapSections = computed(() => {
+  const usage = draft.value
+  if (!usage) return []
+  const sections: Array<{ type: 'ground' | 'decor'; label: string; map: AssetMapUsage }> = []
+  if (usage.ground) sections.push({ type: 'ground', label: MAP_LABELS.ground, map: usage.ground })
+  if (usage.decor) sections.push({ type: 'decor', label: MAP_LABELS.decor, map: usage.decor })
+  return sections
+})
+const activeMap = computed<AssetMapUsage | null>(() => {
+  if (activeSection.value === 'ground') return draft.value?.ground ?? null
+  if (activeSection.value === 'decor') return draft.value?.decor ?? null
+  return null
+})
+const hasAllSections = computed(() =>
+  Boolean(draft.value?.ground && draft.value?.decor && draft.value?.item),
+)
 const RECT_FIELDS = [
   { label: 'x1', index: 0, title: 'Left edge from the left' },
   { label: 'y1', index: 1, title: 'Bottom edge from the bottom' },
@@ -103,7 +114,7 @@ function collisionFromBoxes(list: CollisionBox[]): Collision {
 }
 
 function refreshCollisionState(): void {
-  const collision = draft.value?.collision ?? false
+  const collision = activeMap.value?.collision ?? false
   boxes.value = boxesFromCollision(collision).map((box) => ({ ...box }))
   collisionMode.value = boxes.value.length > 1 ? 'advanced' : boxes.value.length ? 'simple' : 'none'
 }
@@ -113,8 +124,8 @@ function defaultBox(): CollisionBox {
 }
 
 function syncCollision(): void {
-  if (!draft.value) return
-  draft.value.collision = collisionFromBoxes(boxes.value)
+  if (!activeMap.value) return
+  activeMap.value.collision = collisionFromBoxes(boxes.value)
 }
 
 function setCollisionMode(mode: 'none' | 'simple' | 'advanced'): void {
@@ -169,16 +180,16 @@ const nameError = computed(() => {
 })
 
 const hasUse = computed(() =>
-  Boolean(draft.value?.map || draft.value?.item),
+  Boolean(draft.value?.ground || draft.value?.decor || draft.value?.item),
 )
 
 const previewOps = computed(() =>
   resolveUsageFilterOps(draft.value?.filters, props.effects),
 )
 const previewTileCenter = computed(() =>
-  draft.value?.tileCenter ?? { x: props.imageWidth / 2, y: props.imageHeight / 2 },
+  activeMap.value?.tileCenter ?? { x: props.imageWidth / 2, y: props.imageHeight / 2 },
 )
-const previewCollision = computed(() => draft.value?.collision ?? false)
+const previewCollision = computed(() => activeMap.value?.collision ?? false)
 const previewShowBefore = computed(() => activeSection.value === 'image')
 const previewOverlays = computed(() =>
   activeSection.value === 'ground' || activeSection.value === 'decor',
@@ -208,15 +219,13 @@ const categorySummary = computed(() => {
   ]
 })
 
-function mapSummary(type: 'ground' | 'decor'): string[] {
-  const usage = draft.value
-  if (!usage) return []
-  const orientation = usage.orientation ?? (type === 'ground' ? 'horizontal' : 'vertical')
-  const center = usage.tileCenter ?? { x: props.imageWidth / 2, y: props.imageHeight / 2 }
+function mapSummary(type: 'ground' | 'decor', map: AssetMapUsage): string[] {
+  const orientation = map.orientation ?? (type === 'ground' ? 'horizontal' : 'vertical')
+  const center = map.tileCenter ?? { x: props.imageWidth / 2, y: props.imageHeight / 2 }
   const details = [
-    `Walk cost: ${usage.walkCost ?? 1}`,
-    ...(type === 'ground' ? [`Footstep: ${usage.walkSound ?? 'none'}`] : []),
-    `Collision: ${usage.collision ? 'yes' : 'no'}`,
+    `Walk cost: ${map.walkCost ?? 1}`,
+    ...(type === 'ground' ? [`Footstep: ${map.walkSound ?? 'none'}`] : []),
+    `Collision: ${map.collision ? 'yes' : 'no'}`,
   ]
   return [
     `Orientation: ${orientation} · Tile center: ${center.x}, ${center.y} · ${details.join(' · ')}`,
@@ -231,12 +240,6 @@ const bagItemSummary = computed(() => {
     `${item.name || item.id} · ${item.category ?? 'material'} · ${item.price ?? 0} gold`,
   ]
 })
-
-const sectionAddItems = computed<AddMenuItem[]>(() => [
-  { id: 'ground', label: 'Map Floor', disabled: draft.value?.map === 'ground' },
-  { id: 'decor', label: 'Map Decoration', disabled: draft.value?.map === 'decor' },
-  { id: 'item', label: 'Bag Item', disabled: Boolean(draft.value?.item) },
-])
 
 const itemChecked = computed({
   get: () => Boolean(draft.value?.item),
@@ -325,25 +328,56 @@ function onFilters(value: UsageFilter[]): void {
 }
 
 function setSectionOpen(id: SectionId, open: boolean): void {
-  if (open) activeSection.value = id
-  else if (activeSection.value === id) activeSection.value = null
+  if (open) {
+    activeSection.value = id
+    if (id === 'ground' || id === 'decor') {
+      refreshCollisionState()
+      walkCostCustom.value = !WALK_COST_OPTIONS.some((option) =>
+        option.value === (activeMap.value?.walkCost ?? 1))
+    }
+  } else if (activeSection.value === id) {
+    activeSection.value = null
+  }
+}
+
+function nextMapId(type: 'ground' | 'decor'): string {
+  const usage = draft.value
+  if (!usage) return `usage_${type}`
+  const taken = new Set(props.existingUsageIds.filter((id) => id !== usage.id))
+  if (usage.ground) taken.add(usage.ground.id)
+  if (usage.decor) taken.add(usage.decor.id)
+  if (!usage.ground && !usage.decor && !taken.has(usage.id)) return usage.id
+  const base = `${usage.id}_${type}`
+  let id = base
+  let index = 2
+  while (taken.has(id)) {
+    id = `${base}_${index}`
+    index += 1
+  }
+  return id
 }
 
 function addSection(id: string): void {
   if (!draft.value) return
   if (id === 'ground' || id === 'decor') {
     const type = id
-    draft.value.map = type
+    if (draft.value[type]) return
+    draft.value[type] = {
+      id: nextMapId(type),
+      orientation: type === 'ground' ? 'horizontal' : 'vertical',
+      collision: false,
+    }
     activeSection.value = type
     refreshCollisionState()
+    walkCostCustom.value = false
   } else if (id === 'item') {
     itemChecked.value = true
   }
 }
 
 function removeMap(type: 'ground' | 'decor'): void {
-  if (!draft.value || draft.value.map !== type) return
-  draft.value.map = undefined
+  if (!draft.value || !draft.value[type]) return
+  draft.value[type] = undefined
   if (activeSection.value === type) activeSection.value = null
 }
 
@@ -352,35 +386,35 @@ function removeItemSection(): void {
 }
 
 function setOrientation(event: Event): void {
-  if (!draft.value) return
-  draft.value.orientation =
+  if (!activeMap.value) return
+  activeMap.value.orientation =
     (event.target as HTMLSelectElement).value === 'horizontal' ? 'horizontal' : 'vertical'
 }
 
 const walkCostChoice = computed({
   get: () => {
-    const value = draft.value?.walkCost ?? 1
+    const value = activeMap.value?.walkCost ?? 1
     const preset = WALK_COST_OPTIONS.find((option) => option.value === value)
     return !walkCostCustom.value && preset ? String(preset.value) : 'custom'
   },
   set: (value: string) => {
-    if (!draft.value) return
+    if (!activeMap.value) return
     if (value === 'custom') {
       walkCostCustom.value = true
       return
     }
     walkCostCustom.value = false
-    draft.value.walkCost = Number(value)
+    activeMap.value.walkCost = Number(value)
   },
 })
 
 function updateNumber(axis: 'x' | 'y', event: Event): void {
-  if (!draft.value) return
+  if (!activeMap.value) return
   const value = Number((event.target as HTMLInputElement).value)
   if (!Number.isFinite(value)) return
-  draft.value.tileCenter = {
-    x: draft.value.tileCenter?.x ?? props.imageWidth / 2,
-    y: draft.value.tileCenter?.y ?? props.imageHeight / 2,
+  activeMap.value.tileCenter = {
+    x: activeMap.value.tileCenter?.x ?? props.imageWidth / 2,
+    y: activeMap.value.tileCenter?.y ?? props.imageHeight / 2,
     [axis]: Math.max(0, axis === 'x' ? Math.min(props.imageWidth, value) : Math.min(props.imageHeight, value)),
   }
 }
@@ -405,7 +439,6 @@ function apply(): void {
   draft.value.filters = draft.value.filters?.filter((filter) =>
     !('preset' in filter) || Boolean(filter.preset))
   if (draft.value.filters?.length === 0) draft.value.filters = undefined
-  if (draft.value.map) syncCollision()
   emit('apply', {
     usage: cloneUsage(draft.value),
     item: itemDraft.value ? JSON.parse(JSON.stringify(itemDraft.value)) as ItemDef : null,
@@ -435,8 +468,7 @@ watch(
     itemDeleteArmed.value = false
     error.value = ''
     activeSection.value = 'image'
-    walkCostCustom.value = !WALK_COST_OPTIONS.some((option) =>
-      option.value === (draft.value?.walkCost ?? 1))
+    walkCostCustom.value = false
     if (draft.value.item && !existing && props.canCreateItem) {
       if (!draft.value.itemId) draft.value.itemId = nextItemId()
       itemDraft.value = {
@@ -484,24 +516,17 @@ watch(
               :size="48"
               :ops="previewOps"
             />
-            <div>
+            <div class="usage-dialog-head-fields">
               <h3>Image usage</h3>
-              <p>{{ imageName }}</p>
+              <label class="usage-field usage-dialog-name-field">
+                <span>Name:</span>
+                <input v-model="draft.name" type="text" maxlength="60" placeholder="Usage name" />
+              </label>
+              <p v-if="nameError" class="usage-error">{{ nameError }}</p>
             </div>
           </div>
           <button type="button" class="usage-dialog-close" aria-label="Close" @click="emit('cancel')">×</button>
         </header>
-
-        <div class="usage-dialog-name">
-          <div class="usage-dialog-name-row">
-            <label class="usage-field">
-              <span>Name</span>
-              <input v-model="draft.name" type="text" maxlength="60" placeholder="Usage name" />
-            </label>
-            <AddMenu :items="sectionAddItems" label="Add usage" @select="addSection" />
-          </div>
-          <p v-if="nameError" class="usage-error">{{ nameError }}</p>
-        </div>
 
         <div class="usage-dialog-content">
         <div class="usage-dialog-body">
@@ -541,7 +566,7 @@ watch(
             <CustomDataEditor
               mode="meta"
               :definitions="customDefinitions"
-              :context="{ name: draft.name, kind: draft.map, item: draft.item }"
+              :context="{ name: draft.name, kind: draft.ground ? 'ground' : draft.decor ? 'decor' : undefined, item: draft.item }"
               :item-options="itemRefOptions"
               :character-options="itemCharacterOptions"
               :category="draft.category"
@@ -551,9 +576,8 @@ watch(
             />
           </AccordionSection>
 
-          <template v-for="section in MAP_SECTIONS" :key="section.type">
+          <template v-for="section in mapSections" :key="section.type">
             <AccordionSection
-              v-if="draft.map === section.type"
               compact
               :open="activeSection === section.type"
               @update:open="setSectionOpen(section.type, $event)"
@@ -565,24 +589,23 @@ watch(
                     v-if="activeSection !== section.type"
                     class="usage-section-summary"
                   >
-                    <span v-for="(line, lineIndex) in mapSummary(section.type)" :key="lineIndex">
+                    <span v-for="(line, lineIndex) in mapSummary(section.type, section.map)" :key="lineIndex">
                       {{ line }}
                     </span>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  class="usage-section-remove"
+                <RowActionButton
+                  danger
                   title="Remove this section"
                   aria-label="Remove this section"
                   @click.stop="removeMap(section.type)"
-                >×</button>
+                >×</RowActionButton>
               </template>
             <div class="usage-grid">
               <label class="usage-field">
                 <span>Orientation</span>
                 <select
-                  :value="draft.orientation ?? (section.type === 'ground' ? 'horizontal' : 'vertical')"
+                  :value="section.map.orientation ?? (section.type === 'ground' ? 'horizontal' : 'vertical')"
                   @change="setOrientation"
                 >
                   <option value="horizontal">Horizontal</option>
@@ -596,7 +619,7 @@ watch(
                   min="0"
                   :max="imageWidth"
                   step="0.5"
-                  :value="draft.tileCenter?.x ?? imageWidth / 2"
+                  :value="section.map.tileCenter?.x ?? imageWidth / 2"
                   @input="updateNumber('x', $event)"
                 />
               </label>
@@ -607,7 +630,7 @@ watch(
                   min="0"
                   :max="imageHeight"
                   step="0.5"
-                  :value="draft.tileCenter?.y ?? imageHeight / 2"
+                  :value="section.map.tileCenter?.y ?? imageHeight / 2"
                   @input="updateNumber('y', $event)"
                 />
               </label>
@@ -626,7 +649,7 @@ watch(
               </label>
               <label v-if="walkCostCustom" class="usage-field">
                 <span>Custom cost</span>
-                <input v-model.number="draft.walkCost" type="number" min="1" max="1000" step="1" />
+                <input v-model.number="section.map.walkCost" type="number" min="1" max="1000" step="1" />
               </label>
             </div>
             <p class="usage-hint">
@@ -635,7 +658,7 @@ watch(
 
             <label v-if="section.type === 'ground'" class="usage-field">
               <span>Footstep sound</span>
-              <select v-model="draft.walkSound">
+              <select v-model="section.map.walkSound">
                 <option :value="undefined">None</option>
                 <option value="dirt">Dirt</option>
                 <option value="stone">Stone</option>
@@ -707,15 +730,14 @@ watch(
                   <span v-for="(line, lineIndex) in bagItemSummary" :key="lineIndex">{{ line }}</span>
                 </div>
               </div>
-              <button
-                type="button"
-                class="usage-section-remove"
+              <RowActionButton
+                danger
                 title="Remove this section"
                 aria-label="Remove this section"
                 @click.stop="removeItemSection"
               >
                 ×
-              </button>
+              </RowActionButton>
             </template>
             <div
               v-if="draft.itemId && itemDraft && itemAction !== 'create'"
@@ -739,6 +761,33 @@ watch(
               @change="onItemField"
             />
           </AccordionSection>
+
+          <div v-if="!hasAllSections" class="usage-add-row">
+            <button
+              type="button"
+              class="usage-add-button"
+              :disabled="Boolean(draft.ground)"
+              @click="addSection('ground')"
+            >
+              Add Map Floor
+            </button>
+            <button
+              type="button"
+              class="usage-add-button"
+              :disabled="Boolean(draft.decor)"
+              @click="addSection('decor')"
+            >
+              Add Map Decoration
+            </button>
+            <button
+              type="button"
+              class="usage-add-button"
+              :disabled="Boolean(draft.item)"
+              @click="addSection('item')"
+            >
+              Add Bag Item
+            </button>
+          </div>
         </div>
         <div class="usage-dialog-preview">
           <UsagePreview
@@ -851,20 +900,35 @@ watch(
   max-height: 100%;
   overflow-y: auto;
 }
-.usage-dialog-name {
+.usage-dialog-head-fields {
   display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  gap: 4px;
-}
-.usage-dialog-name-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.usage-dialog-name-row .usage-field {
   flex: 1;
   min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.usage-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.usage-add-button {
+  flex: 1 1 140px;
+  padding: 6px 8px;
+  border: 1px dashed var(--ed-border-accent);
+  border-radius: 4px;
+  background: var(--ed-surface-0);
+  color: var(--ed-accent);
+  font: inherit;
+  font-size: calc(11px * var(--editor-text-scale, 1));
+  cursor: pointer;
+}
+.usage-add-button:hover:not(:disabled) {
+  background: var(--ed-surface-2);
+}
+.usage-add-button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 .usage-dialog-actions {
   display: flex;
@@ -905,26 +969,21 @@ watch(
   color: var(--ed-text);
   font: inherit;
 }
-.usage-section-remove {
-  display: inline-grid;
-  width: 24px;
-  height: 24px;
-  flex: 0 0 24px;
-  place-items: center;
-  margin-left: auto;
-  border: 1px solid var(--ed-border-control);
-  border-radius: 3px;
-  background: var(--ed-surface-2);
-  color: var(--ed-text);
-  font: inherit;
-  cursor: pointer;
+.usage-dialog-head .usage-dialog-name-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
-.usage-section-remove:hover {
-  border-color: #b44;
-  color: #ff8a8a;
+.usage-dialog-head .usage-dialog-name-field span {
+  flex: 0 0 auto;
+}
+.usage-dialog-head .usage-dialog-name-field input {
+  flex: 1;
+  min-width: 0;
 }
 .usage-dialog-head-main {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 10px;
   min-width: 0;

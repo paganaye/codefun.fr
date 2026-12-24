@@ -322,13 +322,20 @@ function tileOf(id: string): LoadedTile | undefined {
   const direct = props.loadedTiles.find((tile) => tile.id === id)
   if (direct) return direct
   for (const tile of props.loadedTiles) {
-    const usage = tile.usages?.find((entry) => entry.id === id)
-    if (usage) {
-      return {
-        ...tile,
-        id: usage.id,
-        name: usage.name,
-        kind: usage.map ?? tile.kind,
+    for (const usage of tile.usages ?? []) {
+      if (usage.id === id) {
+        return {
+          ...tile,
+          id: usage.id,
+          name: usage.name,
+          kind: usage.ground ? 'ground' : usage.decor ? 'decor' : tile.kind,
+        }
+      }
+      if (usage.ground?.id === id) {
+        return { ...tile, id: usage.ground.id, name: usage.name, kind: 'ground' }
+      }
+      if (usage.decor?.id === id) {
+        return { ...tile, id: usage.decor.id, name: usage.name, kind: 'decor' }
       }
     }
   }

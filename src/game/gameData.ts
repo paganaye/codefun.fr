@@ -86,7 +86,13 @@ import { loadCharSkinMeta, saveCharSkinMeta } from './charSkinMeta'
 import { createCharLayerFile, invalidateCharSets, loadCharSets } from './chars'
 import { loadItemIconAssets } from './itemIcons'
 import type { InstanceMapPatch } from './instancePatch'
-import { buildUsageIndex, usageRenderOps, usageTile, type UsageEntry } from './assetUsages'
+import {
+  buildUsageIndex,
+  usageMapEntries,
+  usageRenderOps,
+  usageTile,
+  type UsageEntry,
+} from './assetUsages'
 import { applyFilterOpsToImageData } from './imageFilters'
 
 function blobToDataUrl(blob: Blob): Promise<string> {
@@ -107,27 +113,28 @@ function gameAssetsFromMetas(metas: CodefunTileMeta[]): GameAsset[] {
   const assets: GameAsset[] = []
   for (const meta of metas) {
     for (const usage of meta.usages ?? []) {
-      if (!usage.map) continue
-      assets.push({
-        id: usage.id,
-        imageId: meta.id,
-        name: usage.name,
-        tags: usage.tags,
-        category: usage.category,
-        colors: meta.colors,
-        custom: meta.custom,
-        kind: usage.map,
-        solid: tileBlocks({
-          ...meta,
-          collision: usage.collision ?? false,
-          variantCollisions: usage.variantCollisions,
+      for (const mapEntry of usageMapEntries(usage)) {
+        assets.push({
+          id: mapEntry.map.id,
+          imageId: meta.id,
+          name: usage.name,
+          tags: usage.tags,
+          category: usage.category,
+          colors: meta.colors,
+          custom: meta.custom,
+          kind: mapEntry.type,
+          solid: tileBlocks({
+            ...meta,
+            collision: mapEntry.map.collision ?? false,
+            variantCollisions: mapEntry.map.variantCollisions,
+            variants: meta.variants,
+          }),
+          w: meta.w,
+          h: meta.h,
+          anim: meta.anim,
           variants: meta.variants,
-        }),
-        w: meta.w,
-        h: meta.h,
-        anim: meta.anim,
-        variants: meta.variants,
-      })
+        })
+      }
     }
   }
   return assets
@@ -142,16 +149,17 @@ function expandServerAssets(assets: GameAsset[]): GameAsset[] {
       continue
     }
     for (const usage of asset.usages) {
-      if (!usage.map) continue
-      result.push({
-        ...asset,
-        id: usage.id,
-        imageId: asset.id,
-        name: usage.name,
-        kind: usage.map,
-        tags: usage.tags,
-        category: usage.category,
-      })
+      for (const mapEntry of usageMapEntries(usage)) {
+        result.push({
+          ...asset,
+          id: mapEntry.map.id,
+          imageId: asset.id,
+          name: usage.name,
+          kind: mapEntry.type,
+          tags: usage.tags,
+          category: usage.category,
+        })
+      }
     }
   }
   return result
@@ -690,7 +698,8 @@ export class GameData {
   assetIdTaken(id: string): boolean {
     if (this.usageIndex.has(id)) return true
     return this.assetCatalog.some((meta) =>
-      meta.id === id || (meta.usages ?? []).some((usage) => usage.id === id))
+      meta.id === id || (meta.usages ?? []).some((usage) =>
+        usage.id === id || usage.ground?.id === id || usage.decor?.id === id))
   }
 
   /** Free image id for a new asset, never colliding with an image or usage. */
@@ -698,7 +707,11 @@ export class GameData {
     const taken = new Set<string>()
     for (const meta of this.assetCatalog) {
       taken.add(meta.id)
-      for (const usage of meta.usages ?? []) taken.add(usage.id)
+      for (const usage of meta.usages ?? []) {
+        taken.add(usage.id)
+        if (usage.ground) taken.add(usage.ground.id)
+        if (usage.decor) taken.add(usage.decor.id)
+      }
     }
     let index = 1
     while (taken.has(`${kind}_${index}`)) index += 1
@@ -766,7 +779,14 @@ export class GameData {
     const metas = new Map<string, CodefunTileMeta>()
     for (const image of images) {
       for (const usage of image.usages ?? []) {
-        metas.set(usage.id, usageTile({ image, usage }, this.effects))
+        for (const mapEntry of usageMapEntries(usage)) {
+          metas.set(mapEntry.map.id, usageTile({
+            image,
+            usage,
+            map: mapEntry.map,
+            mapType: mapEntry.type,
+          }, this.effects))
+        }
       }
     }
     for (const [id, tile] of this.tiles.tiles) {
@@ -779,7 +799,10 @@ export class GameData {
   private async buildItemUsageIcons(): Promise<void> {
     if (typeof document === 'undefined' || typeof createImageBitmap === 'undefined') return
     const images = new Map<string, ImageBitmap>()
+    const seen = new Set<string>()
     for (const entry of this.usageIndex.values()) {
+      if (seen.has(entry.usage.id)) continue
+      seen.add(entry.usage.id)
       if (!entry.usage.item || !entry.usage.itemId) continue
       const { image: imageMeta, usage } = entry
       let bitmap = images.get(imageMeta.id)
@@ -831,7 +854,7 @@ export class GameData {
   async refreshUsageFilters(): Promise<void> {
     for (const [id, tile] of this.tiles.tiles) {
       const entry = this.usageIndex.get(id)
-      if (!entry) continue
+      if (!entry?.map || !entry.mapType) continue
       tile.meta = usageTile(entry, this.effects)
       tile.solid = tileBlocks(tile.meta)
     }

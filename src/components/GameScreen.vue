@@ -17,7 +17,7 @@ import { editorFloor } from '@/game/editorFloor'
 import type { TileInfo, GameTileSummary } from '@/game/tiles'
 import type { AssetUsage, Collision } from '@/game/codefunPng'
 import { resolveAnchor, type Orientation, type TileCenter } from '@/game/anchor'
-import { usageRenderOps } from '@/game/assetUsages'
+import { usageMapEntries, usageRenderOps } from '@/game/assetUsages'
 import type { FilterOp } from '@/game/imageFilters'
 import type { CharSkinMeta } from '@/game/charSkinMeta'
 import type { NpcAppearance } from '@/game/npcs'
@@ -431,21 +431,20 @@ let roofHover: { x: number; y: number } | null = null
 const paintCatalog = computed<PaintPaletteTile[]>(() => {
   const effects = gameData.value?.effects ?? []
   return codeGameTilesData.value.flatMap((tile) =>
-    (tile.usages ?? [])
-      .filter((usage) => usage.map !== undefined)
-      .map((usage) => {
+    (tile.usages ?? []).flatMap((usage) =>
+      usageMapEntries(usage).map(({ type, map }) => {
         const anchor = resolveAnchor({
-          orientation: usage.orientation,
-          tileCenter: usage.tileCenter,
-          kind: usage.map,
+          orientation: map.orientation,
+          tileCenter: map.tileCenter,
+          kind: type,
           role: usage.role,
         })
         return {
-          id: usage.id,
+          id: map.id,
           name: usage.name,
           imageId: tile.id,
           imageName: tile.name,
-          kind: usage.map!,
+          kind: type,
           url: tile.url,
           w: tile.w,
           h: tile.h,
@@ -455,7 +454,7 @@ const paintCatalog = computed<PaintPaletteTile[]>(() => {
           tags: usage.tags,
           autotile: usage.autotile,
           role: usage.role,
-          orientation: usage.orientation,
+          orientation: map.orientation,
           anchorX: anchor.x,
           anchorY: anchor.y,
           fps: tile.fps,
@@ -463,6 +462,7 @@ const paintCatalog = computed<PaintPaletteTile[]>(() => {
           ops: usageRenderOps(usage, effects),
         }
       }),
+    ),
   )
 })
 /** L'outil décide de la palette : sol, revêtement autotile, ou décor de lieu. */
