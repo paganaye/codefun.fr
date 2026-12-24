@@ -72,6 +72,7 @@ import { ScreenEffects } from './ui/screenEffects'
 import { Inventory } from './ui/inventory'
 import { Menu } from './ui/menu'
 import { buildTiles3D, disposeTiles3D } from './render/three/tiles3d'
+import { createMapPreviewRenderer } from './mapPreviewRenderer'
 import { loadCharacterPortrait, loadPlayerFrames, releasePlayerFrames } from './render/three/player3d'
 import { createGame3D, type Tile3DMap } from './render/three/game3d'
 import type { IdeLayerVisibility } from './ideVisibility'
@@ -6095,78 +6096,34 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     previewMap: GameMap,
     previewTiles: Tile3DMap,
   ): MapViewRenderer {
-    const preview = createGame3D(previewMap, previewTiles, canvas, () => editorFloor.value)
-    preview.setCheckerboardBackground(true)
-    preview.setViewport(previewMap.gameW, previewMap.gameH)
-    preview.setCenter(previewMap.gameW / 2, previewMap.gameH / 2, editorFloor.value * FLOOR_HEIGHT)
-    preview.setIdeWallsVisible(ideWallsVisible)
-    let dirty = true
     const previewNpcIds = new Set<string>()
-    const syncPreviewNpcs = (): void => {
-      if (previewMap !== map) return
-      const active = new Set<string>()
-      for (const [id, visual] of npcVisuals) {
-        active.add(id)
-        if (!previewNpcIds.has(id)) {
-          preview.addRemotePlayer(id, visual.frames, player.scaleX, player.scaleY)
-          previewNpcIds.add(id)
+    return createMapPreviewRenderer(canvas, previewMap, previewTiles, {
+      floor: () => editorFloor.value,
+      wallsVisible: () => ideWallsVisible,
+      tileConsumers: previewTilesConsumers,
+      renderers: mapPreviewRenderers,
+      syncActors: (preview, renderedMap) => {
+        if (renderedMap !== map) return
+        const active = new Set<string>()
+        for (const [id, visual] of npcVisuals) {
+          active.add(id)
+          if (!previewNpcIds.has(id)) {
+            preview.addRemotePlayer(id, visual.frames, player.scaleX, player.scaleY)
+            previewNpcIds.add(id)
+          }
+          const home = visual.home
+          const px = (home.x + 0.5) * TILE
+          const py = map.standY(home.x, home.y, home.floor)
+          const dz = map.dzAtPoint(px, py, home.floor)
+          preview.setRemotePlayer(id, px, py, home.floor, dz, 'down', 1)
         }
-        const home = visual.home
-        const px = (home.x + 0.5) * TILE
-        const py = map.standY(home.x, home.y, home.floor)
-        const dz = map.dzAtPoint(px, py, home.floor)
-        preview.setRemotePlayer(id, px, py, home.floor, dz, 'down', 1)
-      }
-      for (const id of [...previewNpcIds]) {
-        if (active.has(id)) continue
-        preview.removeRemotePlayer(id)
-        previewNpcIds.delete(id)
-      }
-    }
-    const previewTilesConsumer = {
-      setTiles(next: Tile3DMap): void {
-        preview.setTiles(next)
-        dirty = true
+        for (const id of [...previewNpcIds]) {
+          if (active.has(id)) continue
+          preview.removeRemotePlayer(id)
+          previewNpcIds.delete(id)
+        }
       },
-    }
-    previewTilesConsumers.add(previewTilesConsumer)
-    const renderer: MapViewRenderer = {
-      render(): void {
-        if (!dirty) return
-        dirty = false
-        syncPreviewNpcs()
-        preview.setViewport(previewMap.gameW, previewMap.gameH)
-        preview.setCenter(previewMap.gameW / 2, previewMap.gameH / 2, editorFloor.value * FLOOR_HEIGHT)
-        preview.markDirty()
-        preview.render()
-      },
-      markDirty(): void {
-        dirty = true
-      },
-      setWallsVisible(visible: boolean): void {
-        preview.setIdeWallsVisible(visible)
-        dirty = true
-      },
-      setLayersVisible(layers: IdeLayerVisibility): void {
-        preview.setIdeLayersVisible(layers)
-        dirty = true
-      },
-      setHiddenPreview(cell: { x: number; y: number; layer: 'decor' | 'wallExt' | 'wallInt' } | null): void {
-        preview.setHiddenPreview(cell)
-        dirty = true
-      },
-      setPreviewTile(cell: { x: number; y: number; tileId: string; variant: number; layer: 'ground' | 'surface' } | null): void {
-        preview.setPreviewTile(cell)
-        dirty = true
-      },
-      destroy(): void {
-        previewTilesConsumers.delete(previewTilesConsumer)
-        mapPreviewRenderers.delete(renderer)
-        preview.destroy()
-      },
-    }
-    mapPreviewRenderers.add(renderer)
-    return renderer
+    })
   }
 
   const gameHandle: GameHandle = {

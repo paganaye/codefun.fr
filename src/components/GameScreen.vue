@@ -7,6 +7,9 @@ import { normalizeZzfxParams, type ZzfxSavePayload } from '@/components/zzfxEdit
 import type { GameAudioAsset, GameEffectAsset } from '@/game/api'
 import type { CellData, CellSides, DzValue, FlipMode, MapData, MapLayer, TileOffset } from '@/game/GameMap'
 import type { GameAsset, GameAssetKind } from '@/game/GameMap'
+import { GameMap } from '@/game/GameMap'
+import { buildTiles3D, disposeTiles3D } from '@/game/render/three/tiles3d'
+import { createMapPreviewRenderer as createStandaloneMapPreviewRenderer } from '@/game/mapPreviewRenderer'
 import { DEBUG, EDIT_FLOORS, FLOOR_HEIGHT, TILE, WALL_WIDTH } from '@/AppConsts'
 import { createEditorGameProxy } from '@/game/editorGameProxy'
 import type { MapDocument } from '@/game/mapDocument'
@@ -682,12 +685,33 @@ function createMapPreviewRenderer(canvas: HTMLCanvasElement) {
   return game.createMapPreviewRendererForMap(canvas, codeMap.value)
 }
 
-function createMapPreviewRendererForMap(
+async function createMapPreviewRendererForMap(
   canvas: HTMLCanvasElement,
   mapId: string,
   mapData?: MapData,
 ) {
-  return game?.createMapPreviewRendererForMap(canvas, mapId, mapData) ?? Promise.resolve(null)
+  if (game) return game.createMapPreviewRendererForMap(canvas, mapId, mapData)
+  const store = gameData.value
+  if (!store) return null
+  const loaded = mapData ?? await store.loadMapData(mapId)
+  if (!loaded) return null
+  const previewMap = new GameMap(loaded)
+  previewMap.setGameAssets(store.gameAssets)
+  const { grounds, decors } = previewMap.collectTileIds()
+  const needed = [...new Set([...grounds, ...decors])]
+  await store.ensureTilesLoaded(needed)
+  previewMap.setTileMetas(store.getTileMetas())
+  const tiles3d = await buildTiles3D(store.tiles, { tileIds: needed })
+  const renderer = createStandaloneMapPreviewRenderer(canvas, previewMap, tiles3d, {
+    floor: () => editorFloor.value,
+    wallsVisible: () => wallsVisible.value,
+  })
+  const destroy = renderer.destroy.bind(renderer)
+  renderer.destroy = () => {
+    destroy()
+    disposeTiles3D(tiles3d)
+  }
+  return renderer
 }
 
 function attachGameplay(host: HTMLElement | null): void {
