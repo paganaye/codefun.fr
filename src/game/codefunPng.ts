@@ -73,9 +73,6 @@ export interface AssetUsage {
   digInto?: string
 }
 
-/** @deprecated Use AssetUsage. */
-export type MapUsage = AssetUsage
-
 /** A usage projected into the runtime tile shape. */
 export interface UsageTileSource {
   image: CodefunTileMeta

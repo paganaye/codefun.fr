@@ -15,6 +15,7 @@ import { resizeMapData } from './mapResize'
 import type { MapSettingsRequest } from './mapSettings'
 import { Input } from './input'
 import { editorFloor } from './editorFloor'
+import { TILE_FORMAT } from '../../shared/tileMeta.ts'
 import {
   type CellSides,
   type DzValue,
@@ -6982,7 +6983,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
         if (firstUsage.decor && firstUsage.decor.id === previousId) firstUsage.decor.id = id
       }
       const meta: CodefunTileMeta = {
-        format: 'codefun-tile@1',
+        format: TILE_FORMAT,
         id,
         name: input.name.trim().slice(0, 40) || id,
         usages: sourceUsages,

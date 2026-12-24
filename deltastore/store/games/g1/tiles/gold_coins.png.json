@@ -1,31 +1,34 @@
 {
-  "revision": 4,
+  "revision": 5,
   "binary": true,
   "content": {
-    "format": "codefun-tile@1",
+    "format": "codefun-tile@2",
     "id": "gold_coins",
     "name": "Gold Coins",
-    "kind": "decor",
     "footprint": [
       1,
       1
     ],
-    "collision": false,
     "w": 32,
     "h": 32,
     "anim": 1,
     "variants": 1,
-    "orientation": "horizontal",
-    "tags": [
-      "outdoor"
-    ],
-    "tileCenter": {
-      "x": 16,
-      "y": 16
-    },
-    "mapUsages": [
+    "usages": [
       {
-        "type": "decor"
+        "id": "gold_coins",
+        "name": "Gold Coins",
+        "tags": [
+          "outdoor"
+        ],
+        "decor": {
+          "id": "gold_coins",
+          "orientation": "horizontal",
+          "tileCenter": {
+            "x": 16,
+            "y": 16
+          },
+          "collision": false
+        }
       }
     ],
     "colors": {

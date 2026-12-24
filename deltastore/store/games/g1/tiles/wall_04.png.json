@@ -1,34 +1,37 @@
 {
-  "revision": 3,
+  "revision": 4,
   "binary": true,
   "content": {
-    "format": "codefun-tile@1",
+    "format": "codefun-tile@2",
     "id": "wall_04",
     "name": "Red Brick Wall",
     "source": {
       "file": "pipoya/tiles/[P]Walls-2.png",
       "position": "case 0,3"
     },
-    "kind": "decor",
     "footprint": [
       1,
       1
     ],
-    "layer": "structure",
     "anim": 1,
     "variants": 4,
-    "collision": false,
     "w": 32,
     "h": 64,
-    "role": "wall",
-    "orientation": "vertical",
-    "tileCenter": {
-      "x": 16,
-      "y": 16
-    },
-    "mapUsages": [
+    "usages": [
       {
-        "type": "decor"
+        "id": "wall_04",
+        "name": "Red Brick Wall",
+        "role": "wall",
+        "layer": "structure",
+        "decor": {
+          "id": "wall_04",
+          "orientation": "vertical",
+          "tileCenter": {
+            "x": 16,
+            "y": 16
+          },
+          "collision": false
+        }
       }
     ],
     "colors": {

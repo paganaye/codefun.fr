@@ -1,39 +1,42 @@
 {
-  "revision": 4,
+  "revision": 5,
   "binary": true,
   "content": {
-    "format": "codefun-tile@1",
+    "format": "codefun-tile@2",
     "id": "strawberry_plant",
     "name": "Strawberry Plant",
     "source": {
       "file": "pipoya/tiles/[P]1x1Floor-Walkable-Decorations.png",
       "position": "case 3,4"
     },
-    "kind": "decor",
     "footprint": [
       1,
       1
     ],
-    "collision": false,
     "w": 32,
     "h": 32,
     "anim": 1,
     "variants": 1,
-    "tags": [
-      "crop",
-      "fruit",
-      "harvestable",
-      "outdoor",
-      "plant"
-    ],
-    "orientation": "horizontal",
-    "tileCenter": {
-      "x": 16,
-      "y": 16
-    },
-    "mapUsages": [
+    "usages": [
       {
-        "type": "decor"
+        "id": "strawberry_plant",
+        "name": "Strawberry Plant",
+        "tags": [
+          "crop",
+          "fruit",
+          "harvestable",
+          "outdoor",
+          "plant"
+        ],
+        "decor": {
+          "id": "strawberry_plant",
+          "orientation": "horizontal",
+          "tileCenter": {
+            "x": 16,
+            "y": 16
+          },
+          "collision": false
+        }
       }
     ],
     "colors": {

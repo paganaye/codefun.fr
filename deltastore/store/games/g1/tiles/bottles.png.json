@@ -1,44 +1,46 @@
 {
-  "revision": 4,
+  "revision": 5,
   "binary": true,
   "content": {
-    "format": "codefun-tile@1",
+    "format": "codefun-tile@2",
     "id": "bottles",
     "name": "Bottles",
     "source": {
       "file": "pipoya/tiles/[P]1x1Decorations.png",
       "position": "case 5,1"
     },
-    "kind": "decor",
     "footprint": [
       1,
       1
     ],
-    "collision": {
-      "x1": 9,
-      "y1": 15,
-      "x2": 27,
-      "y2": 25
-    },
     "w": 32,
     "h": 32,
     "anim": 1,
     "variants": 1,
-    "tags": [
-      "indoor"
-    ],
-    "mapUsage": true,
-    "mapUsages": [
+    "usages": [
       {
-        "type": "decor"
+        "id": "bottles",
+        "name": "Bottles",
+        "tags": [
+          "indoor"
+        ],
+        "decor": {
+          "id": "bottles",
+          "orientation": "vertical",
+          "tileCenter": {
+            "x": 16,
+            "y": 20
+          },
+          "collision": {
+            "x1": 9,
+            "y1": 15,
+            "x2": 27,
+            "y2": 25
+          }
+        }
       }
     ],
     "dither": "bayer2",
-    "orientation": "vertical",
-    "tileCenter": {
-      "x": 16,
-      "y": 20
-    },
     "colors": {
       "background": "#efebeb",
       "border": "#7e5858"

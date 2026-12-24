@@ -1,38 +1,40 @@
 {
-  "revision": 4,
+  "revision": 5,
   "binary": true,
   "content": {
-    "format": "codefun-tile@1",
+    "format": "codefun-tile@2",
     "id": "arbor_03",
     "name": "Arbor 3",
     "source": {
       "file": "pipoya/tiles/[P]Tonnelle.png",
       "position": "case 0,2"
     },
-    "kind": "decor",
     "footprint": [
       2,
       1
     ],
-    "collision": {
-      "x1": 0,
-      "y1": 0,
-      "x2": 64,
-      "y2": 32
-    },
     "w": 64,
     "h": 64,
     "anim": 1,
     "variants": 1,
-    "orientation": "vertical",
-    "tags": [],
-    "tileCenter": {
-      "x": 32,
-      "y": 16
-    },
-    "mapUsages": [
+    "usages": [
       {
-        "type": "decor"
+        "id": "arbor_03",
+        "name": "Arbor 3",
+        "decor": {
+          "id": "arbor_03",
+          "orientation": "vertical",
+          "tileCenter": {
+            "x": 32,
+            "y": 16
+          },
+          "collision": {
+            "x1": 0,
+            "y1": 0,
+            "x2": 64,
+            "y2": 32
+          }
+        }
       }
     ],
     "colors": {

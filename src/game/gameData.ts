@@ -418,7 +418,7 @@ export class GameData {
       traceBootPhase('Loading effects', loadGameEffects(map.data.game).catch(() => null)),
       traceBootPhase('Loading items', loadItems(map.data.game).catch(() => null)),
       traceBootPhase('Loading icon manifest', loadIconManifest(map.data.game).catch(() => ({}))),
-      traceBootPhase('Loading image catalog', loadGameAssetCatalog(map.data.game).catch(() => null)),
+      traceBootPhase('Loading image catalog', loadGameAssetCatalog(map.data.game)),
     ])
     const audio = liveAudio ?? []
     const effects = liveEffects ?? []
@@ -449,7 +449,7 @@ export class GameData {
     map.setGameAssets(gameAssets)
     const missing = [...grounds, ...decors].filter((id) => !tiles.has(id))
     if (missing.length) {
-      console.warn('[jeu] tuiles du brouillon absentes du jeu :', missing)
+      throw new Error(`Missing map tiles: ${missing.join(', ')}. Check the asset metadata catalog.`)
     }
     const repaired = map.setTileMetas(
       new Map([...tiles.tiles].map(([id, tile]) => [id, tile.meta])),

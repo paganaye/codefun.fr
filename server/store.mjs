@@ -1,6 +1,12 @@
 import { isDeepStrictEqual } from 'node:util'
 
 import { isValidIconRef, isValidId } from '../shared/ids.mjs'
+import {
+  ASSET_CATALOG_FORMAT,
+  isFilterOp,
+  isImageColors,
+  isTileMeta,
+} from '../shared/tileMeta.ts'
 import { extractCharLayerColors } from './charLayerColors.mjs'
 import { extractImageColors } from './imageColors.mjs'
 
@@ -1710,20 +1716,6 @@ function isBlocking(collision) {
   return Number(collision.w) > 0 && Number(collision.h) > 0
 }
 
-function isCollisionBox(value) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
-  return (
-    (Number.isFinite(value.x) &&
-      Number.isFinite(value.y) &&
-      Number.isFinite(value.w) &&
-      Number.isFinite(value.h)) ||
-    (Number.isFinite(value.x1) &&
-      Number.isFinite(value.y1) &&
-      Number.isFinite(value.x2) &&
-      Number.isFinite(value.y2))
-  )
-}
-
 /** Vrai si au moins une variante (ou la collision commune) bloque. */
 function metaBlocks(meta) {
   const collisions = Array.isArray(meta.variantCollisions) ? meta.variantCollisions : []
@@ -1735,12 +1727,41 @@ function metaBlocks(meta) {
   return false
 }
 
-function isCollision(value) {
-  return (
-    value === false ||
-    isCollisionBox(value) ||
-    (Array.isArray(value) && value.length > 0 && value.every(isCollisionBox))
+/** True when one usage blocks at least one of its map placements. */
+function usageBlocks(usage, meta) {
+  return [usage.ground, usage.decor].some(
+    (map) =>
+      map &&
+      metaBlocks({
+        variants: meta.variants,
+        collision: map.collision ?? false,
+        variantCollisions: map.variantCollisions,
+      }),
   )
+}
+
+/** Compact asset summary returned by the list and write endpoints. */
+function assetSummary(meta) {
+  const usages = Array.isArray(meta.usages) ? meta.usages : []
+  const kind = usages.some((usage) => usage.ground)
+    ? 'ground'
+    : usages.some((usage) => usage.decor)
+      ? 'decor'
+      : meta.kind === 'ground'
+        ? 'ground'
+        : 'decor'
+  return {
+    id: meta.id,
+    name: meta.name,
+    kind,
+    usages,
+    solid: usages.some((usage) => usageBlocks(usage, meta)),
+    w: meta.w,
+    h: meta.h,
+    anim: meta.anim,
+    variants: meta.variants,
+    colors: meta.colors,
+  }
 }
 
 /**
@@ -1749,8 +1770,6 @@ function isCollision(value) {
  * chaîne `libraries` du manifeste. `map.json` ne référence que des
  * identifiants ; le jeu et ses librairies les plus proches gagnent.
  */
-const ASSET_CATALOG_FORMAT = 'codefun-assets-catalog@1'
-
 function assetCatalogRelative(id) {
   return `games/${id}/assets-catalog.json`
 }
@@ -1983,22 +2002,7 @@ export class GameAssetStore {
       }
     }
     return [...metas.values()]
-      .map((meta) => {
-        const usages = Array.isArray(meta.usages) ? meta.usages : []
-        const mapUsage = usages.find((usage) => usage.map)
-        return {
-          id: meta.id,
-          name: meta.name,
-          kind: mapUsage?.map === 'ground' ? 'ground' : 'decor',
-          usages,
-          solid: usages.some((usage) => usage.map && metaBlocks(usage)),
-          w: meta.w,
-          h: meta.h,
-          anim: meta.anim,
-          variants: meta.variants,
-          colors: meta.colors,
-        }
-      })
+      .map(assetSummary)
       .sort((a, b) => a.id.localeCompare(b.id))
   }
 
@@ -2056,16 +2060,7 @@ export class GameAssetStore {
     }
     await invalidateAssetCatalogs(this.store)
 
-    const usages = Array.isArray(storedMeta.usages) ? storedMeta.usages : []
-    const mapUsage = usages.find((usage) => usage.map)
-    return {
-      id: storedMeta.id,
-      name: storedMeta.name,
-      kind: mapUsage?.map === 'ground' ? 'ground' : 'decor',
-      usages,
-      solid: usages.some((usage) => usage.map && metaBlocks(usage)),
-      colors: storedMeta.colors,
-    }
+    return assetSummary(storedMeta)
   }
 
   /** Supprime un asset créé dans le jeu. Les assets de librairie sont protégés. */
@@ -2092,197 +2087,12 @@ export class GameAssetStore {
   }
 }
 
-
-function isImageColors(value) {
-  return (
-    value &&
-    typeof value === 'object' &&
-    !Array.isArray(value) &&
-    typeof value.background === 'string' &&
-    /^#[0-9a-fA-F]{6}$/.test(value.background) &&
-    typeof value.border === 'string' &&
-    /^#[0-9a-fA-F]{6}$/.test(value.border)
-  )
-}
-
-/** Métadonnées valides d'un asset du jeu (fichier `.json` à côté du PNG). */
-function isTileMeta(meta, id) {
-  const usages = meta && Array.isArray(meta.usages) ? meta.usages : []
-  const usageIds = new Set()
-  return (
-    meta &&
-    typeof meta === 'object' &&
-    !Array.isArray(meta) &&
-    meta.format === 'codefun-tile@1' &&
-    meta.id === id &&
-    typeof meta.name === 'string' &&
-    typeof meta.w === 'number' &&
-    typeof meta.h === 'number' &&
-    typeof meta.anim === 'number' &&
-    typeof meta.variants === 'number' &&
-    (meta.collision === undefined || isCollision(meta.collision)) &&
-    (meta.variantCollisions === undefined ||
-      (Array.isArray(meta.variantCollisions) &&
-        meta.variantCollisions.length > 0 &&
-        meta.variantCollisions.length <= meta.variants &&
-        meta.variantCollisions.every(isCollision))) &&
-    (meta.orientation === undefined ||
-      meta.orientation === 'horizontal' ||
-      meta.orientation === 'vertical') &&
-    (meta.colors === undefined || isImageColors(meta.colors)) &&
-    (meta.usages === undefined || Array.isArray(meta.usages)) &&
-    usages.every((usage) => {
-      if (!isAssetUsage(usage)) return false
-      if (usageIds.has(usage.id)) return false
-      usageIds.add(usage.id)
-      return true
-    })
-  )
-}
-
-function isAssetUsage(usage) {
-  if (!usage || typeof usage !== 'object' || Array.isArray(usage)) return false
-  if (!isValidId(usage.id) || typeof usage.name !== 'string' || !usage.name.trim()) return false
-  const hasMap = usage.map === 'ground' || usage.map === 'decor'
-  if (usage.map !== undefined && !hasMap) return false
-  const hasItem = usage.item === true
-  if (usage.item !== undefined && typeof usage.item !== 'boolean') return false
-  if (!hasMap && !hasItem) return false
-  if (hasItem && !isValidId(usage.itemId)) return false
-  if (
-    usage.itemId !== undefined &&
-    (typeof usage.itemId !== 'string' || !isValidId(usage.itemId))
-  ) {
-    return false
-  }
-  if (usage.filters !== undefined) {
-    if (!Array.isArray(usage.filters)) return false
-    for (const filter of usage.filters) {
-      if (!filter || typeof filter !== 'object' || Array.isArray(filter)) return false
-      if (typeof filter.preset === 'string') {
-        if (!isValidId(filter.preset)) return false
-      } else if (Array.isArray(filter.ops)) {
-        if (!filter.ops.length || !filter.ops.every(isFilterOp)) return false
-      } else {
-        return false
-      }
-    }
-  }
-  if (usage.category !== undefined && typeof usage.category !== 'string') return false
-  if (usage.tags !== undefined) {
-    if (!Array.isArray(usage.tags) || !usage.tags.every((tag) => typeof tag === 'string')) {
-      return false
-    }
-  }
-  if (
-    usage.dither !== undefined &&
-    usage.dither !== 'bayer2' &&
-    usage.dither !== 'bayer3' &&
-    usage.dither !== 'bayer4' &&
-    usage.dither !== 'nearest' &&
-    usage.dither !== 'truecolor'
-  ) {
-    return false
-  }
-  if (!hasMap) return true
-  if (usage.collision !== undefined && !isCollision(usage.collision)) return false
-  if (
-    usage.variantCollisions !== undefined &&
-    (!Array.isArray(usage.variantCollisions) ||
-      !usage.variantCollisions.length ||
-      !usage.variantCollisions.every(isCollision))
-  ) {
-    return false
-  }
-  if (
-    usage.orientation !== undefined &&
-    usage.orientation !== 'horizontal' &&
-    usage.orientation !== 'vertical'
-  ) {
-    return false
-  }
-  if (
-    usage.walkCost !== undefined &&
-    (typeof usage.walkCost !== 'number' || usage.walkCost < 1 || usage.walkCost > 1000)
-  ) {
-    return false
-  }
-  if (
-    usage.tileCenter !== undefined &&
-    (!usage.tileCenter ||
-      typeof usage.tileCenter !== 'object' ||
-      Array.isArray(usage.tileCenter) ||
-      typeof usage.tileCenter.x !== 'number' ||
-      typeof usage.tileCenter.y !== 'number')
-  ) {
-    return false
-  }
-  if (
-    usage.shadow !== undefined &&
-    (!usage.shadow ||
-      typeof usage.shadow !== 'object' ||
-      Array.isArray(usage.shadow) ||
-      typeof usage.shadow.asset !== 'string')
-  ) {
-    return false
-  }
-  return true
-}
-
-
 function isFilterPreview(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   if (typeof value.asset !== 'string' || !isValidId(value.asset)) return false
   if (value.variant === undefined) return true
   if (typeof value.variant === 'number') return Number.isInteger(value.variant) && value.variant >= 0
   return typeof value.variant === 'string' && value.variant.length > 0
-}
-
-function isFilterOp(value) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
-  switch (value.type) {
-    case 'adjust':
-      return (
-        typeof value.hue === 'number' && Number.isFinite(value.hue) &&
-        typeof value.contrast === 'number' && Number.isFinite(value.contrast) &&
-        typeof value.luminance === 'number' && Number.isFinite(value.luminance)
-      )
-    case 'replace_color':
-      return (
-        Array.isArray(value.mappings) &&
-        value.mappings.length > 0 &&
-        value.mappings.every((mapping) =>
-          mapping &&
-          typeof mapping === 'object' &&
-          !Array.isArray(mapping) &&
-          typeof mapping.from === 'string' && /^#[0-9a-fA-F]{6}$/.test(mapping.from) &&
-          typeof mapping.to === 'string' && /^#[0-9a-fA-F]{6}$/.test(mapping.to)
-        )
-      )
-    case 'pixelate':
-      return (
-        typeof value.size === 'number' &&
-        Number.isInteger(value.size) &&
-        value.size >= 1 &&
-        value.size <= 64
-      )
-    case 'rotate':
-      return (
-        typeof value.angle === 'number' &&
-        Number.isFinite(value.angle) &&
-        Math.abs(value.angle) <= 360 &&
-        Math.round(value.angle / 90) * 90 === value.angle
-      )
-    case 'dither':
-      return (
-        value.mode === 'bayer2' ||
-        value.mode === 'bayer3' ||
-        value.mode === 'bayer4' ||
-        value.mode === 'nearest'
-      )
-    default:
-      return false
-  }
 }
 
 /** Métadonnées valides d'un effet plein écran ou d'un preset de filtre. */

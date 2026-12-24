@@ -1,23 +1,26 @@
 {
-  "revision": 2,
+  "revision": 3,
   "binary": true,
   "content": {
-    "format": "codefun-tile@1",
+    "format": "codefun-tile@2",
     "id": "ground_1",
     "name": "Ground",
-    "kind": "ground",
-    "collision": false,
-    "orientation": "horizontal",
-    "mapUsages": [
+    "usages": [
       {
-        "type": "ground"
+        "id": "ground_1",
+        "name": "Ground",
+        "ground": {
+          "id": "ground_1",
+          "orientation": "horizontal",
+          "tileCenter": {
+            "x": 16,
+            "y": 16
+          },
+          "collision": false,
+          "walkCost": 1
+        }
       }
     ],
-    "mapUsage": true,
-    "tileCenter": {
-      "x": 16,
-      "y": 16
-    },
     "footprint": [
       1,
       1
@@ -27,8 +30,6 @@
     "anim": 1,
     "variants": 1,
     "dither": "bayer2",
-    "tags": [],
-    "walkCost": 1,
     "colors": {
       "background": "#eff4e6",
       "border": "#7db125"

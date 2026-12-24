@@ -1,38 +1,41 @@
 {
-  "revision": 4,
+  "revision": 5,
   "binary": true,
   "content": {
-    "format": "codefun-tile@1",
+    "format": "codefun-tile@2",
     "id": "cabbage",
     "name": "Cabbage",
     "source": {
       "file": "pipoya/tiles/[P]1x1Floor-Walkable-Decorations.png",
       "position": "case 3,3"
     },
-    "kind": "decor",
     "footprint": [
       1,
       1
     ],
-    "collision": false,
     "w": 32,
     "h": 32,
     "anim": 1,
     "variants": 1,
-    "tags": [
-      "crop",
-      "harvestable",
-      "outdoor",
-      "plant"
-    ],
-    "orientation": "horizontal",
-    "tileCenter": {
-      "x": 16,
-      "y": 16
-    },
-    "mapUsages": [
+    "usages": [
       {
-        "type": "decor"
+        "id": "cabbage",
+        "name": "Cabbage",
+        "tags": [
+          "crop",
+          "harvestable",
+          "outdoor",
+          "plant"
+        ],
+        "decor": {
+          "id": "cabbage",
+          "orientation": "horizontal",
+          "tileCenter": {
+            "x": 16,
+            "y": 16
+          },
+          "collision": false
+        }
       }
     ],
     "colors": {

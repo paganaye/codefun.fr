@@ -1,9 +1,10 @@
 import type { DitherMode } from '@/bitmap/quantize'
-import { normalizeTileMeta, tileBlocks, type AssetUsage, type Collision, type CodefunTileMeta, type MapUsage } from './codefunPng'
+import { normalizeTileMeta, tileBlocks, type AssetUsage, type Collision, type CodefunTileMeta } from './codefunPng'
 import { resolveAnchor, resolveOrientation, type AssetAnchor, type Orientation, type TileCenter } from './anchor'
 import type { ImageColors } from './imageColors'
 import type { GameEffectAsset } from './api'
 import { buildUsageIndex, usageMapEntries, usageTile } from './assetUsages'
+import { isTileMeta as isValidTileMeta } from '../../shared/tileMeta.ts'
 
 export interface TileFrame {
   x: number
@@ -40,20 +41,6 @@ export interface CodefunTiles {
   decorIds: string[]
 }
 
-function isTileMeta(value: unknown): value is CodefunTileMeta {
-  if (!value || typeof value !== 'object') return false
-  const meta = value as Partial<CodefunTileMeta>
-  return (
-    meta.format === 'codefun-tile@1' &&
-    typeof meta.id === 'string' &&
-    typeof meta.name === 'string' &&
-    typeof meta.w === 'number' &&
-    typeof meta.h === 'number' &&
-    typeof meta.anim === 'number' &&
-    typeof meta.variants === 'number'
-  )
-}
-
 function frame(col: number, row: number, w: number, h: number): TileFrame {
   return { x: col * w, y: row * h, w, h }
 }
@@ -74,7 +61,7 @@ export async function loadCodefunTile(
   if (!metaResponse.ok) throw new Error(`${metaResponse.status} ${metaUrl}`)
   const metadata: unknown = await metaResponse.json()
   const meta = normalizeTileMeta(metadata)
-  if (!isTileMeta(meta) || meta.id !== id) {
+  if (!isValidTileMeta(meta, id)) {
     throw new Error(`Invalid Codefun metadata for ${id}`)
   }
   const blob = await response.blob()

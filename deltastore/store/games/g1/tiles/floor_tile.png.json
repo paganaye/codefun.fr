@@ -1,38 +1,40 @@
 {
-  "revision": 3,
+  "revision": 4,
   "binary": true,
   "content": {
-    "format": "codefun-tile@1",
+    "format": "codefun-tile@2",
     "id": "floor_tile",
     "name": "Tiles",
     "source": {
       "file": "pipoya/tiles/[P]Floors.png",
       "position": "case 1,0"
     },
-    "kind": "ground",
     "footprint": [
       1,
       1
     ],
-    "collision": false,
     "w": 32,
     "h": 32,
     "anim": 1,
     "variants": 12,
-    "walkSound": "stone",
-    "orientation": "horizontal",
-    "walkCost": 1,
-    "tileCenter": {
-      "x": 16,
-      "y": 16
-    },
-    "tags": [
-      "indoor"
-    ],
-    "mapUsage": true,
-    "mapUsages": [
+    "usages": [
       {
-        "type": "ground"
+        "id": "floor_tile",
+        "name": "Tiles",
+        "tags": [
+          "indoor"
+        ],
+        "ground": {
+          "id": "floor_tile",
+          "orientation": "horizontal",
+          "tileCenter": {
+            "x": 16,
+            "y": 16
+          },
+          "collision": false,
+          "walkSound": "stone",
+          "walkCost": 1
+        }
       }
     ],
     "dither": "bayer2",

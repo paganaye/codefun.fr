@@ -10,6 +10,7 @@ import { authHeaders } from './identity'
 import { withGameVersion } from './gameVersion'
 import { presenceClientId } from './realtime'
 import type { InstancePatch } from './instancePatch'
+import { isTileMeta } from '../../shared/tileMeta.ts'
 
 export interface GameAssetsResponse {
   assets: GameAsset[]
@@ -853,7 +854,13 @@ export async function loadGameAssetCatalog(id: string): Promise<CodefunTileMeta[
     { headers: authHeaders(), signal: AbortSignal.timeout(8000) },
   )
   if (!data || !Array.isArray(data.assets)) return null
-  return data.assets.map((meta) => normalizeTileMeta(meta))
+  return data.assets.map((meta) => {
+    const id = meta && typeof meta.id === 'string' ? meta.id : ''
+    if (!isTileMeta(meta, id)) {
+      throw new Error(`Invalid asset metadata in catalog: ${id || '(no id)'}`)
+    }
+    return normalizeTileMeta(meta)
+  })
 }
 
 /**

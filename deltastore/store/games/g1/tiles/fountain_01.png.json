@@ -1,40 +1,43 @@
 {
-  "revision": 4,
+  "revision": 5,
   "binary": true,
   "content": {
-    "format": "codefun-tile@1",
+    "format": "codefun-tile@2",
     "id": "fountain_01",
     "name": "Fountain 1",
     "source": {
       "file": "pipoya/tiles/[P]Fountain.png",
       "position": "case 0,0"
     },
-    "kind": "decor",
     "footprint": [
       3,
       1
     ],
-    "collision": {
-      "x1": 0,
-      "y1": 0,
-      "x2": 96,
-      "y2": 32
-    },
     "w": 96,
     "h": 96,
     "anim": 1,
     "variants": 1,
-    "orientation": "vertical",
-    "tags": [
-      "outdoor"
-    ],
-    "tileCenter": {
-      "x": 48,
-      "y": 16
-    },
-    "mapUsages": [
+    "usages": [
       {
-        "type": "decor"
+        "id": "fountain_01",
+        "name": "Fountain 1",
+        "tags": [
+          "outdoor"
+        ],
+        "decor": {
+          "id": "fountain_01",
+          "orientation": "vertical",
+          "tileCenter": {
+            "x": 48,
+            "y": 16
+          },
+          "collision": {
+            "x1": 0,
+            "y1": 0,
+            "x2": 96,
+            "y2": 32
+          }
+        }
       }
     ],
     "colors": {

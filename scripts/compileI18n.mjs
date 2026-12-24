@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { DeltaStore } from '../server/deltastore.ts'
 import { collectTranslationOccurrences } from '../src/game/scriptLanguage.ts'
+import { TILE_FORMAT } from '../shared/tileMeta.ts'
 
 const gameId = process.argv[2] ?? 'g2'
 const root = process.cwd()
@@ -230,7 +231,7 @@ for (const worldId of [gameId, ...libraryIds]) {
     } else {
       continue
     }
-    if (meta?.format !== 'codefun-tile@1' || typeof meta.id !== 'string' || seenAssets.has(meta.id)) continue
+    if (meta?.format !== TILE_FORMAT || typeof meta.id !== 'string' || seenAssets.has(meta.id)) continue
     seenAssets.add(meta.id)
     if (typeof meta.name === 'string' && meta.name.trim()) {
       addText(

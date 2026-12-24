@@ -27,7 +27,7 @@ import { BLOB47_ORDER, fenceMaskForVariant, fenceVariantForMask } from '@/game/a
 import { formatIconRef, parseIconRef } from '@/game/iconRef'
 import type { ItemDef, ItemFile } from '@/game/items'
 import { defaultCustomVarsFor, type CustomVarOption } from '@/game/customVars'
-import { collisionBoxes as boxesFromCollision, type AssetMapUsage, type AssetUsage, type Collision, type CollisionBox, type MapUsage } from '@/game/codefunPng'
+import { collisionBoxes as boxesFromCollision, type AssetMapUsage, type AssetUsage, type Collision, type CollisionBox } from '@/game/codefunPng'
 import type { Orientation, TileCenter } from '@/game/anchor'
 import { composeAppearanceFrame } from '@/game/render/three/characterFrames'
 import type { NpcAppearance } from '@/game/npcs'
@@ -90,7 +90,6 @@ const props = withDefaults(
   /** L'image peut être utilisée comme tuile de carte. */
   initialMapUsage?: boolean
   /** Usages map de l'image. */
-  initialMapUsages?: MapUsage[]
   /** Named usages declared by this image. */
   initialUsages?: AssetUsage[]
   /** Famille de son de pas pour un sol marchable. */
@@ -159,7 +158,6 @@ export interface BitmapSavePayload {
   layer?: string
   role?: string
   autotile?: string
-  mapUsages?: MapUsage[]
   usages?: AssetUsage[]
   orientation?: Orientation
   tileCenter?: TileCenter

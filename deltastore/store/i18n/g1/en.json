@@ -1,5 +1,5 @@
 {
-  "revision": 1,
+  "revision": 3,
   "content": {
     "format": "codefun-i18n@1",
     "language": "en",
@@ -643,8 +643,6 @@
       "Decoration 1×2 1": "Decoration 1×2 1",
       "g1/asset/decor_1x2_02/name": "Decoration 1×2 2",
       "Decoration 1×2 2": "Decoration 1×2 2",
-      "g1/asset/sign_indicateur/name": "Direction Sign",
-      "Direction Sign": "Direction Sign",
       "g1/asset/doll/name": "Doll",
       "Doll": "Doll",
       "g1/asset/door_01/name": "Plank Door",
@@ -931,6 +929,8 @@
       "Sign": "Sign",
       "g1/asset/sign_02/name": "Wooden Sign",
       "Wooden Sign": "Wooden Sign",
+      "g1/asset/sign_indicateur/name": "Direction Sign",
+      "Direction Sign": "Direction Sign",
       "g1/asset/sign/name": "Sign",
       "g1/asset/silver_cross/name": "Silver Cross",
       "Silver Cross": "Silver Cross",

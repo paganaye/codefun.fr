@@ -1,5 +1,5 @@
 import { DEBUG, DZ_STEP, FLOOR_HEIGHT, MAX_DZ, MIN_DZ, TILE, TILE_OFFSET_MAX, TILE_OFFSET_MIN } from '@/AppConsts'
-import { collisionAt, collisionBoxes, edgeRects, tileBlocks, type AssetUsage, type CodefunTileMeta, type MapUsage } from './codefunPng'
+import { collisionAt, collisionBoxes, edgeRects, tileBlocks, type AssetUsage, type CodefunTileMeta } from './codefunPng'
 import { resolveAnchor, type AssetAnchor } from './anchor'
 import { isVarValue, type VarRecord } from './variables'
 import { isValidId } from '../../shared/ids.mjs'
@@ -316,8 +316,6 @@ export interface GameAsset {
   colors?: ImageColors
   /** Custom data statique de l'image. */
   custom?: Record<string, unknown>
-  /** Usages map de cette image. */
-  mapUsages?: MapUsage[]
   /** Named usages declared by this image. */
   usages?: AssetUsage[]
   /** L'image peut être utilisée comme tuile de carte. Absent = oui. */
