@@ -10,6 +10,7 @@ import type { GameAsset, GameAssetKind } from '@/game/GameMap'
 import { GameMap } from '@/game/GameMap'
 import { buildTiles3D, disposeTiles3D } from '@/game/render/three/tiles3d'
 import { createMapPreviewRenderer as createStandaloneMapPreviewRenderer } from '@/game/mapPreviewRenderer'
+import { createEditorOnlyGame } from '@/game/editorOnlyGame'
 import { DEBUG, EDIT_FLOORS, FLOOR_HEIGHT, TILE, WALL_WIDTH } from '@/AppConsts'
 import { createEditorGameProxy } from '@/game/editorGameProxy'
 import type { MapDocument } from '@/game/mapDocument'
@@ -93,11 +94,19 @@ function isPlaygroundIdeRoute(route: IdeRoute | null): boolean {
   return route?.screen === 'list' && route.list === 'playground'
 }
 
+function isMapIdeRoute(route: IdeRoute | null): boolean {
+  return route?.screen === 'map' || (route?.screen === 'list' && route.list === 'maps')
+}
+
+function isHeadlessIdeRoute(route: IdeRoute | null): boolean {
+  return isImagesIdeRoute(route) || isMapIdeRoute(route)
+}
+
 function initialHeadlessIdeRoute(): IdeRoute | null {
   if (props.version) return null
   const route = currentRoute.value
   if (route.kind !== 'game' || route.ident.saveId !== props.saveId) return null
-  return route.ide && isImagesIdeRoute(route.ide) ? route.ide : null
+  return route.ide && isHeadlessIdeRoute(route.ide) ? route.ide : null
 }
 
 function navigateToFullRoute(route: IdeRoute | null): void {
@@ -690,7 +699,9 @@ async function createMapPreviewRendererForMap(
   mapId: string,
   mapData?: MapData,
 ) {
-  if (game) return game.createMapPreviewRendererForMap(canvas, mapId, mapData)
+  if (game && !headlessIde.value) {
+    return game.createMapPreviewRendererForMap(canvas, mapId, mapData)
+  }
   const store = gameData.value
   if (!store) return null
   const loaded = mapData ?? await store.loadMapData(mapId)
@@ -1841,6 +1852,12 @@ function onIdeViewChange(route: IdeRoute): void {
       void ensureGameRuntime()
       return
     }
+    if (isMapIdeRoute(route)) {
+      ideRoute.value = route
+      syncLocationUrl()
+      void ensureHeadlessMapEditor(route)
+      return
+    }
     navigateToFullRoute(route)
     return
   }
@@ -1969,6 +1986,20 @@ async function bootHeadlessIde(route: IdeRoute): Promise<void> {
     codeTitleTiles.value = []
     codeTitle.value = ''
     codeMapSpawn.value = null
+    if (isMapIdeRoute(route)) {
+      game = createEditorOnlyGame(store, () => editorDocument)
+      const mapId = route.screen === 'map' ? route.mapId : store.maps[0]?.id
+      const document = mapId ? await ensureEditorDocument(mapId) : null
+      if (document) {
+        codeMap.value = document.id
+        refreshGameAssets()
+        if (route.screen === 'map') {
+          const spawn = document.getMapSpawn()
+          loadTile({ x: spawn.x, y: spawn.y })
+          loadPaintPalette()
+        }
+      }
+    }
     ideRoute.value = route
     ideScreen.value = 'workspace'
     ideMounted.value = true
@@ -1986,8 +2017,26 @@ async function bootHeadlessIde(route: IdeRoute): Promise<void> {
   }
 }
 
+async function ensureHeadlessMapEditor(route: IdeRoute): Promise<void> {
+  const store = gameData.value
+  if (!store) return
+  if (!game) game = createEditorOnlyGame(store, () => editorDocument)
+  const requestedMap = route.screen === 'map'
+    ? route.mapId
+    : (codeMap.value || store.maps[0]?.id || store.map.data.id)
+  const document = requestedMap ? await ensureEditorDocument(requestedMap) : null
+  if (!document) return
+  codeMap.value = document.id
+  refreshGameAssets()
+  if (route.screen === 'map') {
+    const spawn = document.getMapSpawn()
+    loadTile({ x: spawn.x, y: spawn.y })
+    loadPaintPalette()
+  }
+}
+
 async function ensureGameRuntime(): Promise<void> {
-  if (game || gameRuntimePromise) return gameRuntimePromise ?? undefined
+  if (runtimeGame || gameRuntimePromise) return gameRuntimePromise ?? undefined
   const hostEl = host.value
   if (!hostEl) return
   gameRuntimePromise = (async () => {
