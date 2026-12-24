@@ -1,9 +1,9 @@
 {
-  "revision": 1,
+  "revision": 2,
   "content": {
     "format": "codefun-audio@1",
     "id": "sound_1",
-    "name": "Sound",
+    "name": "gun shot",
     "kind": "sound",
     "source": {
       "type": "zzfx",
