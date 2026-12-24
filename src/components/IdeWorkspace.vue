@@ -7065,6 +7065,17 @@ watch(
   },
 )
 
+watch(
+  () => props.ideRoute,
+  (route) => {
+    if (!props.headless || !route || route.screen !== 'list') return
+    if (route.list !== 'characters' && route.list !== 'mobs') return
+    void loadCharacterLibrary()
+    void refreshGameNpcs()
+  },
+  { immediate: true },
+)
+
 onMounted(() => {
   const libraryTabId = activeLibraryTabId.value
   if (DEBUG.VERBOSE_STARTUP) {

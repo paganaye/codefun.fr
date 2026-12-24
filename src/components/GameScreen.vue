@@ -99,8 +99,12 @@ function isMapIdeRoute(route: IdeRoute | null): boolean {
   return route?.screen === 'map' || (route?.screen === 'list' && route.list === 'maps')
 }
 
+function isCharacterIdeRoute(route: IdeRoute | null): boolean {
+  return route?.screen === 'list' && (route.list === 'characters' || route.list === 'mobs')
+}
+
 function isHeadlessIdeRoute(route: IdeRoute | null): boolean {
-  return isImagesIdeRoute(route) || isMapIdeRoute(route)
+  return isImagesIdeRoute(route) || isMapIdeRoute(route) || isCharacterIdeRoute(route)
 }
 
 function initialHeadlessIdeRoute(): IdeRoute | null {
@@ -1911,6 +1915,11 @@ function onIdeViewChange(route: IdeRoute): void {
       ideRoute.value = route
       syncLocationUrl()
       void ensureHeadlessMapEditor(route)
+      return
+    }
+    if (isCharacterIdeRoute(route)) {
+      ideRoute.value = route
+      syncLocationUrl()
       return
     }
     navigateToFullRoute(route)
