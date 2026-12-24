@@ -1214,6 +1214,12 @@ export class GameData {
     return audio
   }
 
+  async loadEffectsCatalog(): Promise<GameEffectAsset[] | null> {
+    const effects = await loadGameEffects(this.gameId).catch(() => null)
+    if (effects) this.effects = effects
+    return effects
+  }
+
   audioUrl(asset: GameAudioAsset): string {
     return gameAudioUrl(this.gameId, asset)
   }

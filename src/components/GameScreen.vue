@@ -12,6 +12,7 @@ import { buildTiles3D, disposeTiles3D } from '@/game/render/three/tiles3d'
 import { createMapPreviewRenderer as createStandaloneMapPreviewRenderer } from '@/game/mapPreviewRenderer'
 import { createEditorOnlyGame } from '@/game/editorOnlyGame'
 import { MapTestSession } from '@/game/mapTestSession'
+import { summarizeGameEffects } from '@/game/ui/screenEffects'
 import { DEBUG, EDIT_FLOORS, FLOOR_HEIGHT, TILE, WALL_WIDTH } from '@/AppConsts'
 import { createEditorGameProxy } from '@/game/editorGameProxy'
 import type { MapDocument } from '@/game/mapDocument'
@@ -103,8 +104,27 @@ function isCharacterIdeRoute(route: IdeRoute | null): boolean {
   return route?.screen === 'list' && (route.list === 'characters' || route.list === 'mobs')
 }
 
+function isItemIdeRoute(route: IdeRoute | null): boolean {
+  return route?.screen === 'list' && route.list === 'items'
+}
+
+function isAudioIdeRoute(route: IdeRoute | null): boolean {
+  return route?.screen === 'list' && route.list === 'music'
+}
+
+function isEffectIdeRoute(route: IdeRoute | null): boolean {
+  return route?.screen === 'list' && route.list === 'effects'
+}
+
 function isHeadlessIdeRoute(route: IdeRoute | null): boolean {
-  return isImagesIdeRoute(route) || isMapIdeRoute(route) || isCharacterIdeRoute(route)
+  return (
+    isImagesIdeRoute(route) ||
+    isMapIdeRoute(route) ||
+    isCharacterIdeRoute(route) ||
+    isItemIdeRoute(route) ||
+    isAudioIdeRoute(route) ||
+    isEffectIdeRoute(route)
+  )
 }
 
 function initialHeadlessIdeRoute(): IdeRoute | null {
@@ -1264,10 +1284,11 @@ function refreshGameAssets(): void {
 }
 
 async function refreshAudioAssets(): Promise<void> {
-  if (!game) return
+  const store = gameData.value
+  if (!store) return
   // L'éditeur doit pouvoir ouvrir tous les sons du jeu.
-  const gameAudio = await gameData.value?.loadAudioCatalog()
-  const assets = gameAudio ?? game.getAudioAssets()
+  const gameAudio = await store.loadAudioCatalog()
+  const assets = gameAudio ?? store.audio
   audioAssets.value = assets.map((asset) => ({
     id: asset.id,
     name: asset.name,
@@ -1280,7 +1301,7 @@ async function refreshAudioAssets(): Promise<void> {
     custom: asset.custom,
     source: asset.source,
     url: asset.source.type === 'file' || asset.source.type === 'midi'
-      ? (gameData.value?.audioUrl(asset) ?? '')
+      ? store.audioUrl(asset)
       : '',
   }))
 }
@@ -1312,7 +1333,8 @@ async function saveEffectAsset(input: {
   frameHeight: number
   sound?: string
 }): Promise<GameEffectAsset | null> {
-  if (!game) return null
+  const store = gameData.value
+  if (!store) return null
   const id = nextEffectId()
   const frames = Math.max(1, Math.round(input.frames))
   const fps = Math.max(1, input.fps)
@@ -1329,10 +1351,10 @@ async function saveEffectAsset(input: {
     frameHeight: Math.max(1, Math.round(input.frameHeight)),
     ...(input.sound ? { sound: input.sound } : {}),
   }
-  const saved = await gameData.value?.saveEffect(meta, input.pngDataUrl)
+  const saved = await store.saveEffect(meta, input.pngDataUrl)
   if (!saved) return null
-  game.registerGameEffect(saved)
-  codeEffects.value = game.getEffectAssets()
+  game?.registerGameEffect(saved)
+  codeEffects.value = summarizeGameEffects(gameId.value, store.effects)
   return saved
 }
 
@@ -1348,7 +1370,8 @@ async function saveImageAssetEffect(input: {
   frameHeight: number
   duration: number
 }): Promise<GameEffectAsset | null> {
-  if (!game) return null
+  const store = gameData.value
+  if (!store) return null
   const id = nextEffectId()
   const meta: GameEffectAsset = {
     format: 'codefun-effect@1',
@@ -1365,10 +1388,10 @@ async function saveImageAssetEffect(input: {
     sourceVariant: Math.max(0, Math.round(input.sourceVariant)),
     sourceVariants: Math.max(1, Math.round(input.sourceVariants)),
   }
-  const saved = await gameData.value?.saveEffect(meta)
+  const saved = await store.saveEffect(meta)
   if (!saved) return null
-  game.registerGameEffect(saved)
-  codeEffects.value = game.getEffectAssets()
+  game?.registerGameEffect(saved)
+  codeEffects.value = summarizeGameEffects(gameId.value, store.effects)
   return saved
 }
 
@@ -1378,7 +1401,8 @@ async function saveJsEffectAsset(input: {
   duration: number
   params?: Record<string, unknown>
 }): Promise<GameEffectAsset | null> {
-  if (!game) return null
+  const store = gameData.value
+  if (!store) return null
   const id = nextEffectId()
   const meta: GameEffectAsset = {
     format: 'codefun-effect@1',
@@ -1389,30 +1413,32 @@ async function saveJsEffectAsset(input: {
     preset: input.preset,
     ...(input.params && Object.keys(input.params).length ? { params: { ...input.params } } : {}),
   }
-  const saved = await gameData.value?.saveEffect(meta)
+  const saved = await store.saveEffect(meta)
   if (!saved) return null
-  game.registerGameEffect(saved)
-  codeEffects.value = game.getEffectAssets()
+  game?.registerGameEffect(saved)
+  codeEffects.value = summarizeGameEffects(gameId.value, store.effects)
   return saved
 }
 
 async function saveFilterEffect(meta: GameEffectAsset): Promise<GameEffectAsset | null> {
-  if (!game) return null
-  const saved = await gameData.value?.saveEffect(meta)
+  const store = gameData.value
+  if (!store) return null
+  const saved = await store.saveEffect(meta)
   if (!saved) return null
-  game.registerGameEffect(saved)
-  codeEffects.value = game.getEffectAssets()
-  void game.refreshUsageFilters()
+  game?.registerGameEffect(saved)
+  codeEffects.value = summarizeGameEffects(gameId.value, store.effects)
+  void game?.refreshUsageFilters()
   return saved
 }
 
 async function deleteFilterEffect(id: string): Promise<boolean> {
-  if (!game) return false
-  const deleted = await gameData.value?.deleteEffect(id)
+  const store = gameData.value
+  if (!store) return false
+  const deleted = await store.deleteEffect(id)
   if (!deleted) return false
-  game.unregisterGameEffect(id)
-  codeEffects.value = game.getEffectAssets()
-  void game.refreshUsageFilters()
+  game?.unregisterGameEffect(id)
+  codeEffects.value = summarizeGameEffects(gameId.value, store.effects)
+  void game?.refreshUsageFilters()
   return true
 }
 
@@ -1425,10 +1451,11 @@ async function uploadAudioAsset(input: {
   loop?: boolean
   license?: string
 }): Promise<GameAudioAsset | null> {
-  if (!game) return null
+  const store = gameData.value
+  if (!store) return null
   await refreshAudioAssets()
   const id = nextAudioId(input.kind)
-  const saved = await gameData.value?.uploadAudio(id, input.kind, input)
+  const saved = await store.uploadAudio(id, input.kind, input)
   if (!saved) return null
   await refreshAudioAssets()
   return saved
@@ -1439,7 +1466,8 @@ async function saveAudioAsset(
   assetId: string | null,
   forceNew = false,
 ): Promise<GameAudioAsset | null> {
-  if (!game) return null
+  const store = gameData.value
+  if (!store) return null
   if (forceNew || !assetId) await refreshAudioAssets()
   const existing = assetId
     ? audioAssets.value.find((asset) => asset.id === assetId)
@@ -1465,7 +1493,7 @@ async function saveAudioAsset(
       ? { custom: { ...payload.custom } }
       : {}),
   }
-  const saved = await game.saveAudioAsset(meta)
+  const saved = await store.saveAudio(meta)
   if (!saved) return null
   await refreshAudioAssets()
   return saved
@@ -1475,8 +1503,9 @@ async function deleteAudioAsset(
   kind: 'music' | 'sound',
   assetId: string,
 ): Promise<boolean> {
-  if (!game) return false
-  const deleted = await game.deleteAudioAsset(kind, assetId)
+  const store = gameData.value
+  if (!store) return false
+  const deleted = await store.deleteAudio(kind, assetId)
   if (!deleted) return false
   await refreshAudioAssets()
   return true
@@ -1922,6 +1951,17 @@ function onIdeViewChange(route: IdeRoute): void {
       syncLocationUrl()
       return
     }
+    if (isItemIdeRoute(route)) {
+      ideRoute.value = route
+      syncLocationUrl()
+      return
+    }
+    if (isAudioIdeRoute(route) || isEffectIdeRoute(route)) {
+      ideRoute.value = route
+      syncLocationUrl()
+      void ensureHeadlessAudioEffects(route)
+      return
+    }
     navigateToFullRoute(route)
     return
   }
@@ -2064,6 +2104,9 @@ async function bootHeadlessIde(route: IdeRoute): Promise<void> {
         }
       }
     }
+    if (isAudioIdeRoute(route) || isEffectIdeRoute(route)) {
+      await ensureHeadlessAudioEffects(route)
+    }
     ideRoute.value = route
     ideScreen.value = 'workspace'
     ideMounted.value = true
@@ -2100,6 +2143,16 @@ async function ensureHeadlessMapEditor(route: IdeRoute): Promise<void> {
   if (headlessIde.value && mapPlaygroundHostElement) {
     attachMapPlayground(mapPlaygroundHostElement)
   }
+}
+
+async function ensureHeadlessAudioEffects(route: IdeRoute): Promise<void> {
+  const store = gameData.value
+  if (!store) return
+  if (isEffectIdeRoute(route)) {
+    await store.loadEffectsCatalog()
+    codeEffects.value = summarizeGameEffects(gameId.value, store.effects)
+  }
+  await refreshAudioAssets()
 }
 
 async function ensureGameRuntime(): Promise<void> {

@@ -467,3 +467,15 @@ export class ScreenEffects {
     }
   }
 }
+
+/** Summaries used by the IDE without creating a live gameplay effects layer. */
+export function summarizeGameEffects(
+  gameId: string,
+  effects: GameEffectAsset[],
+): EffectSummary[] {
+  const host = document.createElement('div')
+  const layer = new ScreenEffects(host, gameId, effects)
+  const summaries = layer.list()
+  layer.destroy()
+  return summaries
+}
