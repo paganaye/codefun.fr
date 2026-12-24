@@ -17,6 +17,8 @@ const props = withDefaults(defineProps<{
   collision?: Collision
   showTileCenter?: boolean
   showCollision?: boolean
+  showBefore?: boolean
+  layout?: 'grid' | 'column'
 }>(), {
   url: null,
   anim: 1,
@@ -27,6 +29,8 @@ const props = withDefaults(defineProps<{
   collision: false,
   showTileCenter: false,
   showCollision: false,
+  showBefore: true,
+  layout: 'grid',
 })
 
 const PREVIEW_WIDTH = 420
@@ -36,6 +40,11 @@ const afterCanvas = ref<HTMLCanvasElement | null>(null)
 let token = 0
 
 const frameCount = computed(() => Math.max(1, props.anim ?? 1))
+const gridClass = computed(() => [
+  'usage-preview-grid',
+  `usage-preview-grid--${props.layout}`,
+  { 'usage-preview-grid--single': !props.showBefore },
+])
 
 const overlayGridStyle = computed(() => {
   const anim = frameCount.value
@@ -158,11 +167,8 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="usage-preview">
-    <div class="usage-preview-head">
-      <strong>Preview</strong>
-    </div>
-    <div v-if="url" class="usage-preview-grid">
-      <figure>
+    <div v-if="url" :class="gridClass">
+      <figure v-if="showBefore">
         <canvas ref="beforeCanvas" class="usage-preview-canvas" width="420" height="260" />
         <figcaption>Before</figcaption>
       </figure>
@@ -190,13 +196,10 @@ onBeforeUnmount(() => {
             </div>
           </div>
         </div>
-        <figcaption>After</figcaption>
+        <figcaption v-if="showBefore">After</figcaption>
       </figure>
     </div>
     <p v-else class="usage-preview-hint">No image preview.</p>
-    <p v-if="url" class="usage-preview-hint">
-      The preview applies the filters to the current variant.
-    </p>
   </section>
 </template>
 
@@ -212,13 +215,14 @@ onBeforeUnmount(() => {
   border-radius: 5px;
   background: var(--ed-surface-2);
 }
-.usage-preview-head {
-  font-size: calc(12px * var(--editor-text-scale, 1));
-}
 .usage-preview-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+.usage-preview-grid--column,
+.usage-preview-grid--single {
+  grid-template-columns: minmax(0, 1fr);
 }
 .usage-preview-grid figure {
   display: flex;

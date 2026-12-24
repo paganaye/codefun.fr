@@ -400,15 +400,8 @@ function nextUsageName(base: string): string {
 
 function newUsage(map: 'ground' | 'decor' | undefined, item = false): AssetUsage {
   const id = nextUsageId()
-  const label = map === 'ground'
-    ? 'floor'
-    : map === 'decor'
-      ? 'decoration'
-      : item
-        ? 'item'
-        : 'usage'
   const usageName = nextUsageName(
-    `${name.value.trim() || props.initialName || 'Image'} ${label}`,
+    name.value.trim() || props.initialName || 'Image',
   )
   return {
     id,

@@ -315,7 +315,7 @@ function asChoiceValue(value: unknown): string {
 <template>
   <section class="custom-data-editor">
     <header v-if="mode === 'custom'" class="custom-data-head">
-      <span>Custom data (readable by scripts)</span>
+      <span>Custom data</span>
       <button type="button" class="custom-data-add" @click="addExtra">+ Add</button>
     </header>
 

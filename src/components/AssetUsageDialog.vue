@@ -179,6 +179,10 @@ const previewTileCenter = computed(() =>
   draft.value?.tileCenter ?? { x: props.imageWidth / 2, y: props.imageHeight / 2 },
 )
 const previewCollision = computed(() => draft.value?.collision ?? false)
+const previewShowBefore = computed(() => activeSection.value === 'image')
+const previewOverlays = computed(() =>
+  activeSection.value === 'ground' || activeSection.value === 'decor',
+)
 
 const filterSummary = computed(() => {
   const filters = draft.value?.filters ?? []
@@ -191,8 +195,7 @@ const filterSummary = computed(() => {
     return filterOpLabel(filter)
   })
   return [
-    `${filters.length} filter${filters.length === 1 ? '' : 's'}`,
-    labels.join(' · '),
+    `${filters.length} filter${filters.length === 1 ? '' : 's'} · ${labels.join(' · ')}`,
   ]
 })
 
@@ -201,8 +204,7 @@ const categorySummary = computed(() => {
   const tags = draft.value?.tags ?? []
   if (!category && !tags.length) return []
   return [
-    `Category: ${category || 'none'}`,
-    `Tags: ${tags.length ? tags.join(', ') : 'none'}`,
+    `Category: ${category || 'none'} · Tags: ${tags.length ? tags.join(', ') : 'none'}`,
   ]
 })
 
@@ -217,18 +219,16 @@ function mapSummary(type: 'ground' | 'decor'): string[] {
     `Collision: ${usage.collision ? 'yes' : 'no'}`,
   ]
   return [
-    `Orientation: ${orientation} · Tile center: ${center.x}, ${center.y}`,
-    details.join(' · '),
+    `Orientation: ${orientation} · Tile center: ${center.x}, ${center.y} · ${details.join(' · ')}`,
   ]
 }
 
 const bagItemSummary = computed(() => {
   if (!draft.value?.item) return []
   const item = itemDraft.value
-  if (!item) return [draft.value.itemId ?? 'Bag item', '']
+  if (!item) return [draft.value.itemId ?? 'Bag item']
   return [
-    item.name || item.id,
-    `${item.category ?? 'material'} · ${item.price ?? 0} gold`,
+    `${item.name || item.id} · ${item.category ?? 'material'} · ${item.price ?? 0} gold`,
   ]
 })
 
@@ -393,6 +393,7 @@ function apply(): void {
     error.value = nameError.value
     return
   }
+  if (itemDraft.value) itemDraft.value.name = draft.value.name
   if (!hasUse.value) {
     error.value = 'Choose at least a map use or a bag item.'
     return
@@ -453,6 +454,16 @@ watch(
   },
   { immediate: true },
 )
+
+watch(
+  () => draft.value?.name,
+  (name) => {
+    if (!name || !draft.value?.item || !itemDraft.value) return
+    if (itemDraft.value.name === name) return
+    itemDraft.value.name = name
+    if (itemAction.value === 'none') itemAction.value = 'update'
+  },
+)
 </script>
 
 <template>
@@ -460,9 +471,23 @@ watch(
     <div v-if="open && draft" class="usage-dialog-backdrop" @click.self="emit('cancel')">
       <section class="usage-dialog" role="dialog" aria-modal="true" aria-label="Image usage">
         <header class="usage-dialog-head">
-          <div>
-            <h3>Image usage</h3>
-            <p>{{ imageName }}</p>
+          <div class="usage-dialog-head-main">
+            <UsageThumb
+              v-if="imageUrl"
+              class="usage-dialog-head-icon"
+              :url="imageUrl"
+              :w="imageWidth"
+              :h="imageHeight"
+              :anim="animCount"
+              :variants="variantCount"
+              :variant="Math.min(variant, variantCount - 1)"
+              :size="48"
+              :ops="previewOps"
+            />
+            <div>
+              <h3>Image usage</h3>
+              <p>{{ imageName }}</p>
+            </div>
           </div>
           <button type="button" class="usage-dialog-close" aria-label="Close" @click="emit('cancel')">×</button>
         </header>
@@ -478,6 +503,7 @@ watch(
           <p v-if="nameError" class="usage-error">{{ nameError }}</p>
         </div>
 
+        <div class="usage-dialog-content">
         <div class="usage-dialog-body">
           <AccordionSection
             compact
@@ -485,43 +511,18 @@ watch(
             @update:open="setSectionOpen('image', $event)"
           >
             <template #header>
-              <div class="usage-section-header">
-                <div class="usage-section-heading">
-                  <strong>Image</strong>
-                  <div v-if="activeSection !== 'image' && filterSummary.length" class="usage-section-summary">
-                    <span v-for="(line, lineIndex) in filterSummary" :key="lineIndex">{{ line }}</span>
-                  </div>
+              <div class="usage-section-heading">
+                <strong>Filters</strong>
+                <div v-if="activeSection !== 'image' && filterSummary.length" class="usage-section-summary">
+                  <span v-for="(line, lineIndex) in filterSummary" :key="lineIndex">{{ line }}</span>
                 </div>
-                <UsageThumb
-                  v-if="activeSection !== 'image' && imageUrl"
-                  class="usage-filters-summary-thumb"
-                  :url="imageUrl"
-                  :w="imageWidth"
-                  :h="imageHeight"
-                  :anim="animCount"
-                  :variants="variantCount"
-                  :variant="Math.min(variant, variantCount - 1)"
-                  :size="48"
-                  :ops="previewOps"
-                />
               </div>
             </template>
-            <div class="usage-filters-layout">
-              <UsageFiltersEditor
-                :model-value="draft.filters"
-                :effects="effects"
-                @update:model-value="onFilters"
-              />
-              <UsagePreview
-                :url="imageUrl"
-                :w="imageWidth"
-                :h="imageHeight"
-                :anim="animCount"
-                :variants="variantCount"
-                :variant="variant"
-                :ops="previewOps"
-              />
-            </div>
+            <UsageFiltersEditor
+              :model-value="draft.filters"
+              :effects="effects"
+              @update:model-value="onFilters"
+            />
           </AccordionSection>
 
           <AccordionSection
@@ -577,19 +578,6 @@ watch(
                   @click.stop="removeMap(section.type)"
                 >×</button>
               </template>
-            <UsagePreview
-              :url="imageUrl"
-              :w="imageWidth"
-              :h="imageHeight"
-              :anim="animCount"
-              :variants="variantCount"
-              :variant="variant"
-              :ops="previewOps"
-              :tile-center="previewTileCenter"
-              :collision="previewCollision"
-              show-tile-center
-              show-collision
-            />
             <div class="usage-grid">
               <label class="usage-field">
                 <span>Orientation</span>
@@ -729,10 +717,11 @@ watch(
                 ×
               </button>
             </template>
-            <div class="usage-section-head">
-              <strong>Linked item</strong>
+            <div
+              v-if="draft.itemId && itemDraft && itemAction !== 'create'"
+              class="usage-section-head"
+            >
               <button
-                v-if="draft.itemId && itemDraft && itemAction !== 'create'"
                 type="button"
                 class="usage-danger"
                 @click="armDeleteItem"
@@ -741,9 +730,6 @@ watch(
               </button>
             </div>
             <p v-if="itemDeleteArmed" class="usage-error">The item will be deleted when you apply.</p>
-            <p v-else-if="itemAction === 'create'" class="usage-hint">
-              A new item will be created with id <code>{{ draft.itemId }}</code>.
-            </p>
             <ItemFields
               v-if="itemDraft"
               :item="itemDraft"
@@ -753,6 +739,24 @@ watch(
               @change="onItemField"
             />
           </AccordionSection>
+        </div>
+        <div class="usage-dialog-preview">
+          <UsagePreview
+            :url="imageUrl"
+            :w="imageWidth"
+            :h="imageHeight"
+            :anim="animCount"
+            :variants="variantCount"
+            :variant="variant"
+            :ops="previewOps"
+            :tile-center="previewTileCenter"
+            :collision="previewCollision"
+            :show-tile-center="previewOverlays"
+            :show-collision="previewOverlays"
+            :show-before="previewShowBefore"
+            layout="column"
+          />
+        </div>
         </div>
 
         <p v-if="error" class="usage-error usage-dialog-error">{{ error }}</p>
@@ -825,11 +829,27 @@ watch(
 }
 .usage-dialog-body {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
   min-height: 0;
   overflow-y: auto;
   padding-right: 4px;
+}
+.usage-dialog-content {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 16px;
+  min-height: 0;
+  overflow: hidden;
+}
+.usage-dialog-preview {
+  flex: 0 0 min(360px, 40%);
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
 }
 .usage-dialog-name {
   display: flex;
@@ -885,12 +905,6 @@ watch(
   color: var(--ed-text);
   font: inherit;
 }
-.usage-filters-layout {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 12px;
-}
 .usage-section-remove {
   display: inline-grid;
   width: 24px;
@@ -909,11 +923,10 @@ watch(
   border-color: #b44;
   color: #ff8a8a;
 }
-.usage-section-header {
+.usage-dialog-head-main {
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
+  gap: 10px;
   min-width: 0;
 }
 .usage-section-heading {
@@ -936,9 +949,6 @@ watch(
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.usage-filters-summary-thumb {
-  margin-left: auto;
 }
 .usage-section-head {
   display: flex;
@@ -1016,6 +1026,12 @@ watch(
   color: var(--ed-text);
 }
 .usage-error.usage-dialog-error {
-  padding: 0 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--ed-danger-border);
+  border-radius: 4px;
+  background: var(--ed-danger-bg);
+  color: var(--ed-danger-soft);
+  font-size: calc(13px * var(--editor-text-scale, 1));
+  font-weight: 600;
 }
 </style>
