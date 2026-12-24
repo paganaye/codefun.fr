@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ZZFX } from 'zzfx'
 import { DEBUG, EDIT_FLOORS, TILE, VIEW_H, VIEW_W } from '@/AppConsts'
+import { traceBootPhase } from '@/boot'
 import { parseJs } from '@/lang/parse'
 
 ZZFX.volume = 1
@@ -3065,7 +3066,11 @@ async function loadCharacterLibrary(): Promise<void> {
   charSetsLoading.value = true
   charSetsError.value = ''
   try {
-    charSets.value = await props.gameData?.loadCharSetsData() ?? []
+    charSets.value =
+      await traceBootPhase(
+        'Loading character library',
+        props.gameData?.loadCharSetsData() ?? Promise.resolve([]),
+      )
     charSetsLoaded.value = true
   } catch (reason) {
     charSetsError.value =
@@ -7022,6 +7027,12 @@ watch(
 
 onMounted(() => {
   const libraryTabId = activeLibraryTabId.value
+  if (DEBUG.VERBOSE_STARTUP) {
+    console.log('[debug][startup] IDE workspace mounted', {
+      at: Math.round(performance.now()),
+      tab: libraryTabId,
+    })
+  }
   if (libraryTabId) syncLibraryTabView(libraryTabId)
   void loadLibraryScriptOptions()
   void loadCharacterLibrary()

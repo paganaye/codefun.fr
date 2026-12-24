@@ -1974,7 +1974,7 @@ async function openIde(_initialScreen = 'workspace'): Promise<void> {
   showIdeSurface()
   loadPaintPalette()
   refreshGameAssets()
-  void game.loadGameCatalog().then(() => {
+  void traceBootPhase('Loading IDE asset catalog', game.loadGameCatalog()).then(() => {
     if (!game || !ideOpen.value) return
     refreshGameAssets()
     loadPaintPalette()
@@ -1997,7 +1997,7 @@ function onOpenIdeKey(event: KeyboardEvent): void {
     if (ideMounted.value) {
       showIdeSurface()
       syncLocationUrl()
-      void game.loadGameCatalog().then(() => {
+      void traceBootPhase('Loading IDE asset catalog', game.loadGameCatalog()).then(() => {
         if (!ideOpen.value || !game?.hasAssetCatalog()) return
         refreshGameAssets()
         loadPaintPalette()
