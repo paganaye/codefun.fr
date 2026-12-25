@@ -1,4 +1,4 @@
-import { GAME_FONT, GAME_FONT_FILE, VIEW_H, VIEW_W } from '@/AppConsts'
+import { DEBUG, GAME_FONT, GAME_FONT_FILE, VIEW_H, VIEW_W } from '@/AppConsts'
 import { ensureAdvanceArrowStyle } from './ui/arrow'
 
 interface DocumentPictureInPicture {
@@ -42,7 +42,7 @@ function installFont(doc: Document): void {
  * Picture-in-Picture window, then back when that window closes.
  */
 export function createFloatingWindow(options: FloatingWindowOptions): FloatingWindowController {
-  const api = pictureInPicture()
+  const api = DEBUG.PIP ? pictureInPicture() : undefined
   let pipWindow: Window | null = null
   let pending = false
   let restoreParent: Node | null = null

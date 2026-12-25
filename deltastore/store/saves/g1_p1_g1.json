@@ -1,5 +1,5 @@
 {
-  "revision": 200,
+  "revision": 211,
   "content": {
     "format": "codefun-save@1",
     "id": "g1_p1_g1",
@@ -8,6 +8,14 @@
     "players": {
       "p1": {
         "playervars": {
+          "name": "",
+          "life": 100,
+          "mana": 100,
+          "gold": 0,
+          "diamonds": 0,
+          "attack": 8,
+          "magicAttack": 0,
+          "defense": 0,
           "zoom": 1,
           "inventory": [],
           "visitedMaps": {
@@ -21,13 +29,13 @@
             "facing": "right"
           },
           "music": "bensound_badass",
-          "musicStartedAt": 1798153600532.1553
+          "musicStartedAt": 1798156330702.8801
         }
       }
     },
     "createdAt": "2026-12-22T13:41:52.138Z",
-    "updatedAt": "2026-12-24T23:07:05.692Z",
-    "revision": 199,
+    "updatedAt": "2026-12-24T23:52:54.992Z",
+    "revision": 210,
     "instanceRevision": 36,
     "shared": {
       "gamevars": {},

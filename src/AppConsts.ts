@@ -42,6 +42,7 @@ export const DEBUG = {
   AST: debugSwitch(false),
   PARSING: debugSwitch(false),
   SHADOW: debugSwitch(false),
+  PIP: debugSwitch(false),
   VERBOSE_STARTUP: debugSwitch(true),
 }
 
