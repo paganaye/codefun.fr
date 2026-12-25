@@ -1,5 +1,5 @@
 {
-  "revision": 344,
+  "revision": 484,
   "content": {
     "format": "codefun-save@1",
     "id": "g2_p1_g1",
@@ -30,7 +30,7 @@
             },
             {
               "id": "emberflower",
-              "qty": 2
+              "qty": 3
             }
           ],
           "visitedMaps": {
@@ -39,20 +39,20 @@
           },
           "player": {
             "map": "m2",
-            "x": 12,
-            "y": 12,
+            "x": 16,
+            "y": 9,
             "floor": 0,
-            "facing": "up"
+            "facing": "left"
           },
           "music": "bensound_sunny",
-          "musicStartedAt": 1797868633705
+          "musicStartedAt": 1798142903572.5
         }
       }
     },
     "createdAt": "2026-12-21T15:51:48.728Z",
-    "updatedAt": "2026-12-23T20:56:33.899Z",
-    "revision": 343,
-    "instanceRevision": 10,
+    "updatedAt": "2026-12-24T20:11:42.521Z",
+    "revision": 483,
+    "instanceRevision": 14,
     "shared": {
       "gamevars": {},
       "libraries": {},
@@ -60,16 +60,10 @@
         "m2": {
           "vars": {},
           "tiles": {
-            "16,17,0": {
+            "4,13,0": {
               "decor": "leafy_bush",
               "data": {
-                "bloomed_at": 1797977717.326
-              }
-            },
-            "12,19,0": {
-              "decor": "leafy_bush",
-              "data": {
-                "bloomed_at": 1797977724.773
+                "bloomed_at": 1798061310.291
               }
             }
           }

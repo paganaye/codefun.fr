@@ -20,6 +20,7 @@ import {
   type NpcFile,
   type NpcKind,
 } from '@/game/npcs'
+import { useQueryFilters } from '@/composables/useQueryFilters'
 
 const props = defineProps<{
   /** Jeu courant de l'IDE. */
@@ -45,7 +46,10 @@ const error = ref('')
 const file = ref<NpcFile>(emptyNpcFile())
 const selectedId = ref(PLAYER_ID)
 const screenKind = computed<NpcKind>(() => props.kind ?? 'char')
-const search = ref('')
+const { q: search } = useQueryFilters(
+  props.kind === 'npc' ? 'mobs' : 'characters',
+  { q: '' },
+)
 const deleteTarget = ref<Npc | null>(null)
 const avatars = ref<Record<string, string>>({})
 const avatarTints = ref<Record<string, ImageColors>>({})
@@ -272,9 +276,9 @@ onMounted(async () => {
       </div>
     </template>
 
-    <ConfirmDialog :open="Boolean(deleteTarget)" title="Supprimer le PNJ ?"
-      :message="deleteTarget ? `Le PNJ « ${deleteTarget.name || deleteTarget.id} » sera supprimé définitivement.` : ''"
-      confirm-label="Supprimer" cancel-label="Annuler" danger @confirm="confirmDelete" @cancel="deleteTarget = null" />
+    <ConfirmDialog :open="Boolean(deleteTarget)" title="Delete NPC?"
+      :message="deleteTarget ? `The NPC “${deleteTarget.name || deleteTarget.id}” will be permanently deleted.` : ''"
+      confirm-label="Delete" cancel-label="Cancel" danger @confirm="confirmDelete" @cancel="deleteTarget = null" />
   </section>
 </template>
 

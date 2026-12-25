@@ -56,16 +56,10 @@ import {
   loadCodefunTile,
   type GameTileInfo,
 } from './codefunTiles'
-import {
-  type Collision,
-  type CodefunTileMeta,
-  type MapUsage,
-} from './codefunPng'
-import { type AssetAnchor, type Orientation, type TileCenter } from './anchor'
-import type { DitherMode } from '@/bitmap/quantize'
+import type { AssetAnchor } from './anchor'
+import type { CreateImageInput, UpdateImageInput } from '@/assetManager'
 import { addItem, createState, removeItem } from './state'
 import { ITEMS, setItems, type ItemStack } from './items'
-import { aPersonne } from './french'
 import { setEngineTranslationCatalog, setGameTranslationCatalog, t, translateText } from './i18n'
 import { Chat } from './ui/chat'
 import { Dialogue } from './ui/dialogue'
@@ -78,6 +72,7 @@ import { ScreenEffects } from './ui/screenEffects'
 import { Inventory } from './ui/inventory'
 import { Menu } from './ui/menu'
 import { buildTiles3D, disposeTiles3D } from './render/three/tiles3d'
+import { createMapPreviewRenderer } from './mapPreviewRenderer'
 import { loadCharacterPortrait, loadPlayerFrames, releasePlayerFrames } from './render/three/player3d'
 import { createGame3D, type Tile3DMap } from './render/three/game3d'
 import type { IdeLayerVisibility } from './ideVisibility'
@@ -232,10 +227,6 @@ export interface GameHandle {
   getCurrentMap(): string
   /** Case d'entrée (spawn) de la carte chargée. */
   getMapSpawn(): { x: number; y: number; floor: number }
-  /** Charge une carte dans l'éditeur sans déplacer le joueur. */
-  openEditingMap(mapId: string): Promise<boolean>
-  /** Rend de nouveau la carte du joueur à l'éditeur. */
-  closeEditingMap(): Promise<boolean>
   /** Cartes déclarées par le jeu. */
   getMaps(): Array<{ id: string; name: string }>
   /** Crée une carte vierge et met à jour la liste du jeu. */
@@ -325,6 +316,8 @@ export interface GameHandle {
   registerGameEffect(effect: GameEffectAsset): void
   /** Retire du calque d'effets un effet supprimé de l'éditeur. */
   unregisterGameEffect(id: string): void
+  /** Rebuilds usage textures after a filter preset changes. */
+  refreshUsageFilters(): Promise<void>
   /** Items du jeu avec leur icône résolue, pour l'autocomplétion des scripts. */
   getScriptItems(): Array<{
     id: string
@@ -347,69 +340,12 @@ export interface GameHandle {
   getGameAssets(): GameAsset[]
   /** Identifiant libre pour un nouvel asset. */
   nextAssetId(kind: GameAssetKind): string
+  /** Identifiant libre pour une nouvelle image, distinct de ses usages. */
+  nextImageId(kind: GameAssetKind): string
   /** Crée un asset du jeu : PNG et JSON écrits dans le jeu. */
-  createGameAsset(input: {
-    name: string
-    png: string
-    kind: GameAssetKind
-    /** Exclusion au sol par défaut. */
-    collision?: Collision
-    /** Exclusions propres aux variantes. */
-    variantCollisions?: Collision[]
-    /** Taille en pixels d'une frame (32×32, 32×64, 64×64…). */
-    width?: number
-    height?: number
-    /** Métadonnées éditables. */
-    variants?: number
-    layer?: string
-    role?: string
-    autotile?: string
-    tags?: string[]
-    category?: string
-    custom?: Record<string, unknown>
-    mapUsage?: boolean
-    mapUsages?: MapUsage[]
-    orientation?: Orientation
-    tileCenter?: TileCenter | null
-    walkSound?: string
-    walkCost?: number
-    fps?: number
-    loop?: boolean
-    dither?: DitherMode
-    shadow?: { asset: string; w?: number; h?: number }
-    shoreFoam?: string
-  }): Promise<GameAsset | null>
+  createGameAsset(input: CreateImageInput): Promise<GameAsset | null>
   /** Modifie un asset existant (nom, collision, pixels, métadonnées). */
-  updateGameAsset(
-    id: string,
-    input: {
-      name?: string
-      png?: string
-      collision?: Collision
-      variantCollisions?: Collision[]
-      width?: number
-      height?: number
-      variants?: number
-      kind?: GameAssetKind
-      layer?: string
-      role?: string
-      autotile?: string
-      tags?: string[]
-      category?: string
-      custom?: Record<string, unknown>
-      mapUsage?: boolean
-      mapUsages?: MapUsage[]
-      orientation?: Orientation
-      tileCenter?: TileCenter | null
-      walkSound?: string
-      walkCost?: number
-      fps?: number
-      loop?: boolean
-      dither?: DitherMode
-      shadow?: { asset: string; w?: number; h?: number }
-      shoreFoam?: string
-    },
-  ): Promise<GameAsset | null>
+  updateGameAsset(id: string, input: UpdateImageInput): Promise<GameAsset | null>
   /** Supprime un asset créé dans le jeu. */
   deleteGameAsset(id: string): Promise<boolean>
   /** Change l'élévation locale du sol d'une case et sauvegarde. */
@@ -544,6 +480,8 @@ export interface ScriptBreakpoint {
 }
 
 export interface GameOptions {
+  /** Existing store loaded by the IDE, reused to keep local edits visible. */
+  gameData?: GameData
   /** Partie serveur unique : si absente, ancien mode local. */
   saveId?: string
   /** Jeu chargé ; `g2` par défaut. */
@@ -641,7 +579,9 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   const [, gameData, initialPlayerFrames, loadedSave, loadedInstance, loadedUserGame, translationFile, engineTranslationFile, loadedProgram] =
     await Promise.all([
       traceBootPhase('Loading pixel font', loadPixelFont()),
-      traceBootPhase('Loading game data', GameData.load(gameId, demoData as unknown as MapData, Boolean(options.saveId))),
+      options.gameData
+        ? Promise.resolve(options.gameData)
+        : traceBootPhase('Loading game data', GameData.load(gameId, demoData as unknown as MapData, Boolean(options.saveId))),
       traceBootPhase('Loading player frames', loadPlayerFrames(localAppearance, gameId)),
       options.saveId
         ? traceBootPhase('Loading save', GameData.loadSaveFor(options.saveId))
@@ -657,7 +597,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       traceBootPhase('Loading game program', GameData.loadProgramFor(gameId).catch(() => null)),
     ])
   if (options.saveId && !loadedSave) {
-    throw new Error('Partie introuvable. Crée une nouvelle partie depuis le menu.')
+    throw new Error('Save not found. Create a new save from the menu.')
   }
   const program: GameScriptProgram = loadedProgram ?? {
     root: gameId,
@@ -673,7 +613,10 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   }
   const scriptRunner = new ScriptRunner()
   scriptRunner.setProgram(program)
-  const assets = { icons: { ...engineIcons(gameId), ...gameData.icons } }
+  for (const [id, url] of Object.entries(engineIcons(gameId))) {
+    if (!gameData.icons[id]) gameData.icons[id] = url
+  }
+  const assets = { icons: gameData.icons }
   setItems(gameData.items)
   // Les stades de pousse et décors finaux peuvent ne pas être dans la carte
   // source : on les charge avant de pouvoir planter.
@@ -785,7 +728,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       targetMap !== gameData.map.data.id &&
       !(await traceBootPhase('Loading saved map', gameData.switchMap(targetMap)))
     ) {
-      throw new Error(`Impossible de reprendre la partie : carte « ${targetMap} » introuvable.`)
+      throw new Error(`Unable to resume the save: map "${targetMap}" not found.`)
     }
     const x = Math.floor(Number(resumePosition.x))
     const y = Math.floor(Number(resumePosition.y))
@@ -965,7 +908,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   ): ScriptHandle {
     const entries = deps.map((dep) => {
       if (!('__codefunVarScope' in dep) || !('__codefunVarName' in dep)) {
-        throw new Error('watch attend des références de variables.')
+        throw new Error('watch expects variable references.')
       }
       const flow = dep as ScriptVarFlow
       return {
@@ -1106,10 +1049,6 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   }
 
   const map = gameData.map
-  /** Carte du joueur quand l'éditeur affiche une autre carte. */
-  let editingDetachedFromId: string | null = null
-  /** Position sauvegardée du joueur pendant l'édition d'une autre carte. */
-  let detachedPlayer: { x: number; y: number; floor: number; facing: Facing } | null = null
   function fitUiToMap(): void {
     const width = Math.min(VIEW_W, map.width * TILE)
     const height = Math.min(VIEW_H, map.height * TILE)
@@ -1532,9 +1471,6 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     floor: number
     facing: Facing
   } {
-    if (editingDetachedFromId && detachedPlayer) {
-      return { map: editingDetachedFromId, ...detachedPlayer }
-    }
     return {
       map: map.data.id,
       x: player.cell.x,
@@ -1561,7 +1497,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   function saveName(name: string): string {
     const clean = name.trim()
     if (!clean || clean.length > 80) {
-      throw new Error('save attend un nom de 1 à 80 caractères.')
+      throw new Error('save requires a name of 1 to 80 characters.')
     }
     return clean
   }
@@ -1610,7 +1546,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     const key = saveName(name)
     const entry = savedSlots()[key]
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
-      throw new Error(`Sauvegarde introuvable : ${key}`)
+      throw new Error(`Save not found: ${key}`)
     }
     const snapshot = entry as unknown as Record<string, unknown>
     // Les sauvegardes nommées restent disponibles après un chargement.
@@ -1675,7 +1611,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     }
     playerDirty = true
     const ok = await persistSave(false)
-    if (!ok) throw new Error(`Chargement impossible : ${key}`)
+    if (!ok) throw new Error(`Load failed: ${key}`)
     return true
   }
 
@@ -2091,7 +2027,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   }
   async function setVariable(name: string, value: VarValue, forcedScope?: 'map' | 'player' | 'game'): Promise<void> {
     const scope = forcedScope ?? variableScope(name)
-    if (!scope) throw new Error(`Variable inconnue : ${name}`)
+    if (!scope) throw new Error(`Unknown variable: ${name}`)
     if (scope === 'map') {
       await commitInstancePatch({ maps: { [map.data.id]: { vars: { [name]: value } } } })
       return
@@ -2146,7 +2082,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   async function writeWorldVar(worldId: string, name: string, value: VarValue): Promise<void> {
     const record = worldVars.get(worldId)
     if (!record || !Object.prototype.hasOwnProperty.call(record, name)) {
-      throw new Error(`Variable inconnue : ${name}`)
+      throw new Error(`Unknown variable: ${name}`)
     }
     if (worldId === gameId) {
       await commitInstancePatch({ gamevars: { [name]: value } })
@@ -2163,24 +2099,24 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     if (scope === 'game') {
       const record = worldVars.get(gameId)
       if (!record || !Object.prototype.hasOwnProperty.call(record, name)) {
-        throw new Error(`Variable inconnue : game.${name}`)
+        throw new Error(`Unknown variable: game.${name}`)
       }
       return record[name] as ScriptValue | TileRef
     }
     if (scope === 'map') {
       if (!Object.prototype.hasOwnProperty.call(mapVars, name)) {
-        throw new Error(`Variable inconnue : map.${name}`)
+        throw new Error(`Unknown variable: map.${name}`)
       }
       return mapVars[name] as ScriptValue | TileRef
     }
     if (scope === 'player') {
       if (!Object.prototype.hasOwnProperty.call(playerVars, name)) {
-        throw new Error(`Variable inconnue : player.${name}`)
+        throw new Error(`Unknown variable: player.${name}`)
       }
       return playerVars[name] as ScriptValue | TileRef
     }
     const found = findUnqualifiedVar(worldId, name)
-    if (!found) throw new Error(`Variable inconnue : ${name}`)
+    if (!found) throw new Error(`Unknown variable: ${name}`)
     if (found.kind === 'world') {
       const record = worldVars.get(found.worldId)!
       return record[name] as ScriptValue | TileRef
@@ -2204,7 +2140,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       return
     }
     const found = findUnqualifiedVar(worldId, name)
-    if (!found) throw new Error(`Variable inconnue : ${name}`)
+    if (!found) throw new Error(`Unknown variable: ${name}`)
     if (found.kind === 'world') {
       await writeWorldVar(found.worldId, name, value as VarValue)
     } else if (found.kind === 'map') {
@@ -2224,10 +2160,10 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     name: string,
   ): ScriptValue | TileRef | undefined {
     const target = libraryAliasTarget(worldId, alias)
-    if (!target) throw new Error(`Librairie inconnue : ${alias}`)
+    if (!target) throw new Error(`Unknown library: ${alias}`)
     const record = worldVars.get(target)
     if (!record || !Object.prototype.hasOwnProperty.call(record, name)) {
-      throw new Error(`Variable inconnue : ${alias}.${name}`)
+      throw new Error(`Unknown variable: ${alias}.${name}`)
     }
     return record[name] as ScriptValue | TileRef
   }
@@ -2239,7 +2175,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     value: ScriptValue | TileRef,
   ): Promise<void> {
     const target = libraryAliasTarget(worldId, alias)
-    if (!target) throw new Error(`Librairie inconnue : ${alias}`)
+    if (!target) throw new Error(`Unknown library: ${alias}`)
     await writeWorldVar(target, name, value as VarValue)
   }
 
@@ -2259,7 +2195,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     fn: import('./scriptLanguage').ScriptFunction,
   ): void {
     const target = libraryAliasTarget(worldId, alias)
-    if (!target) throw new Error(`Librairie inconnue : ${alias}`)
+    if (!target) throw new Error(`Unknown library: ${alias}`)
     scriptRunner.setFunctionOverride(target, name, fn)
   }
 
@@ -2345,7 +2281,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       showCompileErrors()
       void runMapEntryHooks().catch((error) => {
         if (error instanceof ScriptContextCancelled) return
-        reportScriptError(`entrée de la carte ${mapId}`, error)
+        reportScriptError(`entering map ${mapId}`, error)
       })
       selectedTile = null
       updateSelection()
@@ -2539,7 +2475,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     applyZoomScale(next)
   }
   nameplates = new Nameplates(gameLabelsHost)
-  nameplates.setName('local', localPlayerName || 'Voyageur')
+  nameplates.setName('local', localPlayerName || t('Traveller', 'common.traveller'))
   void loadMapNpcs()
   const dialogue = new Dialogue(uiHost, uiTheme, () => ideOpen)
   let activeScriptDialog: DynamicDialog | null = null
@@ -3155,8 +3091,8 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     y: number,
     options: { floor?: number; face?: string } = {},
   ): void {
-    if (visual.path) visual.finishPath(new Error('PNJ téléporté'))
-    if (visual.stepAway) visual.finishStepAway(new Error('PNJ téléporté'))
+    if (visual.path) visual.finishPath(new Error('NPC teleported'))
+    if (visual.stepAway) visual.finishStepAway(new Error('NPC teleported'))
     const nextX = Math.round(x)
     const nextY = Math.round(y)
     if (!map.isInside(nextX, nextY)) return
@@ -3300,8 +3236,8 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
         game3d.setRemotePlayerTilt(visual.id, visual.tilt)
       },
       remove: () => {
-        if (visual.path) visual.finishPath(new Error('PNJ retiré'))
-        if (visual.stepAway) visual.finishStepAway(new Error('PNJ retiré'))
+        if (visual.path) visual.finishPath(new Error('NPC removed'))
+        if (visual.stepAway) visual.finishStepAway(new Error('NPC removed'))
         visual.movementRun += 1
         visual.interactionRun += 1
         npcVisuals.delete(visual.id)
@@ -3540,7 +3476,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
         case 'surface':
           return map.surfaceAt(tile.x, tile.y, tile.floor) ?? ''
         default:
-          throw new Error(`Propriété tile inconnue en lecture : ${property}`)
+          throw new Error(`Unknown tile property for read: ${property}`)
       }
     },
     setTileProperty: async (
@@ -3553,7 +3489,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       const current = currentTileOverride(mapId, key)
       if (property === 'variant') {
         if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
-          throw new Error('tile.variant doit être un entier positif ou nul.')
+          throw new Error('tile.variant must be a non-negative integer.')
         }
         await commitTileOverride(mapId, key, setTileOverrideValue(current, 'variant', value))
         return
@@ -3567,7 +3503,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
         } else if (value && typeof value === 'object' && '__codefunAsset' in value) {
           decor = (value as ScriptAsset).id
         } else {
-          throw new Error('tile.decor doit être un asset de décor ou null.')
+          throw new Error('tile.decor must be a decor asset or null.')
         }
         await commitTileOverride(mapId, key, setTileOverrideValue(current, 'decor', decor))
         return
@@ -3580,7 +3516,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
               ? value.trim() || null
               : null
         if (value !== null && value !== '' && typeof value !== 'string') {
-          throw new Error('tile.decorTint attend une couleur CSS ou null.')
+          throw new Error('tile.decorTint expects a CSS color or null.')
         }
         await commitTileOverride(mapId, key, setTileOverrideValue(current, 'decorTint', tint))
         return
@@ -3589,7 +3525,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
         const flip =
           value === 'x' || value === 'y' || value === 'xy' ? value : null
         if (value !== null && value !== '' && value !== false && flip === null) {
-          throw new Error('tile.decorFlip attend "x", "y", "xy" ou null.')
+          throw new Error('tile.decorFlip expects "x", "y", "xy" or null.')
         }
         await commitTileOverride(mapId, key, setTileOverrideValue(current, 'decorFlip', flip))
         return
@@ -3603,17 +3539,17 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
             const coordinate = raw[axis]
             if (coordinate === undefined || coordinate === null) continue
             if (typeof coordinate !== 'number' || !Number.isFinite(coordinate)) {
-              throw new Error('tile.decorOffset attend des nombres finis.')
+              throw new Error('tile.decorOffset expects finite numbers.')
             }
             offset[axis] = coordinate
           }
         } else if (value !== null) {
-          throw new Error('tile.decorOffset attend { x, y, z } ou null.')
+          throw new Error('tile.decorOffset expects { x, y, z } or null.')
         }
         await commitTileOverride(mapId, key, setTileOverrideValue(current, 'decorOffset', offset))
         return
       }
-      throw new Error(`Propriété tile inconnue : ${property}`)
+      throw new Error(`Unknown tile property: ${property}`)
     },
     getTileData: (tile: TileRef, key: string): ScriptValue | null =>
       (map.getInstanceData(tile.x, tile.y, tile.floor, key) as ScriptValue | undefined) ?? null,
@@ -3905,14 +3841,14 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       scope?: 'game' | 'player' | 'map',
     ): Promise<void> => {
       if ((scope === undefined || scope === 'map') && map.namedTile(name)) {
-        throw new Error(`Constante non modifiable : ${name}.`)
+        throw new Error(`Cannot modify constant: ${name}.`)
       }
       if (scope === 'player' && (name === 'x' || name === 'y' || name === 'floor')) {
         ; (scriptPlayer as unknown as Record<string, unknown>)[name] = Number(value)
         return
       }
       if (scope === 'player' && name === 'map') {
-        throw new Error('player.map est en lecture seule. Utilise teleport().')
+        throw new Error('player.map is read-only. Use teleport().')
       }
       if (scope === 'player' && (name === 'face' || name === 'facing')) {
         scriptPlayer.face = String(value)
@@ -3953,7 +3889,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     complete: (n: number): void => {
       const index = Math.round(n) - 1
       if (!Number.isInteger(index) || index < 0) {
-        throw new Error('complete attend un numéro de niveau positif.')
+        throw new Error('complete expects a positive level number.')
       }
       const current = Array.isArray(playerVars.niveauxTermines) ? playerVars.niveauxTermines : []
       const next = [...current]
@@ -4210,7 +4146,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       await scriptRunner.runHook('on_event', playerEventRuntime(), [])
     } catch (error) {
       if (!(error instanceof ScriptContextCancelled)) {
-        reportScriptError('événement joueur', error)
+        reportScriptError('player event', error)
       }
     } finally {
       currentEventResolvers = null
@@ -4248,7 +4184,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     .then(() => runMapEntryHooks())
     .catch((error) => {
       if (error instanceof ScriptContextCancelled) return
-      reportScriptError('entrée du jeu', error)
+      reportScriptError('game entry', error)
     })
 
   /** Évite de spammer la console et le panneau à chaque frame. */
@@ -4262,8 +4198,8 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     options.onScriptLog?.({ level: 'error', message: `${context}: ${message}` })
     hud.showScriptError(
       canEdit
-        ? `Erreur de script - ${context}\n${message}`
-        : 'Un script du jeu a un problème.\nPréviens le créateur.',
+        ? `Script error - ${context}\n${message}`
+        : 'A game script has a problem.\nTell the creator.',
     )
   }
 
@@ -4275,8 +4211,8 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     }
     hud.showScriptError(
       canEdit
-        ? `Erreur de script\n${errors.join('\n\n')}`
-        : 'Un script du jeu a un problème.\nPréviens le créateur.',
+        ? `Script error\n${errors.join('\n\n')}`
+        : 'A game script has a problem.\nTell the creator.',
     )
   }
 
@@ -4651,7 +4587,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
           .catch((error: unknown) => {
             if (error instanceof ScriptContextCancelled) return
             reportScriptError(
-              `dialogue PNJ ${visual.displayName}`,
+              `NPC dialogue ${visual.displayName}`,
               error,
               visual.interact,
             )
@@ -4660,7 +4596,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       } catch (error) {
         if (!(error instanceof ScriptContextCancelled)) {
           reportScriptError(
-            `dialogue PNJ ${visual.displayName}`,
+            `NPC dialogue ${visual.displayName}`,
             error,
             visual.interact,
           )
@@ -5466,93 +5402,6 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     return true
   }
 
-  /** Remplace le contenu de la carte affichée par celle d'une autre carte. */
-  async function loadMapForEditor(mapId: string): Promise<boolean> {
-    const started = performance.now()
-    const remoteMap = await gameData.loadMapData(mapId, { fresh: true })
-    const fetchMs = performance.now() - started
-    if (!remoteMap) return false
-    const incoming = new GameMap(remoteMap)
-    const ids = incoming.collectTileIds()
-    const tilesStart = performance.now()
-    await gameData.ensureTilesLoaded([...ids.grounds, ...ids.decors])
-    const tilesMs = performance.now() - tilesStart
-    const applyStart = performance.now()
-    gameData.cacheMapData(map.toData())
-    map.replaceFrom(remoteMap)
-    map.setGameAssets(gameData.gameAssets)
-    gameData.syncMapTileMetas()
-    map.setInstanceOverrides(instanceData.maps[mapId]?.tiles ?? {})
-    lastSavedMap = structuredClone(map.toData())
-    scriptRunner.compile(map, gameCode)
-    showCompileErrors()
-    mapVars = mapVarsFor()
-    selectedTile = null
-    updateSelection()
-    fitUiToMap()
-    void loadMapNpcs()
-    markMapDirty()
-    if (DEBUG.MAP_LOAD_TIME) {
-      console.log('[debug][map-load] loadMapForEditor', {
-        map: mapId,
-        fetchMs: Math.round(fetchMs),
-        tilesMs: Math.round(tilesMs),
-        applyMs: Math.round(performance.now() - applyStart),
-        totalMs: Math.round(performance.now() - started),
-        tileCount: gameData.tiles.tiles.size,
-      })
-    }
-    return true
-  }
-
-  /**
-   * L'éditeur peut afficher une autre carte que celle du joueur. La carte du
-   * joueur reste en place : position, sauvegarde et visite ne changent pas.
-   */
-  async function openEditingMap(mapId: string): Promise<boolean> {
-    if (mapId === map.data.id) return true
-    const playerMapId = editingDetachedFromId ?? map.data.id
-    const original = detachedPlayer ?? {
-      x: player.cell.x,
-      y: player.cell.y,
-      floor: player.floor,
-      facing: player.facing,
-    }
-    const returningToPlayerMap = editingDetachedFromId !== null && mapId === playerMapId
-    if (!(await flushMapBeforeSwitch())) return false
-    if (!(await loadMapForEditor(mapId))) return false
-    if (returningToPlayerMap) {
-      editingDetachedFromId = null
-      detachedPlayer = null
-      player.teleport(original.x, original.y, map, original.floor)
-      player.facing = original.facing
-    } else {
-      detachedPlayer = original
-      editingDetachedFromId = playerMapId
-      const spawn = map.data.spawn
-      player.teleport(spawn.x, spawn.y, map, spawn.floor)
-    }
-    syncCamera()
-    return true
-  }
-
-  /** Revient sur la carte du joueur après une édition sur une autre carte. */
-  async function closeEditingMap(): Promise<boolean> {
-    if (!editingDetachedFromId) return true
-    const playerMapId = editingDetachedFromId
-    const original = detachedPlayer
-    if (!(await flushMapBeforeSwitch())) return false
-    if (!(await loadMapForEditor(playerMapId))) return false
-    editingDetachedFromId = null
-    detachedPlayer = null
-    if (original) {
-      player.teleport(original.x, original.y, map, original.floor)
-      player.facing = original.facing
-    }
-    syncCamera()
-    return true
-  }
-
   async function duplicateMapOption(mapId: string, rawName: string): Promise<string | null> {
     if (!canEdit) return null
     const name = rawName.trim().slice(0, 80)
@@ -5675,7 +5524,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     void scriptRunner.runFunction('escape_menu', api)
       .catch((error) => {
         if (!(error instanceof ScriptContextCancelled)) {
-          reportScriptError('menu Échap', error)
+          reportScriptError('Escape menu', error)
         }
       })
       .finally(() => {
@@ -5815,7 +5664,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     promptNpcId = nextPromptNpcId
     hud.setPrompt(
       interactVisual
-        ? `(espace) ${interactVisual.action} ${interactVisual.hostile ? interactVisual.displayName : aPersonne(interactVisual.displayName)}`
+        ? `(space) ${interactVisual.action} ${interactVisual.hostile ? interactVisual.displayName : `to ${interactVisual.displayName}`}`
         : null,
     )
     hud.update(dt)
@@ -6062,14 +5911,6 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   }
 
   function getPlayerPlacement(): { x: number; y: number; floor: number; map: string } {
-    if (editingDetachedFromId && detachedPlayer) {
-      return {
-        x: detachedPlayer.x,
-        y: detachedPlayer.y,
-        floor: detachedPlayer.floor,
-        map: editingDetachedFromId,
-      }
-    }
     return { x: player.cell.x, y: player.cell.y, floor: player.floor, map: map.data.id }
   }
 
@@ -6153,78 +5994,34 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     previewMap: GameMap,
     previewTiles: Tile3DMap,
   ): MapViewRenderer {
-    const preview = createGame3D(previewMap, previewTiles, canvas, () => editorFloor.value)
-    preview.setCheckerboardBackground(true)
-    preview.setViewport(previewMap.gameW, previewMap.gameH)
-    preview.setCenter(previewMap.gameW / 2, previewMap.gameH / 2, editorFloor.value * FLOOR_HEIGHT)
-    preview.setIdeWallsVisible(ideWallsVisible)
-    let dirty = true
     const previewNpcIds = new Set<string>()
-    const syncPreviewNpcs = (): void => {
-      if (previewMap !== map) return
-      const active = new Set<string>()
-      for (const [id, visual] of npcVisuals) {
-        active.add(id)
-        if (!previewNpcIds.has(id)) {
-          preview.addRemotePlayer(id, visual.frames, player.scaleX, player.scaleY)
-          previewNpcIds.add(id)
+    return createMapPreviewRenderer(canvas, previewMap, previewTiles, {
+      floor: () => editorFloor.value,
+      wallsVisible: () => ideWallsVisible,
+      tileConsumers: previewTilesConsumers,
+      renderers: mapPreviewRenderers,
+      syncActors: (preview, renderedMap) => {
+        if (renderedMap !== map) return
+        const active = new Set<string>()
+        for (const [id, visual] of npcVisuals) {
+          active.add(id)
+          if (!previewNpcIds.has(id)) {
+            preview.addRemotePlayer(id, visual.frames, player.scaleX, player.scaleY)
+            previewNpcIds.add(id)
+          }
+          const home = visual.home
+          const px = (home.x + 0.5) * TILE
+          const py = map.standY(home.x, home.y, home.floor)
+          const dz = map.dzAtPoint(px, py, home.floor)
+          preview.setRemotePlayer(id, px, py, home.floor, dz, 'down', 1)
         }
-        const home = visual.home
-        const px = (home.x + 0.5) * TILE
-        const py = map.standY(home.x, home.y, home.floor)
-        const dz = map.dzAtPoint(px, py, home.floor)
-        preview.setRemotePlayer(id, px, py, home.floor, dz, 'down', 1)
-      }
-      for (const id of [...previewNpcIds]) {
-        if (active.has(id)) continue
-        preview.removeRemotePlayer(id)
-        previewNpcIds.delete(id)
-      }
-    }
-    const previewTilesConsumer = {
-      setTiles(next: Tile3DMap): void {
-        preview.setTiles(next)
-        dirty = true
+        for (const id of [...previewNpcIds]) {
+          if (active.has(id)) continue
+          preview.removeRemotePlayer(id)
+          previewNpcIds.delete(id)
+        }
       },
-    }
-    previewTilesConsumers.add(previewTilesConsumer)
-    const renderer: MapViewRenderer = {
-      render(): void {
-        if (!dirty) return
-        dirty = false
-        syncPreviewNpcs()
-        preview.setViewport(previewMap.gameW, previewMap.gameH)
-        preview.setCenter(previewMap.gameW / 2, previewMap.gameH / 2, editorFloor.value * FLOOR_HEIGHT)
-        preview.markDirty()
-        preview.render()
-      },
-      markDirty(): void {
-        dirty = true
-      },
-      setWallsVisible(visible: boolean): void {
-        preview.setIdeWallsVisible(visible)
-        dirty = true
-      },
-      setLayersVisible(layers: IdeLayerVisibility): void {
-        preview.setIdeLayersVisible(layers)
-        dirty = true
-      },
-      setHiddenPreview(cell: { x: number; y: number; layer: 'decor' | 'wallExt' | 'wallInt' } | null): void {
-        preview.setHiddenPreview(cell)
-        dirty = true
-      },
-      setPreviewTile(cell: { x: number; y: number; tileId: string; variant: number; layer: 'ground' | 'surface' } | null): void {
-        preview.setPreviewTile(cell)
-        dirty = true
-      },
-      destroy(): void {
-        previewTilesConsumers.delete(previewTilesConsumer)
-        mapPreviewRenderers.delete(renderer)
-        preview.destroy()
-      },
-    }
-    mapPreviewRenderers.add(renderer)
-    return renderer
+    })
   }
 
   const gameHandle: GameHandle = {
@@ -6322,7 +6119,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     },
     setPlayerName(name: string): void {
       localPlayerName = name.trim().slice(0, 40)
-      nameplates?.setName('local', localPlayerName || 'Moi')
+      nameplates?.setName('local', localPlayerName || 'Me')
     },
     setSelectedTile(tile: Cell | null): void {
       selectTile(tile)
@@ -6524,8 +6321,6 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     getMapSpawn(): { x: number; y: number; floor: number } {
       return { ...map.data.spawn }
     },
-    openEditingMap,
-    closeEditingMap,
     getMaps(): Array<{ id: string; name: string }> {
       return gameData.maps.map((map) => ({ id: map.id, name: map.name }))
     },
@@ -6754,6 +6549,10 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     unregisterGameEffect(id) {
       screenEffects.unregisterGameEffect(id)
     },
+    async refreshUsageFilters() {
+      await gameData.refreshUsageFilters()
+      await refreshGameTiles()
+    },
     getScriptItems() {
       return gameData.items.map((item) => ({
         id: item.id,
@@ -6876,6 +6675,21 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
           valuePreview(quantity),
         )
       }
+      const rootWorld = program.worlds[map.data.game]
+      for (const ref of rootWorld?.libraries ?? []) {
+        const record = worldVars.get(ref.name)
+        if (!record) continue
+        for (const name of sortedNames(record)) {
+          const current = valuePreview(record[name])
+          add(
+            `Library ${ref.as}`,
+            `${ref.as}.${name}`,
+            name,
+            `Library variable\nCurrent value: ${current}`,
+            current,
+          )
+        }
+      }
       return variables
     },
     play(id, options) {
@@ -6930,65 +6744,25 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     nextAssetId(kind): string {
       return map.nextAssetId(kind, tiles.tiles.keys())
     },
+    nextImageId(kind): string {
+      return gameData.nextImageId(kind)
+    },
     async createGameAsset(input): Promise<GameAsset | null> {
-      const id = map.nextAssetId(input.kind, tiles.tiles.keys())
-      const width = input.width ?? TILE
-      const height = input.height ?? TILE
-      const nextKind = input.mapUsages?.[0]?.type ?? input.kind
-      const variantCollisions =
-        nextKind === 'ground' || !input.variantCollisions?.length
-          ? undefined
-          : input.variantCollisions
-      const meta: CodefunTileMeta = {
-        format: 'codefun-tile@1',
-        id,
-        name: input.name.trim().slice(0, 40) || id,
-        kind: nextKind,
-        ...(input.layer ? { layer: input.layer } : {}),
-        ...(input.role ? { role: input.role } : {}),
-        ...(input.autotile ? { autotile: input.autotile } : {}),
-        collision: nextKind === 'ground' ? false : input.collision ?? false,
-        ...(variantCollisions ? { variantCollisions } : {}),
-        orientation:
-          input.orientation ??
-          (nextKind === 'ground' ? 'horizontal' : 'vertical'),
-        ...(input.mapUsages ? { mapUsages: input.mapUsages } : {}),
-        ...(input.tags?.length ? { tags: input.tags } : {}),
-        ...(input.category ? { category: input.category } : {}),
-        ...(input.custom && Object.keys(input.custom).length ? { custom: input.custom } : {}),
-        ...(input.mapUsage === false ? { mapUsage: false } : {}),
-        tileCenter: input.tileCenter
-          ? { ...input.tileCenter }
-          : { x: TILE / 2, y: TILE / 2 },
-        footprint: [Math.ceil(width / TILE), Math.ceil(height / TILE)],
-        w: width,
-        h: height,
-        anim: 1,
-        variants: input.variants ?? 1,
-        ...(input.kind === 'ground' && input.walkSound ? { walkSound: input.walkSound } : {}),
-        ...(input.walkCost !== undefined
-          ? { walkCost: Math.min(1000, Math.max(1, Math.round(input.walkCost))) }
-          : {}),
-        ...(input.fps ? { fps: input.fps } : {}),
-        ...(input.loop !== undefined ? { loop: input.loop } : {}),
-        ...(input.dither ? { dither: input.dither } : {}),
-        ...(input.shadow ? { shadow: input.shadow } : {}),
-        ...(input.shoreFoam ? { shoreFoam: input.shoreFoam } : {}),
-      }
-      if (DEBUG.ASSETS) {
-        console.log('[debug][assets] createGameAsset', { id, meta })
-      }
-      const saved = await gameData.saveAsset(meta, input.png)
-      if (!saved) return null
+      const result = await gameData.createImage(input, {
+        reservedIds: tiles.tiles.keys(),
+      })
+      if (!result) return null
+      const { asset: saved, meta } = result
+      const id = meta.id
       bumpAsset(id)
-      registerTile(await gameData.reloadTile(id) ?? await loadCodefunTile(assetDir(), id))
+      await gameData.reloadTile(id)
       syncMapTileMetas()
       // Le renderer 3D garde ses propres textures : on les reconstruit.
       void refreshGameTiles()
       return map.addGameAsset({
         id,
         name: saved.name,
-        tags: meta.tags,
+        tags: meta.usages?.[0]?.tags,
         colors: saved.colors,
         solid: saved.solid,
         kind: saved.kind,
@@ -6997,78 +6771,21 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     async updateGameAsset(id, input): Promise<GameAsset | null> {
       const current = map.getGameAsset(id)
       if (!current) return null
-      const tile = tiles.get(id) ?? ((await gameData.ensureTileLoaded(id)) ? tiles.get(id) : undefined)
-      if (!tile) return null
-
-      const meta = tile.meta
-      const nextW = input.width ?? meta.w
-      const nextH = input.height ?? meta.h
-      const nextKind = input.mapUsages?.[0]?.type ?? input.kind ?? current.kind
-      const nextVariantCollisions =
-        nextKind === 'ground'
-          ? undefined
-          : input.variantCollisions !== undefined
-            ? input.variantCollisions.length
-              ? input.variantCollisions
-              : undefined
-            : meta.variantCollisions
-      if (DEBUG.ASSETS) {
-        console.log('[debug][assets] updateGameAsset', { id, input })
-      }
-      const nextMeta: CodefunTileMeta = {
-        ...meta,
-        w: nextW,
-        h: nextH,
-        footprint: [Math.ceil(nextW / TILE), Math.ceil(nextH / TILE)],
-        name: (input.name ?? current.name).trim().slice(0, 40) || id,
-        kind: nextKind,
-        ...(input.layer !== undefined ? { layer: input.layer || undefined } : {}),
-        ...(input.role !== undefined ? { role: input.role || undefined } : {}),
-        ...(input.autotile !== undefined ? { autotile: input.autotile || undefined } : {}),
-        collision:
-          nextKind === 'ground' ? false : input.collision ?? meta.collision ?? false,
-        variantCollisions: nextVariantCollisions,
-        ...(input.variants ? { variants: input.variants } : {}),
-        ...(input.orientation
-          ? { orientation: input.orientation }
-          : nextKind === 'ground'
-            ? { orientation: 'horizontal' as const }
-            : {}),
-        ...(input.tags !== undefined ? { tags: input.tags } : {}),
-        ...(input.category !== undefined ? { category: input.category || undefined } : {}),
-        ...(input.custom !== undefined
-          ? { custom: input.custom && Object.keys(input.custom).length ? input.custom : undefined }
-          : {}),
-        ...(input.mapUsage !== undefined ? { mapUsage: input.mapUsage } : {}),
-        ...(input.mapUsages ? { mapUsages: input.mapUsages } : {}),
-        ...(input.tileCenter !== undefined
-          ? { tileCenter: input.tileCenter ? { ...input.tileCenter } : undefined }
-          : {}),
-        ...(nextKind === 'ground' && input.walkSound !== undefined
-          ? { walkSound: input.walkSound || undefined }
-          : {}),
-        ...(input.walkCost !== undefined
-          ? { walkCost: Math.min(1000, Math.max(1, Math.round(input.walkCost))) }
-          : {}),
-        ...(input.fps !== undefined ? { fps: input.fps } : {}),
-        ...(input.loop !== undefined ? { loop: input.loop } : {}),
-        ...(input.dither ? { dither: input.dither } : {}),
-        shadow: input.shadow,
-        shoreFoam: input.shoreFoam || undefined,
-      }
-      const saved = await gameData.saveAsset(nextMeta, input.png ?? tile.blob)
-      if (!saved) return null
+      const result = await gameData.updateImage(id, input, {
+        fallbackName: current.name,
+      })
+      if (!result) return null
+      const { asset: saved, meta } = result
 
       // Ne pas détruire l'ancienne texture : les sprites en cours la remplacent,
       // et l'ancienne est libérée au prochain rebuild du rendu.
       bumpAsset(id)
-      tiles.tiles.delete(id)
-      registerTile(await gameData.reloadTile(id) ?? await loadCodefunTile(assetDir(), id))
+      await gameData.reloadTile(id)
       syncMapTileMetas()
       game.refresh()
       return map.updateGameAsset(id, {
         name: saved.name,
-        tags: nextMeta.tags,
+        tags: meta.usages?.[0]?.tags,
         colors: saved.colors,
         solid: saved.solid,
       })

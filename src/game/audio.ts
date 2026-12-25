@@ -1,5 +1,6 @@
 import { ZZFX } from 'zzfx'
 import { gameAudioUrl, type MusicState, type GameAudioAsset } from './api'
+import { MidiMusicPlayback } from './midiMusic'
 
 ZZFX.volume = 1
 
@@ -161,6 +162,7 @@ export class AudioManager {
   private readonly musicMemories = new Map<string, MusicMemory>()
   /** Reused for every music track to avoid creating a new media player each time. */
   private music: HTMLAudioElement | null = null
+  private midiMusic: MidiMusicPlayback | null = null
   private musicId = ''
   private musicSeekCleanup: (() => void) | undefined
   private activeMapId = ''
@@ -208,6 +210,9 @@ export class AudioManager {
       this.clearTween(this.music)
       this.music.volume = this.gain('music', this.musicId, this.musicOverride)
     }
+    if (this.midiMusic?.id) {
+      this.midiMusic.setGain(this.gain('music', this.midiMusic.id, this.musicOverride), 0)
+    }
   }
 
   getVolumes(): AudioVolumes {
@@ -236,6 +241,11 @@ export class AudioManager {
     if (!asset) return false
     const override = clampVolume(volume)
     if (asset.kind === 'music') {
+      if (this.midiMusic?.id === id) {
+        this.musicOverride = override
+        this.midiMusic.setGain(this.gain('music', id, override), duration)
+        return true
+      }
       if (this.musicId !== id || !this.music) return false
       this.musicOverride = override
       this.tweenAudio(this.music, this.gain('music', id, override), duration)
@@ -357,7 +367,9 @@ export class AudioManager {
       this.stopMusic(false)
       return Promise.resolve(true)
     }
-    if (this.music && this.musicId === id) return Promise.resolve(true)
+    if ((this.music && this.musicId === id) || (this.midiMusic?.id === id && this.midiMusic.isPlaying)) {
+      return Promise.resolve(true)
+    }
 
     const memory = this.musicMemories.get(mapId)
     const restored =
@@ -387,6 +399,13 @@ export class AudioManager {
     const desired = this.desiredMusic
     if (!desired) return Promise.resolve(true)
     const expected = (Date.now() - desired.startedAt) / 1000
+    const desiredAsset = this.assets.get(desired.id)
+    if (desiredAsset?.source.type === 'midi') {
+      if (this.midiMusic?.id === desired.id) return this.midiMusic.resume()
+      const started = this.startMidiMusic(desired.id, desired.startAt)
+      void this.midiMusic?.resume()
+      return started
+    }
     if (this.music && this.musicId === desired.id) {
       if (!this.music.paused) {
         // Une piste peut avoir démarré à 0 avant que le seek ne soit appliqué.
@@ -406,6 +425,13 @@ export class AudioManager {
   /** État sérialisable de la musique courante, pour un refresh. */
   getMusicState(): MusicState | null {
     if (!this.activeMapId) return null
+    if (this.midiMusic?.id && this.musicId === this.midiMusic.id) {
+      return {
+        mapId: this.activeMapId,
+        assetId: this.musicId,
+        startedAt: this.musicStartedAt,
+      }
+    }
     if (this.music && this.musicId) {
       return {
         mapId: this.activeMapId,
@@ -437,7 +463,7 @@ export class AudioManager {
 
   /** Joue une variante aléatoire de la famille de pas (`dirt`, `stone`, etc.). */
   playStep(family: string, weight = 1): void {
-    const prefix = `step${family}-`
+    const prefix = `step${family}_`
     const candidates = [...this.assets.values()].filter(
       (asset) => asset.kind === 'sound' && asset.id.startsWith(prefix),
     )
@@ -618,7 +644,10 @@ export class AudioManager {
   stop(id?: string, options: AudioStopOptions = {}): void {
     const fadeOut = Math.max(0, options.fadeOut ?? 0)
     if (!id || id === this.musicId) {
-      if (id && fadeOut > 0 && this.music && this.musicId === id) {
+      if (id && fadeOut > 0 && this.midiMusic?.id === id) {
+        this.midiMusic.stop(fadeOut)
+        this.musicId = ''
+      } else if (id && fadeOut > 0 && this.music && this.musicId === id) {
         const audio = this.music
         const targetId = id
         this.tweenAudio(audio, 0, fadeOut, () => {
@@ -681,6 +710,8 @@ export class AudioManager {
     this.activeMapId = ''
     this.stopAll()
     this.clearMusicSeek()
+    this.midiMusic?.destroy()
+    this.midiMusic = null
     if (this.music) {
       this.music.pause()
       this.music.removeAttribute('src')
@@ -701,10 +732,18 @@ export class AudioManager {
   ): Promise<boolean> {
     if (this.destroyed) return Promise.resolve(true)
     const asset = this.assets.get(id)
-    if (!asset || asset.kind !== 'music' || asset.source.type !== 'file') {
+    if (
+      !asset ||
+      asset.kind !== 'music' ||
+      (asset.source.type !== 'file' && asset.source.type !== 'midi')
+    ) {
       console.warn(`[audio] musique inconnue : ${id}`)
       return Promise.resolve(true)
     }
+    if (asset.source.type === 'midi') {
+      return this.startMidiMusic(id, startAt, volumeOverride, fadeIn)
+    }
+    this.midiMusic?.stop()
     const audio = this.music ?? new Audio()
     this.music = audio
     this.clearMusicSeek()
@@ -739,6 +778,37 @@ export class AudioManager {
       }
     }
     return this.playMusic(audio, id)
+  }
+
+  private startMidiMusic(
+    id: string,
+    startAt = 0,
+    volumeOverride = this.musicOverride,
+    fadeIn = 0,
+  ): Promise<boolean> {
+    const asset = this.assets.get(id)
+    if (!asset || asset.kind !== 'music' || asset.source.type !== 'midi') {
+      console.warn(`[audio] musique inconnue : ${id}`)
+      return Promise.resolve(false)
+    }
+    this.clearMusicSeek()
+    if (this.music) {
+      this.clearTween(this.music)
+      this.music.pause()
+      this.music.removeAttribute('src')
+      this.music.load?.()
+      this.music = null
+    }
+    const midi = (this.midiMusic ??= new MidiMusicPlayback())
+    this.musicId = id
+    this.musicStartedAt = Date.now() - startAt * 1000
+    return midi.start(asset, {
+      gain: this.gain('music', id, volumeOverride),
+      loop: asset.loop,
+      fadeIn,
+      startAt,
+      url: gameAudioUrl(this.gameId, asset),
+    })
   }
 
   /** Starts the track and reports whether the browser accepted playback. */
@@ -803,7 +873,16 @@ export class AudioManager {
   }
 
   private rememberCurrentMusic(): void {
-    if (!this.activeMapId || !this.music || !this.musicId) return
+    if (!this.activeMapId || !this.musicId) return
+    if (this.midiMusic?.id === this.musicId) {
+      this.musicMemories.set(this.activeMapId, {
+        id: this.musicId,
+        position: this.midiMusic.positionSeconds,
+        startedAt: this.musicStartedAt,
+      })
+      return
+    }
+    if (!this.music) return
     this.musicMemories.set(this.activeMapId, {
       id: this.musicId,
       position: this.music.currentTime,
@@ -815,6 +894,7 @@ export class AudioManager {
   private stopMusic(reset = true): void {
     this.clearMusicSeek()
     this.musicOverride = undefined
+    this.midiMusic?.stop()
     if (this.music) {
       this.clearTween(this.music)
       this.music.pause()

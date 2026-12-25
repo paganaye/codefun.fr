@@ -1,0 +1,38 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-audio@1",
+    "id": "jump",
+    "name": "Jump",
+    "kind": "sound",
+    "source": {
+      "type": "zzfx",
+      "params": [
+        0.7,
+        0.01,
+        300,
+        0.002,
+        0.03,
+        0.12,
+        5,
+        1,
+        500,
+        0,
+        0,
+        0,
+        0,
+        0.02,
+        0,
+        0,
+        0,
+        0.7,
+        0.03,
+        0,
+        0
+      ]
+    },
+    "volume": 0.7,
+    "loop": false,
+    "license": "ZzFX"
+  }
+}

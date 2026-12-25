@@ -6,10 +6,11 @@ import { nextItemId, type ItemDef, type ItemFile, type ItemStack } from '@/game/
 import { defaultCustomVarsFor } from '@/game/customVars'
 import { parseIconRef, type IconAsset } from '@/game/iconRef'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
-import TileThumb from '@/components/TileThumb.vue'
+import UsageThumb from '@/components/UsageThumb.vue'
 import ListFilter from '@/components/ListFilter.vue'
 import ListEntry from '@/components/ListEntry.vue'
 import { editorIconPixels } from '@/composables/useEditorPreferences'
+import { useQueryFilters } from '@/composables/useQueryFilters'
 
 const props = defineProps<{
   gameId?: string
@@ -42,8 +43,10 @@ const inventoryDraft = ref('0')
 const inventorySaving = ref(false)
 const inventoryError = ref('')
 const inventoryInput = ref<HTMLInputElement | null>(null)
-const itemSearch = ref('')
-const itemCategory = ref('all')
+const {
+  q: itemSearch,
+  category: itemCategory,
+} = useQueryFilters('items', { q: '', category: 'all' })
 const selectedItemId = ref<string | null>(null)
 const listIconSize = computed(() => Math.round(editorIconPixels.value * 1.5))
 
@@ -257,7 +260,7 @@ onMounted(async () => {
           @delete="deleteTarget = item"
         >
           <template #icon>
-            <TileThumb
+            <UsageThumb
               v-if="iconAssetFor(item)"
               :url="iconAssetFor(item)!.url"
               :w="iconAssetFor(item)!.w"
@@ -266,6 +269,7 @@ onMounted(async () => {
               :variants="iconAssetFor(item)!.variants"
               :variant="iconVariantFor(item)"
               :size="listIconSize"
+              :ops="iconAssetFor(item)!.ops ?? []"
             />
             <span v-else>?</span>
           </template>
@@ -337,10 +341,10 @@ onMounted(async () => {
 
     <ConfirmDialog
       :open="Boolean(deleteTarget)"
-      title="Supprimer l'objet ?"
-      :message="deleteTarget ? `L'objet « ${deleteTarget.name || deleteTarget.id} » sera supprimé définitivement.` : ''"
-      confirm-label="Supprimer"
-      cancel-label="Annuler"
+      title="Delete item?"
+      :message="deleteTarget ? `The item “${deleteTarget.name || deleteTarget.id}” will be permanently deleted.` : ''"
+      confirm-label="Delete"
+      cancel-label="Cancel"
       danger
       @confirm="confirmDelete"
       @cancel="deleteTarget = null"

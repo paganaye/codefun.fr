@@ -1,38 +1,41 @@
 {
-  "revision": 3,
+  "revision": 5,
   "binary": true,
   "content": {
-    "format": "codefun-tile@1",
-    "id": "sackk_01",
+    "format": "codefun-tile@2",
+    "id": "sack_01",
     "name": "Sack Pile",
     "source": {
       "file": "pipoya/tiles/[P]Heaps-2.png",
       "position": "case 0,2"
     },
-    "kind": "decor",
     "footprint": [
       1,
       1
     ],
-    "collision": {
-      "x1": 0,
-      "y1": 0,
-      "x2": 32,
-      "y2": 32
-    },
     "w": 32,
     "h": 64,
     "anim": 1,
     "variants": 5,
-    "role": "fence-deco",
-    "orientation": "vertical",
-    "tileCenter": {
-      "x": 16,
-      "y": 16
-    },
-    "mapUsages": [
+    "usages": [
       {
-        "type": "decor"
+        "id": "sack_01",
+        "name": "Sack Pile",
+        "role": "fence-deco",
+        "decor": {
+          "id": "sack_01",
+          "orientation": "vertical",
+          "tileCenter": {
+            "x": 16,
+            "y": 16
+          },
+          "collision": {
+            "x1": 0,
+            "y1": 0,
+            "x2": 32,
+            "y2": 32
+          }
+        }
       }
     ],
     "colors": {

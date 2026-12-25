@@ -88,7 +88,7 @@ export function attachRealtime(server, playerStore = null, saveStore = null) {
   let nextPlayerNumber = 1
 
   function sendSystem(socket, text) {
-    socket.emit('chat-message', { id: 'system', name: 'Système', kind: 'system', text })
+    socket.emit('chat-message', { id: 'system', name: 'System', kind: 'system', text })
   }
 
   function onlineNames() {
@@ -111,22 +111,22 @@ export function attachRealtime(server, playerStore = null, saveStore = null) {
     if (command === 'help') {
       sendSystem(
         socket,
-        'Commandes : /help, /who, /me <action>, /msg <joueur> <message>, /clear',
+        'Commands: /help, /who, /me <action>, /msg <player> <message>, /clear',
       )
       return
     }
     if (command === 'clear') {
-      sendSystem(socket, 'Historique effacé côté client.')
+      sendSystem(socket, 'History cleared on the client.')
       return
     }
     if (command === 'who') {
       const online = onlineNames()
-      sendSystem(socket, `${online.length} joueur(s) en ligne : ${online.join(', ')}`)
+      sendSystem(socket, `${online.length} player(s) online: ${online.join(', ')}`)
       return
     }
     if (command === 'me') {
       if (!rest) {
-        sendSystem(socket, 'Usage : /me <action>')
+        sendSystem(socket, 'Usage: /me <action>')
         return
       }
       networkLog('server->all chat-message', { from: clientId, kind: 'me' })
@@ -138,7 +138,7 @@ export function attachRealtime(server, playerStore = null, saveStore = null) {
       const targetName = space < 0 ? rest : rest.slice(0, space)
       const message = space < 0 ? '' : rest.slice(space + 1).trim()
       if (!targetName || !message) {
-        sendSystem(socket, 'Usage : /msg <joueur> <message>')
+        sendSystem(socket, 'Usage: /msg <player> <message>')
         return
       }
       const target = [...io.sockets.sockets.values()].find(
@@ -148,7 +148,7 @@ export function attachRealtime(server, playerStore = null, saveStore = null) {
           item.data.name.toLowerCase() === targetName.toLowerCase(),
       )
       if (!target) {
-        sendSystem(socket, `Joueur introuvable : ${targetName}`)
+        sendSystem(socket, `Player not found: ${targetName}`)
         return
       }
       const payload = { id: clientId, name, kind: 'private', text: message }
@@ -157,7 +157,7 @@ export function attachRealtime(server, playerStore = null, saveStore = null) {
       if (target.id !== socket.id) socket.emit('chat-message', payload)
       return
     }
-    sendSystem(socket, `Commande inconnue : /${command || '?'}`)
+    sendSystem(socket, `Unknown command: /${command || '?'}`)
   }
 
   io.on('connection', async (socket) => {
@@ -205,7 +205,7 @@ export function attachRealtime(server, playerStore = null, saveStore = null) {
 
     let name = names.get(clientId)
     if (!name) {
-      name = player?.name || `Joueur ${nextPlayerNumber++}`
+      name = player?.name || `Player ${nextPlayerNumber++}`
       names.set(clientId, name)
     }
     socket.data.name = name

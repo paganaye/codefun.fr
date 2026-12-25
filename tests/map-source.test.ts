@@ -25,12 +25,12 @@ describe('source de carte', () => {
 
   it('refuse le code à la racine', () => {
     const result = parseMapSource('message("bonjour")', 10, 10)
-    expect(result.error).toContain('Code à la racine interdit')
+    expect(result.error).toContain('root code not allowed')
   })
 
   it('refuse let et une affectation nue à la racine', () => {
-    expect(parseMapSource('let xx = 10', 10, 10).error).toContain('Code à la racine interdit')
-    expect(parseMapSource('xx = 10', 10, 10).error).toContain('Code à la racine interdit')
+    expect(parseMapSource('let xx = 10', 10, 10).error).toContain('root code not allowed')
+    expect(parseMapSource('xx = 10', 10, 10).error).toContain('root code not allowed')
   })
 })
 
@@ -43,7 +43,7 @@ describe('mapvars', () => {
 
   it('refuse une valeur calculée', () => {
     const result = parseMapSource('var xx = 10 + 5', 10, 10)
-    expect(result.error).toContain('valeur de carte invalide')
+    expect(result.error).toContain('invalid map value')
   })
 
   it('accepte les collisions locales', () => {
@@ -62,12 +62,12 @@ describe('mapvars', () => {
       game: { xx: 1 },
       user: {},
     })
-    expect(result.error).toContain('Ligne 1')
-    expect(result.error).toContain('existe déjà dans game')
+    expect(result.error).toContain('Line 1')
+    expect(result.error).toContain('already exists in game')
   })
 
   it('donne la ligne des erreurs de déclaration', () => {
     const result = parseMapSource('var ok = 1\nvar ok = 2', 10, 10)
-    expect(result.error).toContain('Ligne 2')
+    expect(result.error).toContain('Line 2')
   })
 })

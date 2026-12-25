@@ -1,6 +1,12 @@
 import { isDeepStrictEqual } from 'node:util'
 
 import { isValidIconRef, isValidId } from '../shared/ids.mjs'
+import {
+  ASSET_CATALOG_FORMAT,
+  isFilterOp,
+  isImageColors,
+  isTileMeta,
+} from '../shared/tileMeta.ts'
 import { extractCharLayerColors } from './charLayerColors.mjs'
 import { extractImageColors } from './imageColors.mjs'
 
@@ -45,22 +51,22 @@ function isJsonValue(value) {
  * - as is the local alias used in scripts
  * The order of the array is the fallback order.
  */
-function readLibraryRefs(value, owner = 'jeu') {
+function readLibraryRefs(value, owner = 'game') {
   if (value === undefined) return []
-  assert(Array.isArray(value), `${owner} : libraries doit être un tableau`)
+  assert(Array.isArray(value), `${owner}: libraries must be an array`)
   const names = new Set()
   const aliases = new Set()
   return value.map((entry, index) => {
     const where = `${owner} : libraries[${index}]`
-    assert(entry && typeof entry === 'object' && !Array.isArray(entry), `${where} : objet { name, as } attendu`)
+    assert(entry && typeof entry === 'object' && !Array.isArray(entry), `${where}: object { name, as } expected`)
     const name = entry.name
     const rawAlias = typeof entry.as === 'string' ? entry.as.trim() : ''
     // Empty alias: the library is simply referenced by its own name.
     const alias = rawAlias || name
-    assert(isGameId(name), `${where}.name : identifiant de librairie invalide`)
-    assert(isValidId(alias), `${where}.as : alias invalide`)
-    assert(!names.has(name), `${where}.name : librairie importée deux fois`)
-    assert(!aliases.has(alias), `${where}.as : alias déjà utilisé`)
+    assert(isGameId(name), `${where}.name: invalid library id`)
+    assert(isValidId(alias), `${where}.as: invalid alias`)
+    assert(!names.has(name), `${where}.name: library imported twice`)
+    assert(!aliases.has(alias), `${where}.as: alias already in use`)
     names.add(name)
     aliases.add(alias)
     return { name, as: alias }
@@ -106,45 +112,45 @@ function defaultCustomVars() {
 /** Editor-only declaration list for custom data fields, grouped by target type. */
 function readCustomVars(value) {
   if (value === undefined) return undefined
-  assert(value && typeof value === 'object' && !Array.isArray(value), 'jeu : customVars doit être un objet')
+  assert(value && typeof value === 'object' && !Array.isArray(value), 'game: customVars must be an object')
   const clean = {}
   for (const [target, entries] of Object.entries(value)) {
-    assert(CUSTOM_VAR_TARGETS.has(target), `jeu : customVars cible inconnue « ${target} »`)
-    assert(Array.isArray(entries), `jeu : customVars.${target} doit être un tableau`)
+    assert(CUSTOM_VAR_TARGETS.has(target), `game: unknown customVars target "${target}"`)
+    assert(Array.isArray(entries), `game: customVars.${target} must be an array`)
     const names = new Set()
     const declarations = []
     entries.forEach((entry, index) => {
-      const where = `jeu : customVars.${target}[${index}]`
-      assert(entry && typeof entry === 'object' && !Array.isArray(entry), `${where} : objet attendu`)
+      const where = `game: customVars.${target}[${index}]`
+      assert(entry && typeof entry === 'object' && !Array.isArray(entry), `${where}: object expected`)
       const name = typeof entry.name === 'string' ? entry.name.trim() : ''
-      assert(CUSTOM_VAR_NAME.test(name), `${where}.name : nom invalide`)
-      assert(!names.has(name), `${where}.name : variable déclarée deux fois « ${name} »`)
+      assert(CUSTOM_VAR_NAME.test(name), `${where}.name: invalid name`)
+      assert(!names.has(name), `${where}.name: variable declared twice "${name}"`)
       names.add(name)
-      assert(typeof entry.type === 'string' && CUSTOM_VAR_TYPES.has(entry.type), `${where}.type : type invalide`)
+      assert(typeof entry.type === 'string' && CUSTOM_VAR_TYPES.has(entry.type), `${where}.type: invalid type`)
       if (entry.multiple !== undefined) {
-        assert(typeof entry.multiple === 'boolean', `${where}.multiple : booléen attendu`)
+        assert(typeof entry.multiple === 'boolean', `${where}.multiple: boolean expected`)
       }
       if (entry.mandatory !== undefined) {
-        assert(typeof entry.mandatory === 'boolean', `${where}.mandatory : booléen attendu`)
+        assert(typeof entry.mandatory === 'boolean', `${where}.mandatory: boolean expected`)
       }
       let choices
       if (entry.type === 'choice') {
-        assert(Array.isArray(entry.choices), `${where}.choices : liste attendue`)
+        assert(Array.isArray(entry.choices), `${where}.choices: array expected`)
         const seenChoices = new Set()
         choices = entry.choices.map((choice, choiceIndex) => {
-          assert(typeof choice === 'string', `${where}.choices[${choiceIndex}] : chaîne attendue`)
+          assert(typeof choice === 'string', `${where}.choices[${choiceIndex}]: string expected`)
           const value = choice.trim()
-          assert(value.length >= 1 && value.length <= 80, `${where}.choices[${choiceIndex}] : choix invalide`)
-          assert(!seenChoices.has(value), `${where}.choices[${choiceIndex}] : choix déclaré deux fois`)
+          assert(value.length >= 1 && value.length <= 80, `${where}.choices[${choiceIndex}]: invalid choice`)
+          assert(!seenChoices.has(value), `${where}.choices[${choiceIndex}]: choice declared twice`)
           seenChoices.add(value)
           return value
         })
       }
       let condition
       if (entry.condition !== undefined) {
-        assert(typeof entry.condition === 'string', `${where}.condition : chaîne attendue`)
+        assert(typeof entry.condition === 'string', `${where}.condition: string expected`)
         condition = entry.condition.trim()
-        if (condition) assert(CUSTOM_VAR_NAME.test(condition), `${where}.condition : nom de champ invalide`)
+        if (condition) assert(CUSTOM_VAR_NAME.test(condition), `${where}.condition: invalid field name`)
       }
       declarations.push({
         name,
@@ -167,88 +173,88 @@ function readCustomVars(value) {
  * carte, et la taille du corps est plafonnée par l'API.
  */
 function validateMapFile(input) {
-  assert(input && typeof input === 'object' && !Array.isArray(input), 'carte : objet attendu')
-  assert(input.format === 'codefun-map@5', 'carte : format codefun-map@5 attendu')
+  assert(input && typeof input === 'object' && !Array.isArray(input), 'map: object expected')
+  assert(input.format === 'codefun-map@5', 'map: format codefun-map@5 expected')
 
   const game = input.game
-  assert(isGameId(game), 'carte : identifiant de jeu invalide')
+  assert(isGameId(game), 'map: invalid game id')
 
   const id = input.id
-  assert(isValidId(id), 'carte : identifiant invalide')
+  assert(isValidId(id), 'map: invalid id')
 
   const name = typeof input.name === 'string' ? input.name.trim() : ''
-  assert(name.length >= 1 && name.length <= MAX_NAME, `carte : nom de 1 à ${MAX_NAME} caractères`)
+  assert(name.length >= 1 && name.length <= MAX_NAME, `map: name must be 1 to ${MAX_NAME} characters`)
   if (input.music !== undefined) {
     assert(
       typeof input.music === 'string' && isValidId(input.music),
-      'carte : identifiant de musique invalide',
+      'map: invalid music id',
     )
   }
   if (input.category !== undefined) {
-    assert(typeof input.category === 'string' && input.category.trim().length <= 32, 'carte : catégorie invalide')
+    assert(typeof input.category === 'string' && input.category.trim().length <= 32, 'map: invalid category')
   }
   if (input.tags !== undefined) {
-    assert(Array.isArray(input.tags) && input.tags.every((tag) => typeof tag === 'string'), 'carte : tags invalides')
+    assert(Array.isArray(input.tags) && input.tags.every((tag) => typeof tag === 'string'), 'map: invalid tags')
   }
   if (input.custom !== undefined) {
-    assert(input.custom && typeof input.custom === 'object' && !Array.isArray(input.custom) && isJsonValue(input.custom), 'carte : custom invalide')
+    assert(input.custom && typeof input.custom === 'object' && !Array.isArray(input.custom) && isJsonValue(input.custom), 'map: invalid custom')
   }
 
   const size = input.size
-  assert(size && typeof size === 'object', 'carte : size manquant')
+  assert(size && typeof size === 'object', 'map: size missing')
   assert(
     isInteger(size.x) && isInteger(size.y) && size.x >= 1 && size.y >= 1,
-    'carte : dimensions entières attendues',
+    'map: integer dimensions expected',
   )
   assert(
     size.x <= MAX_SIDE && size.y <= MAX_SIDE,
-    `carte : dimensions maximales ${MAX_SIDE}×${MAX_SIDE}`,
+    `map: maximum dimensions ${MAX_SIDE}×${MAX_SIDE}`,
   )
 
   const spawn = input.spawn
-  assert(spawn && typeof spawn === 'object', 'carte : spawn manquant')
+  assert(spawn && typeof spawn === 'object', 'map: spawn missing')
   assert(
     isInteger(spawn.x) && isInteger(spawn.y) && spawn.x >= 0 && spawn.y >= 0,
-    'carte : spawn invalide',
+    'map: invalid spawn',
   )
-  assert(spawn.x < size.x && spawn.y < size.y, 'carte : spawn hors de la carte')
-  assert(isInteger(spawn.floor), 'carte : spawn.floor doit être un entier')
+  assert(spawn.x < size.x && spawn.y < size.y, 'map: spawn outside the map')
+  assert(isInteger(spawn.floor), 'map: spawn.floor must be an integer')
 
   assert(
     input.cells && typeof input.cells === 'object' && !Array.isArray(input.cells),
-    'carte : cells doit être un objet',
+    'map: cells must be an object',
   )
   const cells = {}
   for (const [key, cell] of Object.entries(input.cells)) {
     const match = /^(\d+),(\d+),(-?\d+)$/.exec(key)
-    assert(match, `carte : case avec une clé invalide « ${key} »`)
+    assert(match, `map: cell with invalid key "${key}"`)
     const x = Number(match[1])
     const y = Number(match[2])
     const floor = Number(match[3])
-    assert(x >= 0 && x < size.x && y >= 0 && y < size.y, `carte : case hors carte « ${key} »`)
-    assert(cell && typeof cell === 'object' && !Array.isArray(cell), `carte : case invalide « ${key} »`)
+    assert(x >= 0 && x < size.x && y >= 0 && y < size.y, `map: cell outside the map "${key}"`)
+    assert(cell && typeof cell === 'object' && !Array.isArray(cell), `map: invalid cell "${key}"`)
     if (cell.scripts !== undefined) {
       assert(
         cell.scripts && typeof cell.scripts === 'object' && !Array.isArray(cell.scripts),
-        `carte : scripts invalides « ${key} »`,
+        `map: invalid scripts "${key}"`,
       )
       for (const trigger of ['walk', 'interact']) {
         const lines = cell.scripts[trigger]
         if (lines === undefined) continue
         assert(
           Array.isArray(lines) && lines.every((line) => typeof line === 'string'),
-          `carte : scripts.${trigger} doit être un tableau de lignes « ${key} »`,
+          `map: scripts.${trigger} must be an array of lines "${key}"`,
         )
       }
     }
     if (cell.category !== undefined) {
-      assert(typeof cell.category === 'string' && cell.category.trim().length <= 32, `carte : catégorie de case invalide « ${key} »`)
+      assert(typeof cell.category === 'string' && cell.category.trim().length <= 32, `map: invalid cell category "${key}"`)
     }
     if (cell.tags !== undefined) {
-      assert(Array.isArray(cell.tags) && cell.tags.every((tag) => typeof tag === 'string'), `carte : tags de case invalides « ${key} »`)
+      assert(Array.isArray(cell.tags) && cell.tags.every((tag) => typeof tag === 'string'), `map: invalid cell tags "${key}"`)
     }
     if (cell.custom !== undefined) {
-      assert(cell.custom && typeof cell.custom === 'object' && !Array.isArray(cell.custom) && isJsonValue(cell.custom), `carte : custom de case invalide « ${key} »`)
+      assert(cell.custom && typeof cell.custom === 'object' && !Array.isArray(cell.custom) && isJsonValue(cell.custom), `map: invalid cell custom "${key}"`)
     }
     cells[`${x},${y},${floor}`] = cell
   }
@@ -256,25 +262,25 @@ function validateMapFile(input) {
   if (input.mapvars !== undefined) {
     assert(
       input.mapvars && typeof input.mapvars === 'object' && !Array.isArray(input.mapvars),
-      'carte : mapvars doit être un objet',
+      'map: mapvars must be an object',
     )
     for (const [name, value] of Object.entries(input.mapvars)) {
-      assert(/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name), `carte : nom de mapvar invalide « ${name} »`)
-      assert(isJsonValue(value), `carte : mapvar « ${name} » doit être une valeur JSON`)
+      assert(/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name), `map: invalid mapvar name "${name}"`)
+      assert(isJsonValue(value), `map: mapvar "${name}" must be a JSON value`)
     }
   }
 
   if (input.script !== undefined) {
     assert(
       Array.isArray(input.script) && input.script.every((line) => typeof line === 'string'),
-      'carte : script doit être un tableau de lignes',
+      'map: script must be an array of lines',
     )
   }
 
   if (input.tile_aliases !== undefined) {
     assert(
       input.tile_aliases && typeof input.tile_aliases === 'object' && !Array.isArray(input.tile_aliases),
-      'carte : tile_aliases invalide',
+      'map: invalid tile_aliases',
     )
   }
 
@@ -293,7 +299,7 @@ function validateMapFile(input) {
 }
 
 export function validateMap(input) {
-  assert(input && typeof input === 'object' && !Array.isArray(input), 'carte : objet attendu')
+  assert(input && typeof input === 'object' && !Array.isArray(input), 'map: object expected')
   return validateMapFile(input)
 }
 
@@ -306,16 +312,16 @@ const MAX_NPC_DIALOGUE = 20000
 /** Position initiale d'un PNJ, facultative. */
 function validateNpcPosition(position) {
   if (position === undefined || position === null) return undefined
-  assert(position && typeof position === 'object', 'PNJ : position invalide')
+  assert(position && typeof position === 'object', 'NPC: invalid position')
   const { x, y, z, map } = position
   assert(
     isInteger(x) && isInteger(y) && isInteger(z) && x >= 0 && y >= 0,
-    'PNJ : position entière attendue',
+    'NPC: integer position expected',
   )
   if (map !== undefined) {
     assert(
       typeof map === 'string' && isValidId(map),
-      'PNJ : carte invalide',
+      'NPC: invalid map',
     )
   }
   return { x, y, z, ...(map ? { map } : {}) }
@@ -323,18 +329,18 @@ function validateNpcPosition(position) {
 
 /** Apparence : set de personnages + un fichier par catégorie. */
 function validateNpcAppearance(appearance) {
-  assert(appearance && typeof appearance === 'object', 'PNJ : apparence manquante')
-  assert(typeof appearance.set === 'string', 'PNJ : set invalide')
+  assert(appearance && typeof appearance === 'object', 'NPC: missing appearance')
+  assert(typeof appearance.set === 'string', 'NPC: invalid set')
   assert(
     appearance.set === '' || CHAR_SET.test(appearance.set),
-    'PNJ : set invalide',
+    'NPC: invalid set',
   )
   const layers = appearance.layers
-  assert(layers && typeof layers === 'object' && !Array.isArray(layers), 'PNJ : couches invalides')
+  assert(layers && typeof layers === 'object' && !Array.isArray(layers), 'NPC: invalid layers')
   const clean = {}
   for (const [folder, file] of Object.entries(layers)) {
-    assert(CHAR_LAYER.test(folder), `PNJ : catégorie invalide « ${folder} »`)
-    assert(typeof file === 'string' && CHAR_FILE.test(file), `PNJ : fichier invalide « ${file} »`)
+    assert(CHAR_LAYER.test(folder), `NPC: invalid category "${folder}"`)
+    assert(typeof file === 'string' && CHAR_FILE.test(file), `NPC: invalid file "${file}"`)
     clean[folder] = file
   }
   return { set: appearance.set, layers: clean }
@@ -346,14 +352,14 @@ function validateNpcAppearance(appearance) {
  * appartiennent aux cases de la map.
  */
 export function validateNpcEntry(entry) {
-  assert(entry && typeof entry === 'object' && !Array.isArray(entry), 'PNJ : entrée invalide')
-  assert(isValidId(entry.id), 'PNJ : identifiant invalide')
+  assert(entry && typeof entry === 'object' && !Array.isArray(entry), 'NPC: invalid entry')
+  assert(isValidId(entry.id), 'NPC: invalid id')
 
   const name = typeof entry.name === 'string' ? entry.name.trim() : ''
-  assert(name.length <= MAX_NPC_NAME, `PNJ : nom de ${MAX_NPC_NAME} caractères maximum`)
+  assert(name.length <= MAX_NPC_NAME, `NPC: name must be at most ${MAX_NPC_NAME} characters`)
   const kind = entry.kind
-  assert(kind === 'char' || kind === 'npc', 'PNJ : kind doit être « char » ou « npc »')
-  assert(entry.colors === undefined || isImageColors(entry.colors), 'PNJ : couleurs invalides')
+  assert(kind === 'char' || kind === 'npc', 'NPC: kind must be "char" or "npc"')
+  assert(entry.colors === undefined || isImageColors(entry.colors), 'NPC: invalid colors')
 
   const clean = {
     id: entry.id,
@@ -383,7 +389,7 @@ export function validateNpcEntry(entry) {
   if (clean.custom !== undefined) {
     assert(
       clean.custom && typeof clean.custom === 'object' && !Array.isArray(clean.custom) && isJsonValue(clean.custom),
-      'PNJ : custom invalide',
+      'NPC: invalid custom',
     )
   }
   return clean
@@ -391,11 +397,11 @@ export function validateNpcEntry(entry) {
 
 /** Un fichier `npcs/<id>.json` : `{ format: 'codefun-npc@1', ...npc }`. */
 export function validateNpcFile(input, expectedId) {
-  assert(input && typeof input === 'object' && !Array.isArray(input), 'PNJ : objet attendu')
-  assert(input.format === 'codefun-npc@1', 'PNJ : format codefun-npc@1 attendu')
+  assert(input && typeof input === 'object' && !Array.isArray(input), 'NPC: object expected')
+  assert(input.format === 'codefun-npc@1', 'NPC: format codefun-npc@1 expected')
   const npc = validateNpcEntry(input)
   if (expectedId !== undefined) {
-    assert(npc.id === expectedId, `PNJ : identifiant « ${expectedId} » attendu`)
+    assert(npc.id === expectedId, `NPC: expected id "${expectedId}"`)
   }
   return { format: 'codefun-npc@1', ...npc }
 }
@@ -407,13 +413,13 @@ const MAX_ITEM_DESC = 4000
 
 /** Objet (`items/<id>.json`). */
 export function validateItemEntry(entry) {
-  assert(entry && typeof entry === 'object' && !Array.isArray(entry), 'objet : entrée invalide')
-  assert(isValidId(entry.id), 'objet : identifiant invalide')
+  assert(entry && typeof entry === 'object' && !Array.isArray(entry), 'item: invalid entry')
+  assert(isValidId(entry.id), 'item: invalid id')
 
   const name = typeof entry.name === 'string' ? entry.name.trim() : ''
-  assert(name.length >= 1 && name.length <= MAX_ITEM_NAME, `objet : nom de 1 à ${MAX_ITEM_NAME} caractères`)
+  assert(name.length >= 1 && name.length <= MAX_ITEM_NAME, `item: name must be 1 to ${MAX_ITEM_NAME} characters`)
   const desc = typeof entry.desc === 'string' ? entry.desc : ''
-  assert(desc.length <= MAX_ITEM_DESC, `objet : description de ${MAX_ITEM_DESC} caractères maximum`)
+  assert(desc.length <= MAX_ITEM_DESC, `item: description must be at most ${MAX_ITEM_DESC} characters`)
 
   const clean = {
     id: entry.id,
@@ -433,10 +439,10 @@ export function validateItemEntry(entry) {
   }
 
   if (clean.icon !== undefined) {
-    assert(typeof clean.icon === 'string' && isValidIconRef(clean.icon), 'objet : icône invalide')
+    assert(typeof clean.icon === 'string' && isValidIconRef(clean.icon), 'item: invalid icon')
   }
   if (clean.category !== undefined) {
-    assert(typeof clean.category === 'string' && clean.category.trim().length >= 1 && clean.category.trim().length <= 32, 'objet : catégorie invalide')
+    assert(typeof clean.category === 'string' && clean.category.trim().length >= 1 && clean.category.trim().length <= 32, 'item: invalid category')
     clean.category = clean.category.trim()
   }
   if (clean.custom !== undefined) {
@@ -445,35 +451,35 @@ export function validateItemEntry(entry) {
         typeof clean.custom === 'object' &&
         !Array.isArray(clean.custom) &&
         isJsonValue(clean.custom),
-      'objet : custom invalide',
+      'item: invalid custom',
     )
   }
   if (clean.tags !== undefined) {
-    assert(Array.isArray(clean.tags), 'objet : tags invalides')
+    assert(Array.isArray(clean.tags), 'item: invalid tags')
     clean.tags = clean.tags.map((tag) => {
-      assert(typeof tag === 'string' && tag.trim().length > 0 && tag.trim().length <= 32, 'objet : tag invalide')
+      assert(typeof tag === 'string' && tag.trim().length > 0 && tag.trim().length <= 32, 'item: invalid tag')
       return tag.trim()
     })
   }
   if (clean.price !== undefined) {
-    assert(typeof clean.price === 'number' && Number.isFinite(clean.price) && clean.price >= 0, 'objet : prix invalide')
+    assert(typeof clean.price === 'number' && Number.isFinite(clean.price) && clean.price >= 0, 'item: invalid price')
   }
   if (clean.sellPrice !== undefined) {
-    assert(typeof clean.sellPrice === 'number' && Number.isFinite(clean.sellPrice) && clean.sellPrice >= 0, 'objet : prix de vente invalide')
+    assert(typeof clean.sellPrice === 'number' && Number.isFinite(clean.sellPrice) && clean.sellPrice >= 0, 'item: invalid sell price')
   }
   if (clean.equipSlots !== undefined) {
-    assert(Array.isArray(clean.equipSlots), 'objet : slots invalides')
+    assert(Array.isArray(clean.equipSlots), 'item: invalid slots')
     clean.equipSlots = clean.equipSlots.map((slot) => {
-      assert(typeof slot === 'string' && EQUIP_SLOTS.has(slot), 'objet : slot invalide')
+      assert(typeof slot === 'string' && EQUIP_SLOTS.has(slot), 'item: invalid slot')
       return slot
     })
   }
   if (clean.use !== undefined) {
-    assert(clean.use && typeof clean.use === 'object' && !Array.isArray(clean.use), 'objet : utilisation invalide')
-    assert(clean.use.type === 'heal', 'objet : type d’utilisation invalide')
+    assert(clean.use && typeof clean.use === 'object' && !Array.isArray(clean.use), 'item: invalid use')
+    assert(clean.use.type === 'heal', 'item: invalid use type')
     for (const field of ['hp', 'mana']) {
       if (clean.use[field] === undefined) continue
-      assert(typeof clean.use[field] === 'number' && Number.isFinite(clean.use[field]) && clean.use[field] >= 0, `objet : ${field} invalide`)
+      assert(typeof clean.use[field] === 'number' && Number.isFinite(clean.use[field]) && clean.use[field] >= 0, `item: invalid ${field}`)
     }
   }
   return clean
@@ -481,11 +487,11 @@ export function validateItemEntry(entry) {
 
 /** Un fichier `items/<id>.json` : `{ format: 'codefun-item@1', ...item }`. */
 export function validateItemFile(input, expectedId) {
-  assert(input && typeof input === 'object' && !Array.isArray(input), 'objets : objet attendu')
-  assert(input.format === 'codefun-item@1', 'objets : format codefun-item@1 attendu')
+  assert(input && typeof input === 'object' && !Array.isArray(input), 'items: object expected')
+  assert(input.format === 'codefun-item@1', 'items: format codefun-item@1 expected')
   const item = validateItemEntry(input)
   if (expectedId !== undefined) {
-    assert(item.id === expectedId, `objet : identifiant « ${expectedId} » attendu`)
+    assert(item.id === expectedId, `item: expected id "${expectedId}"`)
   }
   return { format: 'codefun-item@1', ...item }
 }
@@ -527,7 +533,7 @@ export class GameStore {
   }
 
   gameRelative(id, ...parts) {
-    if (!isGameId(id)) throw new ValidationError('identifiant de jeu invalide')
+    if (!isGameId(id)) throw new ValidationError('invalid game id')
     return `games/${id}/${parts.join('/')}`
   }
 
@@ -538,11 +544,11 @@ export class GameStore {
       file.includes('\\') ||
       file.startsWith('/')
     ) {
-      throw new ValidationError('chemin de carte invalide')
+      throw new ValidationError('invalid map path')
     }
     const parts = file.split('/')
     if (parts.some((part) => !part || part === '.' || part === '..')) {
-      throw new ValidationError('chemin de carte invalide')
+      throw new ValidationError('invalid map path')
     }
     return this.gameRelative(id, ...parts)
   }
@@ -552,7 +558,7 @@ export class GameStore {
       return (await this.deltaStore.getJson(relative)).content
     } catch (error) {
       if (error.code === 'not_found') {
-        const missing = new Error(`fichier introuvable : ${relative}`)
+        const missing = new Error(`file not found: ${relative}`)
         missing.code = 'ENOENT'
         throw missing
       }
@@ -573,13 +579,13 @@ export class GameStore {
    * partagée n'apparaît qu'une fois dans la chaîne.
    */
   async gameChain(id) {
-    if (!isGameId(id)) throw new ValidationError('identifiant de jeu invalide')
+    if (!isGameId(id)) throw new ValidationError('invalid game id')
     const chain = []
     const seen = new Set()
     const visiting = new Set()
     const visit = async (gameId) => {
       if (visiting.has(gameId)) {
-        throw new ValidationError(`librairie : dépendance circulaire (${[...visiting, gameId].join(' -> ')})`)
+        throw new ValidationError(`library: circular dependency (${[...visiting, gameId].join(' -> ')})`)
       }
       if (seen.has(gameId)) return
       seen.add(gameId)
@@ -611,7 +617,7 @@ export class GameStore {
     const visiting = new Set()
     const visit = async (gameId, refsOverride = null) => {
       if (visiting.has(gameId)) {
-        throw new ValidationError(`librairie : dépendance circulaire (${[...visiting, gameId].join(' -> ')})`)
+        throw new ValidationError(`library: circular dependency (${[...visiting, gameId].join(' -> ')})`)
       }
       visiting.add(gameId)
       try {
@@ -624,7 +630,7 @@ export class GameStore {
           try {
             await this.readGame(ref.name)
           } catch (error) {
-            if (error.code === 'ENOENT') throw new ValidationError(`librairie introuvable : ${ref.name}`)
+            if (error.code === 'ENOENT') throw new ValidationError(`library not found: ${ref.name}`)
             throw error
           }
           await visit(ref.name)
@@ -639,16 +645,16 @@ export class GameStore {
   /** Crée un nouveau jeu avec une carte vide et une librairie de base. */
   async createGame(input, ownerUid = null) {
     const name = typeof input?.name === 'string' ? input.name.trim().slice(0, MAX_NAME) : ''
-    assert(name.length >= 1, 'jeu : nom requis')
+    assert(name.length >= 1, 'game: name required')
     const baseLibrary =
       typeof input?.baseLibrary === 'string' && input.baseLibrary.trim()
         ? input.baseLibrary.trim()
         : 'g1'
-    assert(isGameId(baseLibrary), 'jeu : librairie de base invalide')
+    assert(isGameId(baseLibrary), 'game: invalid base library')
     try {
       await this.readGame(baseLibrary)
     } catch (error) {
-      if (error.code === 'ENOENT') throw new ValidationError(`librairie de base introuvable : ${baseLibrary}`)
+      if (error.code === 'ENOENT') throw new ValidationError(`base library not found: ${baseLibrary}`)
       throw error
     }
 
@@ -686,16 +692,28 @@ export class GameStore {
       mapChanges: 'personal',
       defaultMap: map.id,
       libraries: [{ name: baseLibrary, as: baseLibrary }],
-      gamevars: {},
-      playervars: {},
+      gamevars: {
+        useLife: true,
+        useGold: true,
+        useMana: false,
+        useDiamonds: false,
+        useCombat: false,
+        useShop: false,
+      },
+      playervars: {
+        name: '',
+        life: 100,
+        mana: 100,
+        gold: 0,
+        diamonds: 0,
+        attack: 8,
+        magicAttack: 0,
+        defense: 0,
+      },
       customVars: defaultCustomVars(),
       gameConsts: {
-        useLife: true,
         lifeMax: 100,
-        useMana: true,
         manaMax: 100,
-        useGold: true,
-        useDiamonds: true,
       },
       script: [],
       nextMap: 2,
@@ -708,7 +726,7 @@ export class GameStore {
 
   /** Remplace la liste ordonnée des librairies importées par un jeu. */
   async saveLibraries(id, input) {
-    assert(Array.isArray(input), 'jeu : libraries doit être un tableau')
+    assert(Array.isArray(input), 'game: libraries must be an array')
     const refs = readLibraryRefs(input, id)
     await this.validateLibraryGraph(id, refs)
     const game = await this.readGame(id)
@@ -745,13 +763,13 @@ export class GameStore {
 
   normalizeAssetRelative(relative) {
     if (typeof relative !== 'string' || !relative || relative.includes('\0')) {
-      throw new ValidationError('chemin d’asset invalide')
+      throw new ValidationError('invalid asset path')
     }
     const normalized = relative.replace(/\\/g, '/')
-    if (normalized.startsWith('/')) throw new ValidationError('chemin d’asset invalide')
+    if (normalized.startsWith('/')) throw new ValidationError('invalid asset path')
     const segments = normalized.split('/')
     if (segments.some((segment) => !segment || segment === '.' || segment === '..')) {
-      throw new ValidationError('chemin d’asset invalide')
+      throw new ValidationError('invalid asset path')
     }
     return segments.join('/')
   }
@@ -1050,14 +1068,14 @@ export class GameStore {
   /** Lit le manifeste du jeu et retrouve l'entrée d'une carte. */
   async mapEntry(id, mapId) {
     if (!isValidId(mapId)) {
-      throw new ValidationError('carte : identifiant invalide')
+      throw new ValidationError('map: invalid id')
     }
     const game = await this.readGame(id)
     if (game.format !== 'codefun-game@1' || !Array.isArray(game.maps)) {
-      throw new ValidationError('jeu : manifeste codefun-game@1 attendu')
+      throw new ValidationError('game: expected codefun-game@1 manifest')
     }
     const entry = game.maps.find((item) => item?.id === mapId)
-    if (!entry) throw new ValidationError('carte introuvable')
+    if (!entry) throw new ValidationError('map not found')
     return { game, entry }
   }
 
@@ -1065,7 +1083,7 @@ export class GameStore {
     const { game, entry } = await this.mapEntry(id, mapId)
     const map = await this.readContent(this.mapRelative(id, entry.file))
     if (map.id !== mapId || map.game !== id) {
-      throw new ValidationError('carte : contenu incohérent avec le manifeste')
+      throw new ValidationError('map: content does not match manifest')
     }
     return { game, map }
   }
@@ -1073,7 +1091,7 @@ export class GameStore {
   async readGame(id) {
     const game = await this.readContent(this.gameRelative(id, 'game.json'))
     if (game.format !== 'codefun-game@1') {
-      throw new ValidationError('jeu : manifeste codefun-game@1 attendu')
+      throw new ValidationError('game: expected codefun-game@1 manifest')
     }
     if (game.libraries !== undefined) readLibraryRefs(game.libraries, id)
     if (game.customVars !== undefined) readCustomVars(game.customVars)
@@ -1094,12 +1112,12 @@ export class GameStore {
 
   /** Versions publiées d'un jeu, de la plus ancienne à la plus récente. */
   async listPublishedVersions(id) {
-    if (!isGameId(id)) throw new ValidationError('identifiant de jeu invalide')
+    if (!isGameId(id)) throw new ValidationError('invalid game id')
     return this.deltaStore.listSnapshots({ scope: `games/${id}` })
   }
 
   publicationRelative(id) {
-    if (!isGameId(id)) throw new ValidationError('identifiant de jeu invalide')
+    if (!isGameId(id)) throw new ValidationError('invalid game id')
     return `publication/${id}.json`
   }
 
@@ -1118,13 +1136,13 @@ export class GameStore {
    * publiées des bibliothèques utilisées.
    */
   async publish(id, options = {}) {
-    if (!isGameId(id)) throw new ValidationError('identifiant de jeu invalide')
+    if (!isGameId(id)) throw new ValidationError('invalid game id')
     const pegi = Number(options?.pegi)
     if (!Number.isInteger(pegi) || ![3, 7, 12, 16, 18].includes(pegi)) {
-      throw new ValidationError('PEGI invalide : 3, 7, 12, 16 ou 18 attendu')
+      throw new ValidationError('invalid PEGI: expected 3, 7, 12, 16 or 18')
     }
     const loaded = await this.get(id)
-    if (!loaded) throw new ValidationError('jeu introuvable')
+    if (!loaded) throw new ValidationError('game not found')
 
     const scope = `games/${id}`
     const publication = await this.getPublication(id)
@@ -1206,11 +1224,11 @@ export class GameStore {
 
   /** Retire le jeu des versions jouables par les autres joueurs. */
   async unpublish(id) {
-    if (!isGameId(id)) throw new ValidationError('identifiant de jeu invalide')
+    if (!isGameId(id)) throw new ValidationError('invalid game id')
     try {
       await this.readGame(id)
     } catch (error) {
-      if (error.code === 'ENOENT') throw new ValidationError('jeu introuvable')
+      if (error.code === 'ENOENT') throw new ValidationError('game not found')
       throw error
     }
     const previous = await this.getPublication(id)
@@ -1230,7 +1248,7 @@ export class GameStore {
 
   /** Vue de lecture d'une version publiée, avec ses bibliothèques épinglées. */
   async createPublishedView(id, version) {
-    if (!isGameId(id)) throw new ValidationError('identifiant de jeu invalide')
+    if (!isGameId(id)) throw new ValidationError('invalid game id')
     if (!Number.isInteger(version) || version < 1) return null
     const versions = new Map([[id, version]])
     const queue = [[id, version]]
@@ -1239,7 +1257,7 @@ export class GameStore {
       const manifest = await this.deltaStore.getSnapshot(`games/${worldId}`, worldVersion)
       if (!manifest) {
         if (worldId === id) return null
-        throw new ValidationError(`library ${worldId} v${worldVersion} introuvable`)
+        throw new ValidationError(`library ${worldId} v${worldVersion} not found`)
       }
       const metadata = manifest.metadata
       const worlds = metadata && typeof metadata === 'object' && !Array.isArray(metadata)
@@ -1264,27 +1282,27 @@ export class GameStore {
 
   /** Met à jour les réglages du jeu sans toucher aux cartes ni aux scripts. */
   async saveGame(id, input) {
-    assert(input && typeof input === 'object' && !Array.isArray(input), 'jeu : objet attendu')
+    assert(input && typeof input === 'object' && !Array.isArray(input), 'game: object expected')
     const game = await this.readGame(id)
     const name = input.name === undefined ? game.name : String(input.name).trim()
-    assert(name.length >= 1 && name.length <= MAX_NAME, `jeu : nom de 1 à ${MAX_NAME} caractères`)
+    assert(name.length >= 1 && name.length <= MAX_NAME, `game: name must be 1 to ${MAX_NAME} characters`)
     const description = input.description === undefined ? game.description : String(input.description).trim()
     assert(
       description === undefined || description.length <= MAX_DESCRIPTION,
-      `jeu : description de ${MAX_DESCRIPTION} caractères maximum`,
+      `game: description must be at most ${MAX_DESCRIPTION} characters`,
     )
     const author = input.author === undefined ? game.author : String(input.author).trim()
-    assert(author === undefined || author.length <= MAX_NAME, `jeu : auteur de ${MAX_NAME} caractères maximum`)
+    assert(author === undefined || author.length <= MAX_NAME, `game: author must be at most ${MAX_NAME} characters`)
     const visibility = input.visibility === undefined ? game.visibility : input.visibility
-    assert(visibility === 'public' || visibility === 'private', 'jeu : visibilité invalide')
+    assert(visibility === 'public' || visibility === 'private', 'game: invalid visibility')
     const mapChanges = input.mapChanges === undefined ? game.mapChanges : input.mapChanges
-    assert(mapChanges === 'personal' || mapChanges === 'shared', 'jeu : partage des cartes invalide')
+    assert(mapChanges === 'personal' || mapChanges === 'shared', 'game: invalid map sharing')
     const language = input.language === undefined ? game.language : String(input.language).trim()
-    assert(language === undefined || language.length <= 16, 'jeu : langue invalide')
+    assert(language === undefined || language.length <= 16, 'game: invalid language')
     const defaultMap = input.defaultMap === undefined ? game.defaultMap : input.defaultMap
     assert(
       Array.isArray(game.maps) && game.maps.some((entry) => entry?.id === defaultMap),
-      'jeu : carte par défaut invalide',
+      'game: invalid default map',
     )
     const customVars = input.customVars === undefined ? undefined : readCustomVars(input.customVars)
     const updated = {
@@ -1309,14 +1327,14 @@ export class GameStore {
   }
 
   async saveGameScript(id, input) {
-    assert(input && typeof input === 'object' && !Array.isArray(input), 'script jeu : objet attendu')
-    assert(Array.isArray(input.script) && input.script.every((line) => typeof line === 'string'), 'script jeu : tableau de lignes attendu')
+    assert(input && typeof input === 'object' && !Array.isArray(input), 'game script: object expected')
+    assert(Array.isArray(input.script) && input.script.every((line) => typeof line === 'string'), 'game script: array of lines expected')
     for (const field of ['gamevars', 'playervars']) {
       const values = input[field]
-      assert(values && typeof values === 'object' && !Array.isArray(values), `script jeu : ${field} invalide`)
+      assert(values && typeof values === 'object' && !Array.isArray(values), `game script: invalid ${field}`)
       for (const [name, value] of Object.entries(values)) {
-        assert(/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name), `script jeu : nom de ${field} invalide « ${name} »`)
-        assert(isJsonValue(value), `script jeu : ${field} « ${name} » doit être une valeur JSON`)
+        assert(/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name), `game script: invalid ${field} name "${name}"`)
+        assert(isJsonValue(value), `game script: ${field} "${name}" must be a JSON value`)
       }
     }
     const game = await this.readGame(id)
@@ -1389,8 +1407,8 @@ export class GameStore {
   }
 
   async saveMapThumbnail(id, mapId, png) {
-    assert(Buffer.isBuffer(png) && png.length >= 24, 'miniature : PNG attendu')
-    assert(png.toString('latin1', 1, 4) === 'PNG', 'miniature : PNG invalide')
+    assert(Buffer.isBuffer(png) && png.length >= 24, 'thumbnail: PNG expected')
+    assert(png.toString('latin1', 1, 4) === 'PNG', 'thumbnail: invalid PNG')
     const relative = await this.mapThumbnailPath(id, mapId)
     await this.deltaStore.putFile(relative, png)
     return relative
@@ -1399,7 +1417,7 @@ export class GameStore {
   async saveMap(id, mapId, input) {
     const map = validateMap(input)
     if (map.id !== mapId || map.game !== id) {
-      throw new ValidationError('carte : identifiant incohérent')
+      throw new ValidationError('map: inconsistent id')
     }
 
     const lockKey = `${id}:${mapId}`
@@ -1427,7 +1445,7 @@ export class GameStore {
     const next = Math.max(Number(game.nextMap) || 1, ...existing.map((value) => value + 1))
     const mapId = `m${next}`
     const name = typeof input?.name === 'string' ? input.name.trim() : ''
-    assert(name.length >= 1 && name.length <= MAX_NAME, `carte : nom de 1 à ${MAX_NAME} caractères`)
+    assert(name.length >= 1 && name.length <= MAX_NAME, `map: name must be 1 to ${MAX_NAME} characters`)
 
     const size = {
       x: Math.max(1, Math.min(MAX_SIDE, Math.trunc(Number(input?.size?.x)) || 24)),
@@ -1467,10 +1485,10 @@ export class GameStore {
   async writeNewMap(id, mapId, map) {
     const game = await this.readGame(id)
     if (game.format !== 'codefun-game@1' || !Array.isArray(game.maps)) {
-      throw new ValidationError('jeu : manifeste codefun-game@1 attendu')
+      throw new ValidationError('game: expected codefun-game@1 manifest')
     }
     if (game.maps.some((item) => item?.id === mapId)) {
-      throw new ValidationError('carte : identifiant déjà utilisé')
+      throw new ValidationError('map: id already in use')
     }
     const entry = { id: mapId, name: map.name, file: `maps/${mapId}.json` }
     const updated = {
@@ -1489,7 +1507,7 @@ export class GameStore {
   async deleteMap(id, mapId) {
     const { game, entry } = await this.mapEntry(id, mapId)
     if (game.maps.length <= 1) {
-      throw new ValidationError('jeu : impossible de supprimer la dernière carte')
+      throw new ValidationError('game: cannot delete the last map')
     }
     const maps = game.maps.filter((item) => item?.id !== mapId)
     const updated = {
@@ -1531,13 +1549,13 @@ export class GameStore {
     }
 
     const index = game.maps?.findIndex((item) => item?.id === mapId) ?? -1
-    if (index < 0) throw new ValidationError('carte introuvable')
+    if (index < 0) throw new ValidationError('map not found')
     const mapPath = this.mapRelative(id, game.maps[index].file)
     const previousMap = await this.readContent(mapPath)
     const previousVersion = Number.isInteger(previousMap.version) ? previousMap.version : 0
     if (!Number.isInteger(map.version) || map.version !== previousVersion + 1) {
       const error = new Error(
-        `carte : version ${previousVersion + 1} attendue, reçu ${String(map.version)}`,
+        `map: expected version ${previousVersion + 1}, got ${String(map.version)}`,
       )
       error.status = 409
       throw error
@@ -1598,7 +1616,7 @@ export class GameStore {
 
   async saveNpc(id, input) {
     const npcId = typeof input?.id === 'string' ? input.id : ''
-    assert(isValidId(npcId), 'PNJ : identifiant invalide')
+    assert(isValidId(npcId), 'NPC: invalid id')
     const file = { format: 'codefun-npc@1', ...validateNpcEntry(input) }
     return this.withLock(id, async () => {
       if (!(await this.deltaStore.exists(this.gameRelative(id, 'game.json')))) return null
@@ -1610,7 +1628,7 @@ export class GameStore {
   }
 
   async deleteNpc(id, npcId) {
-    assert(isValidId(npcId), 'PNJ : identifiant invalide')
+    assert(isValidId(npcId), 'NPC: invalid id')
     return this.withLock(id, async () => {
       if (!(await this.deltaStore.exists(this.gameRelative(id, 'game.json')))) return null
       try {
@@ -1639,7 +1657,7 @@ export class GameStore {
 
   async saveItem(id, input) {
     const itemId = typeof input?.id === 'string' ? input.id : ''
-    assert(isValidId(itemId), 'objet : identifiant invalide')
+    assert(isValidId(itemId), 'item: invalid id')
     const file = { format: 'codefun-item@1', ...validateItemEntry(input) }
     return this.withLock(id, async () => {
       if (!(await this.deltaStore.exists(this.gameRelative(id, 'game.json')))) return null
@@ -1651,7 +1669,7 @@ export class GameStore {
   }
 
   async deleteItem(id, itemId) {
-    assert(isValidId(itemId), 'objet : identifiant invalide')
+    assert(isValidId(itemId), 'item: invalid id')
     return this.withLock(id, async () => {
       if (!(await this.deltaStore.exists(this.gameRelative(id, 'game.json')))) return null
       try {
@@ -1710,20 +1728,6 @@ function isBlocking(collision) {
   return Number(collision.w) > 0 && Number(collision.h) > 0
 }
 
-function isCollisionBox(value) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
-  return (
-    (Number.isFinite(value.x) &&
-      Number.isFinite(value.y) &&
-      Number.isFinite(value.w) &&
-      Number.isFinite(value.h)) ||
-    (Number.isFinite(value.x1) &&
-      Number.isFinite(value.y1) &&
-      Number.isFinite(value.x2) &&
-      Number.isFinite(value.y2))
-  )
-}
-
 /** Vrai si au moins une variante (ou la collision commune) bloque. */
 function metaBlocks(meta) {
   const collisions = Array.isArray(meta.variantCollisions) ? meta.variantCollisions : []
@@ -1735,12 +1739,41 @@ function metaBlocks(meta) {
   return false
 }
 
-function isCollision(value) {
-  return (
-    value === false ||
-    isCollisionBox(value) ||
-    (Array.isArray(value) && value.length > 0 && value.every(isCollisionBox))
+/** True when one usage blocks at least one of its map placements. */
+function usageBlocks(usage, meta) {
+  return [usage.ground, usage.decor].some(
+    (map) =>
+      map &&
+      metaBlocks({
+        variants: meta.variants,
+        collision: map.collision ?? false,
+        variantCollisions: map.variantCollisions,
+      }),
   )
+}
+
+/** Compact asset summary returned by the list and write endpoints. */
+function assetSummary(meta) {
+  const usages = Array.isArray(meta.usages) ? meta.usages : []
+  const kind = usages.some((usage) => usage.ground)
+    ? 'ground'
+    : usages.some((usage) => usage.decor)
+      ? 'decor'
+      : meta.kind === 'ground'
+        ? 'ground'
+        : 'decor'
+  return {
+    id: meta.id,
+    name: meta.name,
+    kind,
+    usages,
+    solid: usages.some((usage) => usageBlocks(usage, meta)),
+    w: meta.w,
+    h: meta.h,
+    anim: meta.anim,
+    variants: meta.variants,
+    colors: meta.colors,
+  }
 }
 
 /**
@@ -1749,8 +1782,6 @@ function isCollision(value) {
  * chaîne `libraries` du manifeste. `map.json` ne référence que des
  * identifiants ; le jeu et ses librairies les plus proches gagnent.
  */
-const ASSET_CATALOG_FORMAT = 'codefun-assets-catalog@1'
-
 function assetCatalogRelative(id) {
   return `games/${id}/assets-catalog.json`
 }
@@ -1882,10 +1913,10 @@ export class GameAssetStore {
 
   /** Crée ou remplace un effet du jeu (image PNG + JSON, image référencée + JSON, ou JS + JSON). */
   async writeEffect(id, effectId, meta, png = null) {
-    if (!isValidId(effectId)) throw new ValidationError('identifiant d’effet invalide')
-    if (!isEffectMeta(meta, effectId)) throw new ValidationError('métadonnées d’effet invalides')
+    if (!isValidId(effectId)) throw new ValidationError('invalid effect id')
+    if (!isEffectMeta(meta, effectId)) throw new ValidationError('invalid effect metadata')
     if (meta.kind === 'image' && !meta.sourceAsset) {
-      if (!png || png.toString('latin1', 1, 4) !== 'PNG') throw new ValidationError('PNG invalide')
+      if (!png || png.toString('latin1', 1, 4) !== 'PNG') throw new ValidationError('invalid PNG')
     }
     const delta = this.store.deltaStore
     const base = `games/${id}/effects`
@@ -1916,7 +1947,7 @@ export class GameAssetStore {
 
   /** Supprime le JSON et le PNG éventuel d'un effet du jeu. */
   async deleteEffect(id, effectId) {
-    if (!isValidId(effectId)) throw new ValidationError('identifiant d’effet invalide')
+    if (!isValidId(effectId)) throw new ValidationError('invalid effect id')
     const delta = this.store.deltaStore
     const base = `games/${id}/effects`
     let removed = false
@@ -1983,24 +2014,7 @@ export class GameAssetStore {
       }
     }
     return [...metas.values()]
-      .map((meta) => {
-        const mapUsages = Array.isArray(meta.mapUsages) ? meta.mapUsages : []
-        return {
-          id: meta.id,
-          name: meta.name,
-          kind: mapUsages[0]?.type === 'ground' ? 'ground' : 'decor',
-          mapUsages,
-          solid: metaBlocks(meta),
-          w: meta.w,
-          h: meta.h,
-          anim: meta.anim,
-          variants: meta.variants,
-          autotile: meta.autotile,
-          role: meta.role,
-          mapUsage: meta.mapUsage,
-          colors: meta.colors,
-        }
-      })
+      .map(assetSummary)
       .sort((a, b) => a.id.localeCompare(b.id))
   }
 
@@ -2042,12 +2056,9 @@ export class GameAssetStore {
   }
 
   async write(id, assetId, meta, png) {
-    if (!isValidId(assetId)) throw new ValidationError('identifiant d’asset invalide')
-    if (!isTileMeta(meta, assetId)) throw new ValidationError('métadonnées Codefun invalides')
-    if (!Array.isArray(meta.mapUsages)) {
-      throw new ValidationError('usages d’asset invalides')
-    }
-    if (png.toString('latin1', 1, 4) !== 'PNG') throw new ValidationError('PNG invalide')
+    if (!isValidId(assetId)) throw new ValidationError('invalid asset id')
+    if (!isTileMeta(meta, assetId)) throw new ValidationError('invalid Codefun metadata')
+    if (png.toString('latin1', 1, 4) !== 'PNG') throw new ValidationError('invalid PNG')
 
     const delta = this.store.deltaStore
     const pngPath = `games/${id}/tiles/${assetId}.png`
@@ -2061,20 +2072,12 @@ export class GameAssetStore {
     }
     await invalidateAssetCatalogs(this.store)
 
-    const mapUsages = storedMeta.mapUsages
-    return {
-      id: storedMeta.id,
-      name: storedMeta.name,
-      kind: mapUsages[0]?.type === 'ground' ? 'ground' : 'decor',
-      mapUsages,
-      solid: metaBlocks(storedMeta),
-      colors: storedMeta.colors,
-    }
+    return assetSummary(storedMeta)
   }
 
   /** Supprime un asset créé dans le jeu. Les assets de librairie sont protégés. */
   async remove(id, assetId) {
-    if (!isValidId(assetId)) throw new ValidationError('identifiant d’asset invalide')
+    if (!isValidId(assetId)) throw new ValidationError('invalid asset id')
     const delta = this.store.deltaStore
     for (const worldId of (await this.store.gameChain(id)).slice(1)) {
       if (
@@ -2096,101 +2099,12 @@ export class GameAssetStore {
   }
 }
 
-
-function isImageColors(value) {
-  return (
-    value &&
-    typeof value === 'object' &&
-    !Array.isArray(value) &&
-    typeof value.background === 'string' &&
-    /^#[0-9a-fA-F]{6}$/.test(value.background) &&
-    typeof value.border === 'string' &&
-    /^#[0-9a-fA-F]{6}$/.test(value.border)
-  )
-}
-
-/** Métadonnées valides d'un asset du jeu (fichier `.json` à côté du PNG). */
-function isTileMeta(meta, id) {
-  return (
-    meta &&
-    typeof meta === 'object' &&
-    !Array.isArray(meta) &&
-    meta.format === 'codefun-tile@1' &&
-    meta.id === id &&
-    typeof meta.name === 'string' &&
-    typeof meta.w === 'number' &&
-    typeof meta.h === 'number' &&
-    typeof meta.anim === 'number' &&
-    typeof meta.variants === 'number' &&
-    (meta.walkCost === undefined ||
-      (typeof meta.walkCost === 'number' && meta.walkCost >= 1 && meta.walkCost <= 1000)) &&
-    isCollision(meta.collision) &&
-    (meta.variantCollisions === undefined ||
-      (Array.isArray(meta.variantCollisions) &&
-        meta.variantCollisions.length > 0 &&
-        meta.variantCollisions.length <= meta.variants &&
-        meta.variantCollisions.every(isCollision))) &&
-    (meta.orientation === undefined ||
-      meta.orientation === 'horizontal' ||
-      meta.orientation === 'vertical') &&
-    (meta.colors === undefined || isImageColors(meta.colors))
-  )
-}
-
-
 function isFilterPreview(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   if (typeof value.asset !== 'string' || !isValidId(value.asset)) return false
   if (value.variant === undefined) return true
   if (typeof value.variant === 'number') return Number.isInteger(value.variant) && value.variant >= 0
   return typeof value.variant === 'string' && value.variant.length > 0
-}
-
-function isFilterOp(value) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
-  switch (value.type) {
-    case 'adjust':
-      return (
-        typeof value.hue === 'number' && Number.isFinite(value.hue) &&
-        typeof value.contrast === 'number' && Number.isFinite(value.contrast) &&
-        typeof value.luminance === 'number' && Number.isFinite(value.luminance)
-      )
-    case 'replace_color':
-      return (
-        Array.isArray(value.mappings) &&
-        value.mappings.length > 0 &&
-        value.mappings.every((mapping) =>
-          mapping &&
-          typeof mapping === 'object' &&
-          !Array.isArray(mapping) &&
-          typeof mapping.from === 'string' && /^#[0-9a-fA-F]{6}$/.test(mapping.from) &&
-          typeof mapping.to === 'string' && /^#[0-9a-fA-F]{6}$/.test(mapping.to)
-        )
-      )
-    case 'pixelate':
-      return (
-        typeof value.size === 'number' &&
-        Number.isInteger(value.size) &&
-        value.size >= 1 &&
-        value.size <= 64
-      )
-    case 'rotate':
-      return (
-        typeof value.angle === 'number' &&
-        Number.isFinite(value.angle) &&
-        Math.abs(value.angle) <= 360 &&
-        Math.round(value.angle / 90) * 90 === value.angle
-      )
-    case 'dither':
-      return (
-        value.mode === 'bayer2' ||
-        value.mode === 'bayer3' ||
-        value.mode === 'bayer4' ||
-        value.mode === 'nearest'
-      )
-    default:
-      return false
-  }
 }
 
 /** Métadonnées valides d'un effet plein écran ou d'un preset de filtre. */
@@ -2260,19 +2174,23 @@ function isEffectMeta(meta, id) {
 }
 
 /** Identifiant d'asset audio du jeu. */
-const AUDIO_EXT = /\.(mp3|ogg|wav|m4a)$/i
+const AUDIO_EXT = /\.(mp3|ogg|wav|m4a|mid|midi)$/i
+const MIDI_EXT = /\.(mid|midi)$/i
 const AUDIO_KINDS = new Set(['music', 'sound'])
 
 function audioDirName(kind) {
   if (kind === 'music') return 'musics'
   if (kind === 'sound') return 'sounds'
-  throw new ValidationError('type audio invalide')
+  throw new ValidationError('invalid audio type')
 }
 
 function isAudioSource(source) {
   if (!source || typeof source !== 'object' || Array.isArray(source)) return false
   if (source.type === 'file') {
     return typeof source.file === 'string' && AUDIO_EXT.test(source.file)
+  }
+  if (source.type === 'midi') {
+    return typeof source.file === 'string' && MIDI_EXT.test(source.file)
   }
   const validParams = (params) =>
     Array.isArray(params) &&
@@ -2312,6 +2230,116 @@ function isAudioMeta(meta, id, kind) {
   )
 }
 
+const AUDIO_CATALOG_FORMAT = 'codefun-audio-catalog@1'
+
+function audioCatalogRelative(id) {
+  return `games/${id}/audio-catalog.json`
+}
+
+async function readAudioCatalog(store, id) {
+  let content
+  try {
+    content = (await store.deltaStore.getJson(audioCatalogRelative(id))).content
+  } catch (error) {
+    if (
+      error.code === 'not_found' ||
+      error.code === 'invalid_json' ||
+      error.code === 'invalid_json_envelope'
+    ) {
+      return null
+    }
+    throw error
+  }
+  if (
+    !content ||
+    content.format !== AUDIO_CATALOG_FORMAT ||
+    !Array.isArray(content.audio)
+  ) {
+    return null
+  }
+  return content.audio
+}
+
+async function writeAudioCatalog(store, id, audio) {
+  await store.deltaStore.setJson(audioCatalogRelative(id), {
+    format: AUDIO_CATALOG_FORMAT,
+    audio,
+  })
+}
+
+async function invalidateAudioCatalogs(store) {
+  const delta = store.deltaStore
+  const listing = await delta.listDirectory('games')
+  for (const entry of listing.entries) {
+    if (entry.kind !== 'directory') continue
+    try {
+      await delta.deleteJson(audioCatalogRelative(entry.name))
+    } catch (error) {
+      if (error.code !== 'not_found') throw error
+    }
+  }
+}
+
+/** Scans the game chain and builds the complete audio metadata catalog. */
+async function buildAudioCatalog(store, id) {
+  const delta = store.deltaStore
+  const out = new Map()
+  for (const kind of ['music', 'sound']) {
+    for (const worldId of await store.gameChain(id)) {
+      const dir = `games/${worldId}/${audioDirName(kind)}`
+      let listing
+      try {
+        listing = await delta.listDirectory(dir)
+      } catch (error) {
+        if (error.code === 'not_found') continue
+        throw error
+      }
+      for (const entry of listing.entries) {
+        if (entry.kind !== 'file') continue
+        let meta
+        let assetId = ''
+        if (AUDIO_EXT.test(entry.name)) {
+          try {
+            meta = (await delta.getJson(`${entry.path}.json`)).content
+            assetId = typeof meta?.id === 'string' ? meta.id : ''
+            if (
+              (meta?.source?.type === 'file' || meta?.source?.type === 'midi') &&
+              meta.source.file !== entry.name
+            ) {
+              continue
+            }
+          } catch {
+            continue
+          }
+        } else if (entry.name.endsWith('.json')) {
+          assetId = entry.name.slice(0, -5)
+          try {
+            meta = (await delta.getJson(entry.path)).content
+          } catch {
+            continue
+          }
+        } else {
+          continue
+        }
+        if (!isValidId(assetId)) continue
+        const key = `${kind}:${assetId}`
+        if (out.has(key)) continue
+        try {
+          if (!isAudioMeta(meta, assetId, kind)) throw new Error('invalid audio metadata')
+          if (meta.source.type === 'file' || meta.source.type === 'midi') {
+            const filePath = `${dir}/${meta.source.file}`
+            if (!(await delta.exists(filePath))) throw new Error('missing audio file')
+          }
+          out.set(key, meta)
+        } catch (error) {
+          console.warn(`[audio] ${entry.name} ignored: ${error.message}`)
+        }
+      }
+    }
+  }
+  return [...out.values()].sort((a, b) => `${a.kind}:${a.id}`.localeCompare(`${b.kind}:${b.id}`))
+}
+
 /**
  * Assets audio d'un jeu : `data/games/<id>/musics` et `sounds`.
  * Chaque fichier audio a un JSON `codefun-audio@1` à côté.
@@ -2326,73 +2354,36 @@ export class GameAudioStore {
   }
 
   async list(id) {
-    const delta = this.store.deltaStore
-    const out = new Map()
-    for (const kind of ['music', 'sound']) {
-      for (const worldId of await this.store.gameChain(id)) {
-        const dir = `games/${worldId}/${audioDirName(kind)}`
-        let listing
-        try {
-          listing = await delta.listDirectory(dir)
-        } catch (error) {
-          if (error.code === 'not_found') continue
-          throw error
-        }
-        for (const entry of listing.entries) {
-          if (entry.kind !== 'file') continue
-          let meta
-          let assetId = ''
-          if (AUDIO_EXT.test(entry.name)) {
-            try {
-              meta = (await delta.getJson(`${entry.path}.json`)).content
-              assetId = typeof meta?.id === 'string' ? meta.id : ''
-              if (meta?.source?.type === 'file' && meta.source.file !== entry.name) continue
-            } catch {
-              continue
-            }
-          } else if (entry.name.endsWith('.json')) {
-            assetId = entry.name.slice(0, -5)
-            try {
-              meta = (await delta.getJson(entry.path)).content
-            } catch {
-              continue
-            }
-          } else {
-            continue
-          }
-          if (!isValidId(assetId)) continue
-          const key = `${kind}:${assetId}`
-          if (out.has(key)) continue
-          try {
-            if (!isAudioMeta(meta, assetId, kind)) throw new Error('métadonnées audio invalides')
-            if (meta.source.type === 'file') {
-              const filePath = `${dir}/${meta.source.file}`
-              if (!(await delta.exists(filePath))) throw new Error('fichier audio manquant')
-            }
-            out.set(key, meta)
-          } catch (error) {
-            console.warn(`[audio] ${entry.name} ignoré : ${error.message}`)
-          }
-        }
+    const cached = await readAudioCatalog(this.store, id)
+    if (cached) return cached
+    const audio = await buildAudioCatalog(this.store, id)
+    if (typeof this.store.deltaStore.setJson === 'function') {
+      try {
+        await writeAudioCatalog(this.store, id, audio)
+      } catch (error) {
+        console.warn(`[audio] catalog not saved: ${error.message}`)
       }
     }
-    return [...out.values()].sort((a, b) => `${a.kind}:${a.id}`.localeCompare(`${b.kind}:${b.id}`))
+    return audio
   }
 
   async resolve(id, kind, assetId) {
-    if (!AUDIO_KINDS.has(kind)) throw new ValidationError('type audio invalide')
-    if (!isValidId(assetId)) throw new ValidationError('identifiant audio invalide')
+    if (!AUDIO_KINDS.has(kind)) throw new ValidationError('invalid audio type')
+    if (!isValidId(assetId)) throw new ValidationError('invalid audio id')
     const delta = this.store.deltaStore
     for (const worldId of await this.store.gameChain(id)) {
       const dir = `games/${worldId}/${audioDirName(kind)}`
       let meta = null
       let fileRel = ''
-      for (const extension of ['mp3', 'ogg', 'wav', 'm4a']) {
+      for (const extension of ['mp3', 'ogg', 'wav', 'm4a', 'mid', 'midi']) {
         const candidate = `${dir}/${assetId}.${extension}`
         if (!(await delta.exists(candidate))) continue
         try {
           const candidateMeta = (await delta.getJson(`${candidate}.json`)).content
-          if (isAudioMeta(candidateMeta, assetId, kind) && candidateMeta.source.type === 'file') {
+          if (
+            isAudioMeta(candidateMeta, assetId, kind) &&
+            (candidateMeta.source.type === 'file' || candidateMeta.source.type === 'midi')
+          ) {
             meta = candidateMeta
             fileRel = candidate
             break
@@ -2415,7 +2406,7 @@ export class GameAudioStore {
             const candidateMeta = (await delta.getJson(`${entry.path}.json`)).content
             if (
               isAudioMeta(candidateMeta, assetId, kind) &&
-              candidateMeta.source.type === 'file' &&
+              (candidateMeta.source.type === 'file' || candidateMeta.source.type === 'midi') &&
               candidateMeta.source.file === entry.name
             ) {
               meta = candidateMeta
@@ -2436,10 +2427,10 @@ export class GameAudioStore {
 
   /** Crée ou met à jour un asset zzfx (fichier JSON uniquement, pas de WAV). */
   async write(id, kind, assetId, meta) {
-    if (!AUDIO_KINDS.has(kind)) throw new ValidationError('type audio invalide')
-    if (!isValidId(assetId)) throw new ValidationError('identifiant audio invalide')
-    if (!isAudioMeta(meta, assetId, kind)) throw new ValidationError('métadonnées audio invalides')
-    if (meta.source.type !== 'zzfx' && meta.source.type !== 'zzfx-sequence') throw new ValidationError('seuls les sons zzfx sont modifiables')
+    if (!AUDIO_KINDS.has(kind)) throw new ValidationError('invalid audio type')
+    if (!isValidId(assetId)) throw new ValidationError('invalid audio id')
+    if (!isAudioMeta(meta, assetId, kind)) throw new ValidationError('invalid audio metadata')
+    if (meta.source.type !== 'zzfx' && meta.source.type !== 'zzfx-sequence') throw new ValidationError('only zzfx sounds are editable')
     const delta = this.store.deltaStore
     const jsonPath = `games/${id}/${audioDirName(kind)}/${assetId}.json`
     let existing = null
@@ -2451,22 +2442,26 @@ export class GameAudioStore {
       }
     }
     if (existing?.source?.type === 'file') {
-      throw new ValidationError('cet audio est un fichier, pas un son zzfx')
+      throw new ValidationError('this audio is a file, not a zzfx sound')
     }
     await delta.setJson(jsonPath, meta)
+    await invalidateAudioCatalogs(this.store)
     return meta
   }
 
   /** Crée ou remplace un asset audio fichier (MP3, OGG, WAV, M4A). */
   async writeFile(id, kind, assetId, meta, fileName, data) {
-    if (!AUDIO_KINDS.has(kind)) throw new ValidationError('type audio invalide')
-    if (!isValidId(assetId)) throw new ValidationError('identifiant audio invalide')
-    if (!/^[A-Za-z_][A-Za-z0-9_]*\.(mp3|ogg|wav|m4a)$/i.test(fileName)) {
-      throw new ValidationError('nom de fichier audio invalide')
+    if (!AUDIO_KINDS.has(kind)) throw new ValidationError('invalid audio type')
+    if (!isValidId(assetId)) throw new ValidationError('invalid audio id')
+    if (!/^[A-Za-z_][A-Za-z0-9_]*\.(mp3|ogg|wav|m4a|mid|midi)$/i.test(fileName)) {
+      throw new ValidationError('invalid audio file name')
     }
-    if (!isAudioMeta(meta, assetId, kind)) throw new ValidationError('métadonnées audio invalides')
-    if (meta.source.type !== 'file' || meta.source.file !== fileName) {
-      throw new ValidationError('source audio fichier invalide')
+    if (!isAudioMeta(meta, assetId, kind)) throw new ValidationError('invalid audio metadata')
+    if (
+      (meta.source.type !== 'file' && meta.source.type !== 'midi') ||
+      meta.source.file !== fileName
+    ) {
+      throw new ValidationError('invalid audio file source')
     }
     const delta = this.store.deltaStore
     const dir = `games/${id}/${audioDirName(kind)}`
@@ -2476,26 +2471,47 @@ export class GameAudioStore {
     } catch (error) {
       if (error.code !== 'not_found') throw error
     }
+    await invalidateAudioCatalogs(this.store)
     return meta
   }
 
   /** Supprime un asset zzfx du jeu (les assets fichier restent intacts). */
   async remove(id, kind, assetId) {
-    if (!AUDIO_KINDS.has(kind)) throw new ValidationError('type audio invalide')
-    if (!isValidId(assetId)) throw new ValidationError('identifiant audio invalide')
+    if (!AUDIO_KINDS.has(kind)) throw new ValidationError('invalid audio type')
+    if (!isValidId(assetId)) throw new ValidationError('invalid audio id')
     const delta = this.store.deltaStore
-    const jsonPath = `games/${id}/${audioDirName(kind)}/${assetId}.json`
-    let existing
+    const dir = `games/${id}/${audioDirName(kind)}`
+    const jsonPath = `${dir}/${assetId}.json`
     try {
-      existing = (await delta.getJson(jsonPath)).content
-    } catch (error) {
-      if (error.code === 'not_found' || error.code === 'invalid_json' || error.code === 'invalid_json_envelope') {
-        return false
+      const existing = (await delta.getJson(jsonPath)).content
+      if (existing?.source?.type === 'zzfx' || existing?.source?.type === 'zzfx-sequence') {
+        await delta.deleteJson(jsonPath)
+        await invalidateAudioCatalogs(this.store)
+        return true
       }
-      throw error
+    } catch (error) {
+      if (error.code !== 'not_found' && error.code !== 'invalid_json' && error.code !== 'invalid_json_envelope') {
+        throw error
+      }
     }
-    if (existing?.source?.type !== 'zzfx' && existing?.source?.type !== 'zzfx-sequence') return false
-    await delta.deleteJson(jsonPath)
-    return true
+    for (const extension of ['mp3', 'ogg', 'wav', 'm4a', 'mid', 'midi']) {
+      const candidate = `${dir}/${assetId}.${extension}`
+      if (!(await delta.exists(candidate))) continue
+      try {
+        const meta = (await delta.getJson(`${candidate}.json`)).content
+        if (
+          isAudioMeta(meta, assetId, kind) &&
+          (meta.source.type === 'file' || meta.source.type === 'midi') &&
+          meta.source.file === `${assetId}.${extension}`
+        ) {
+          await delta.deleteFile(candidate)
+          await invalidateAudioCatalogs(this.store)
+          return true
+        }
+      } catch {
+        // Ignore invalid companions and try the next extension.
+      }
+    }
+    return false
   }
 }

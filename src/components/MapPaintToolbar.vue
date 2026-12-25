@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import TileThumb from '@/components/TileThumb.vue'
+import UsageThumb from '@/components/UsageThumb.vue'
 import UiBarButton from '@/components/UiBarButton.vue'
 import type { MapVisibleLayer } from '@/game/ideVisibility'
+import type { FilterOp } from '@/game/imageFilters'
 import { vPopupAnchor } from '@/composables/popupAnchor'
 
-defineProps([
+const props = defineProps([
   'activeFloorLabel',
   'activeMapToolId',
   'activatePaintTool',
@@ -82,10 +85,102 @@ function setAllPreviewLayers(visible: boolean): void {
     emit('previewLayerToggle', layer.key, visible)
   }
 }
+
+interface UsageTile {
+  id: string
+  name: string
+  imageId?: string
+  imageName?: string
+  url: string
+  w: number
+  h: number
+  anim: number
+  variants: number
+  autoVariant?: boolean
+  ops?: FilterOp[]
+}
+
+interface ImageGroup {
+  key: string
+  imageId: string
+  imageName: string
+  url: string
+  w: number
+  h: number
+  anim: number
+  variants: number
+  usages: UsageTile[]
+}
+
+const openImageId = ref('')
+
+const imageGroups = computed(() => {
+  const groups = (props.filteredPaintGroups ?? []) as Array<{
+    key: string
+    label?: string
+    tiles: UsageTile[]
+  }>
+  return groups.map((group) => {
+    const images = new Map<string, ImageGroup>()
+    for (const tile of group.tiles) {
+      const imageId = tile.imageId ?? tile.id
+      if (!images.has(imageId)) {
+        images.set(imageId, {
+          key: `${group.key}:${imageId}`,
+          imageId,
+          imageName: tile.imageName ?? tile.name,
+          url: tile.url,
+          w: tile.w,
+          h: tile.h,
+          anim: tile.anim,
+          variants: tile.variants,
+          usages: [],
+        })
+      }
+      images.get(imageId)!.usages.push(tile)
+    }
+    return { ...group, images: [...images.values()] }
+  }).filter((group) => group.images.length)
+})
+
+function isImageActive(image: ImageGroup): boolean {
+  return image.usages.some((usage) => usage.id === props.paintTileId)
+}
+
+function isImageOpen(image: ImageGroup): boolean {
+  return openImageId.value === image.imageId || isImageActive(image)
+}
+
+function toggleImage(image: ImageGroup): void {
+  openImageId.value = image.imageId
+  const first = image.usages[0]
+  if (!first) return
+  const auto = Boolean((props as { autoVariant?: (tile: UsageTile) => boolean }).autoVariant?.(first))
+  if (image.usages.length === 1 && (auto || first.variants <= 1)) {
+    props.chooseToolMenuTile?.(first)
+  }
+}
+
+function usageVariants(usage: UsageTile): number[] {
+  const auto = Boolean((props as { autoVariant?: (tile: UsageTile) => boolean }).autoVariant?.(usage))
+  if (auto || usage.variants <= 1) return [0]
+  return (props.variantIndexes?.(usage.variants) ?? [0]) as number[]
+}
+
+function selectUsageVariant(usage: UsageTile, variant: number): void {
+  props.chooseToolMenuTile?.(usage)
+  const auto = Boolean((props as { autoVariant?: (tile: UsageTile) => boolean }).autoVariant?.(usage))
+  if (!auto && usage.variants > 1) props.chooseToolMenuVariant?.(variant)
+  openImageId.value = ''
+}
+
 </script>
 
 <template>
-              <div class="paint-toolbar">
+              <div
+                class="paint-toolbar"
+                :class="{ 'paint-toolbar--eraser': paintTool === 'erase' }"
+              >
                 <div class="paint-toolbar-tool map-multi-tool-picker">
                   <UiBarButton
                     class="map-multi-tool-button"
@@ -205,43 +300,43 @@ function setAllPreviewLayers(visible: boolean): void {
                             ✓
                           </span>
                         </button>
-                        <template v-for="group in filteredPaintGroups" :key="group.key">
+                        <template v-for="group in imageGroups" :key="group.key">
                           <div v-if="group.label" class="map-layer-group-title">
                             {{ group.label }}
                           </div>
                           <div
-                            v-for="tile in group.tiles"
-                            :key="tile.id"
+                            v-for="image in group.images"
+                            :key="image.imageId"
                             class="map-tile-entry"
                           >
                             <button
                               type="button"
                               role="menuitemradio"
-                              :aria-checked="tile.id === paintTileId"
+                              :aria-checked="isImageActive(image)"
                               class="paint-tool-option map-tile-option"
-                              :class="{ 'paint-tool-option--active': tile.id === paintTileId }"
-                              @click="chooseToolMenuTile(tile)"
+                              :class="{ 'paint-tool-option--active': isImageActive(image) }"
+                              @click="toggleImage(image)"
                             >
                               <span class="map-tile-thumb">
                                 <TileThumb
-                                  :url="tile.url"
-                                  :w="tile.w"
-                                  :h="tile.h"
-                                  :anim="Math.max(1, tile.anim)"
-                                  :variants="Math.max(1, tile.variants)"
-                                  :variant="paintThumbVariant(tile)"
+                                  :url="image.url"
+                                  :w="image.w"
+                                  :h="image.h"
+                                  :anim="Math.max(1, image.anim)"
+                                  :variants="Math.max(1, image.variants)"
+                                  :variant="0"
                                   :size="28"
                                 />
                                 <span
-                                  v-if="!autoVariant(tile) && tile.variants > 1"
+                                  v-if="image.variants > 1"
                                   class="map-tile-variant-badge"
                                 >
-                                  ({{ tile.variants }})
+                                  ({{ image.variants }})
                                 </span>
                               </span>
-                              <span class="map-tile-option-name">{{ tile.name }}</span>
+                              <span class="map-tile-option-name">{{ image.imageName }}</span>
                               <span
-                                v-if="tile.id === paintTileId"
+                                v-if="isImageActive(image)"
                                 class="map-layer-check"
                                 aria-hidden="true"
                               >
@@ -249,28 +344,41 @@ function setAllPreviewLayers(visible: boolean): void {
                               </span>
                             </button>
                             <div
-                              v-if="tile.id === paintTileId && !autoVariant(tile) && tile.variants > 1"
-                              class="map-tile-variants"
+                              v-if="isImageOpen(image)"
+                              class="map-tile-usage-grid"
                             >
-                              <button
-                                v-for="variant in variantIndexes(tile.variants)"
-                                :key="variant"
-                                type="button"
-                                class="map-tile-variant"
-                                :class="{ 'map-tile-variant--active': paintVariant === variant }"
-                                :title="`Variant ${variant + 1}`"
-                                @click="chooseToolMenuVariant(variant)"
+                              <div
+                                v-for="usage in image.usages"
+                                :key="usage.id"
+                                class="map-tile-usage-row"
                               >
-                                <TileThumb
-                                  :url="tile.url"
-                                  :w="tile.w"
-                                  :h="tile.h"
-                                  :anim="Math.max(1, tile.anim)"
-                                  :variants="Math.max(1, tile.variants)"
-                                  :variant="variant"
-                                  :size="24"
-                                />
-                              </button>
+                                <span class="map-tile-usage-name">{{ usage.name }}</span>
+                                <div class="map-tile-variants">
+                                  <button
+                                    v-for="variant in usageVariants(usage)"
+                                    :key="variant"
+                                    type="button"
+                                    class="map-tile-variant"
+                                    :class="{
+                                      'map-tile-variant--active':
+                                        paintTileId === usage.id && paintVariant === variant,
+                                    }"
+                                    :title="`${usage.name} variant ${variant + 1}`"
+                                    @click="selectUsageVariant(usage, variant)"
+                                  >
+                                    <UsageThumb
+                                      :url="usage.url"
+                                      :w="usage.w"
+                                      :h="usage.h"
+                                      :anim="Math.max(1, usage.anim)"
+                                      :variants="Math.max(1, usage.variants)"
+                                      :variant="variant"
+                                      :size="24"
+                                      :ops="usage.ops ?? []"
+                                    />
+                                  </button>
+                                </div>
+                              </div>
                             </div>
                           </div>
                         </template>
@@ -344,6 +452,7 @@ function setAllPreviewLayers(visible: boolean): void {
                   </template>
                 </div>
                 <UiBarButton
+                  class="map-eraser-button"
                   label="Eraser"
                   :active="paintTool === 'erase'"
                   :title="eraserTool?.title"
@@ -411,6 +520,7 @@ function setAllPreviewLayers(visible: boolean): void {
                   </template>
                 </div>
                 <UiBarButton
+                  class="map-info-tool"
                   label="Info"
                   :active="paintTool === 'info'"
                   :title="infoTool?.title"
@@ -425,6 +535,7 @@ function setAllPreviewLayers(visible: boolean): void {
                   </svg>
                 </UiBarButton>
                 <UiBarButton
+                  class="map-undo-tool"
                   label="Undo"
                   :disabled="!paintCanUndo"
                   title="Undo the last stroke (Ctrl+Z)"
@@ -436,6 +547,7 @@ function setAllPreviewLayers(visible: boolean): void {
                   </svg>
                 </UiBarButton>
                 <UiBarButton
+                  class="map-redo-tool"
                   label="Redo"
                   :disabled="!paintCanRedo"
                   title="Redo the last undone stroke (Ctrl+Shift+Z)"

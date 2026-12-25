@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import type { CodefunTiles } from '@/game/codefunTiles'
 import type { CodefunTileMeta } from '@/game/codefunPng'
 import type { Tile3DMap } from './game3d'
+import { applyFilterOpsToSheet } from '@/game/imageFilters'
 
 export interface Tiles3DOptions {
   /** Darkens one pixel on the right and bottom edges of ground tiles. Defaults to true. */
@@ -37,7 +38,7 @@ function darkenGroundTileEdges(ctx: CanvasRenderingContext2D, meta: CodefunTileM
   ctx.putImageData(image, 0, 0)
 }
 
-function makeTextures(meta: CodefunTileMeta, image: ImageBitmap, darkenGroundEdges: boolean): THREE.Texture[] {
+function makeTextures(meta: CodefunTileMeta, image: CanvasImageSource, darkenGroundEdges: boolean): THREE.Texture[] {
   const count = Math.max(1, meta.variants || 1)
   const anim = Math.max(1, meta.anim || 1)
   const textures: THREE.Texture[] = []
@@ -108,10 +109,22 @@ export async function buildTiles3D(
     if (wanted && !wanted.has(tile.meta.id)) continue
     try {
       const image = tile.image
+      const source = tile.meta.renderOps?.length
+        ? applyFilterOpsToSheet(
+            image,
+            {
+              w: tile.meta.w,
+              h: tile.meta.h,
+              anim: Math.max(1, tile.meta.anim),
+              variants: Math.max(1, tile.meta.variants),
+            },
+            tile.meta.renderOps,
+          )
+        : image
       const shadowImage = tile.shadowImage ?? null
       map.set(tile.meta.id, {
         meta: tile.meta,
-        textures: makeTextures(tile.meta, image, darkenGroundEdges),
+        textures: makeTextures(tile.meta, source, darkenGroundEdges),
         anchor: tile.anchor,
         orientation: tile.orientation,
         shadow: shadowImage

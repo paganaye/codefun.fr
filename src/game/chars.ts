@@ -128,13 +128,13 @@ async function fetchCharSets(gameId: string): Promise<CharSet[]> {
   try {
     payload = text ? JSON.parse(text) : {}
   } catch {
-    throw new Error('Réponse invalide de /api/chars. Recharge la page.')
+    throw new Error('Invalid response from /api/chars. Reload the page.')
   }
   if (!response.ok) {
-    if (payload.error === 'route inconnue') {
-      throw new Error('Route /api/chars absente : redémarrer le serveur API.')
+    if (payload.error === 'unknown route') {
+      throw new Error('Missing /api/chars route: restart the API server.')
     }
-    throw new Error(payload.error ?? 'Impossible de charger la bibliothèque de personnages.')
+    throw new Error(payload.error ?? 'Unable to load the character library.')
   }
   return payload.sets ?? []
 }

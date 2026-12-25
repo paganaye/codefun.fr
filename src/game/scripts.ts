@@ -56,13 +56,13 @@ export class ScriptRunner {
     const rootWorld = this.program?.worlds[this.gameId]
     const rootLibraries = rootWorld?.libraries ?? []
     const ownRoot = new Map<string, ScriptFunction>()
-    this.gameFunctions = this.parseFunctions(gameCode, this.gameId, 'Script de jeu', 'game')
+    this.gameFunctions = this.parseFunctions(gameCode, this.gameId, 'Game script', 'game')
 
     if (map.data.script) {
       this.mapFunctions = this.parseFunctions(
         map.data.script,
         this.gameId,
-        `Startup de la carte ${map.data.id}`,
+        `Map startup ${map.data.id}`,
         `map:${this.mapId}:startup`,
       )
     }
@@ -103,7 +103,7 @@ export class ScriptRunner {
       const own = this.parseFunctions(
         (manifest.script ?? []).join('\n'),
         worldId,
-        `Script de librairie ${worldId}`,
+        `Library script ${worldId}`,
         `library:${worldId}`,
       )
       this.worlds.set(worldId, {
@@ -202,7 +202,7 @@ export class ScriptRunner {
   setFunctionOverride(worldId: string, name: string, fn: ScriptFunction): void {
     const world = this.worlds.get(worldId)
     if (!world || !world.ownFunctions.has(name)) {
-      throw new Error(`Fonction de librairie inconnue : ${name}`)
+      throw new Error(`Unknown library function: ${name}`)
     }
     let overrides = this.functionOverrides.get(worldId)
     if (!overrides) {

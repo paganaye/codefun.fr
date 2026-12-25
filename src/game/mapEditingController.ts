@@ -142,19 +142,19 @@ export class MapEditingController {
   applyMapSource(source: string): string | null {
     const parsed = parseMapSource(source, this.docMap.width, this.docMap.height, this.options.scriptVars())
     if (parsed.error) return parsed.error
-    if (!parsed.value) return 'Source de carte invalide'
+    if (!parsed.value) return 'Invalid map source'
     if (
       this.docMap.allScripts().length > 0 &&
       parsed.value.scripts.length === 0 &&
       parsed.value.npcs.length === 0 &&
       source.trim()
     ) {
-      return 'Aucune fonction de case détectée : les scripts existants sont conservés.'
+      return 'No cell function detected: existing scripts are kept.'
     }
     for (const script of parsed.value.npcs) {
       const floor = script.floor ?? 0
       if (!this.docMap.npcAt(script.at[0], script.at[1], floor)) {
-        return `PNJ absent sur la case ${script.at[0]},${script.at[1]} à l'étage ${floor}`
+        return `No NPC at cell ${script.at[0]},${script.at[1]} on floor ${floor}`
       }
     }
     if (parsed.value.script) this.docMap.data.script = parsed.value.script
@@ -551,7 +551,7 @@ export class MapEditingController {
       interact: npcScriptCode(placement.interact),
       movement: npcScriptCode(placement.movement),
       hostile,
-      action: placement.action ?? (hostile ? 'attaquer' : 'parler'),
+      action: placement.action ?? (hostile ? 'attack' : 'talk'),
       engage: Number.isFinite(placement.engage)
         ? Math.max(0, Math.round(Number(placement.engage)))
         : 0,

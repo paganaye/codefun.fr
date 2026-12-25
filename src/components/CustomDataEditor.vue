@@ -10,8 +10,8 @@ import {
 const props = withDefaults(defineProps<{
   modelValue?: Record<string, unknown> | null
   definitions: CustomVarDefinition[]
-  /** `fields` renders only declared fields, without category, tags or free extras. */
-  mode?: 'custom' | 'fields'
+  /** `fields` renders only declared fields, without category, tags or free extras. `meta` renders only category and tags. */
+  mode?: 'custom' | 'fields' | 'meta'
   /** Built-in fields used to evaluate declaration conditions. */
   context?: Record<string, unknown> | null
   itemOptions?: CustomVarOption[]
@@ -59,9 +59,11 @@ const tagsDefinition = computed(() =>
 const categoryChoices = computed(() => categoryDefinition.value?.choices ?? [])
 const availableTagChoices = computed(() => tagsDefinition.value?.choices ?? [])
 const visibleDefinitions = computed(() =>
-  props.definitions.filter((entry) =>
-    entry.name !== 'category' && entry.name !== 'tags' && isConditionActive(entry),
-  ),
+  props.mode === 'meta'
+    ? []
+    : props.definitions.filter((entry) =>
+        entry.name !== 'category' && entry.name !== 'tags' && isConditionActive(entry),
+      ),
 )
 
 function update(name: string, value: unknown): void {
@@ -313,11 +315,11 @@ function asChoiceValue(value: unknown): string {
 <template>
   <section class="custom-data-editor">
     <header v-if="mode === 'custom'" class="custom-data-head">
-      <span>Custom data (readable by scripts)</span>
+      <span>Custom data</span>
       <button type="button" class="custom-data-add" @click="addExtra">+ Add</button>
     </header>
 
-    <div v-if="mode === 'custom'" class="custom-data-fields">
+    <div v-if="mode === 'custom' || mode === 'meta'" class="custom-data-fields">
       <div class="custom-data-field">
         <div class="custom-data-label">
           <strong>category</strong>

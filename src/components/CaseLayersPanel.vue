@@ -9,6 +9,7 @@ import AccordionSection from '@/components/AccordionSection.vue'
 import AddMenu, { type AddMenuItem } from '@/components/AddMenu.vue'
 import CustomDataEditor from '@/components/CustomDataEditor.vue'
 import type { CustomVarDefinition } from '@/game/customVars'
+import type { AssetUsage } from '@/game/codefunPng'
 import RowActionButton from '@/components/RowActionButton.vue'
 import TileThumb from '@/components/TileThumb.vue'
 import type {
@@ -38,6 +39,7 @@ interface LoadedTile {
   anim: number
   variants: number
   kind: 'ground' | 'decor'
+  usages?: AssetUsage[]
 }
 
 interface LayerContent {
@@ -317,7 +319,27 @@ const missingChoices = computed<AddChoice[]>(() => {
 })
 
 function tileOf(id: string): LoadedTile | undefined {
-  return props.loadedTiles.find((tile) => tile.id === id)
+  const direct = props.loadedTiles.find((tile) => tile.id === id)
+  if (direct) return direct
+  for (const tile of props.loadedTiles) {
+    for (const usage of tile.usages ?? []) {
+      if (usage.id === id) {
+        return {
+          ...tile,
+          id: usage.id,
+          name: usage.name,
+          kind: usage.ground ? 'ground' : usage.decor ? 'decor' : tile.kind,
+        }
+      }
+      if (usage.ground?.id === id) {
+        return { ...tile, id: usage.ground.id, name: usage.name, kind: 'ground' }
+      }
+      if (usage.decor?.id === id) {
+        return { ...tile, id: usage.decor.id, name: usage.name, kind: 'decor' }
+      }
+    }
+  }
+  return undefined
 }
 
 function assetName(id: string): string {
@@ -861,7 +883,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
             class="tile-var-value"
             :value="formatStartVarValue(key)"
             placeholder="—"
-            title="Valeur source de la carte"
+            title="Map start value"
             @change="changeTileStartVar(key, $event)"
           />
           <span class="tile-var-current">

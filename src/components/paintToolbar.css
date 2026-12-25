@@ -37,6 +37,46 @@
   background: var(--ed-surface-2);
 }
 
+.paint-toolbar > .map-multi-tool-picker {
+  order: 1;
+}
+
+.paint-toolbar > .map-shape-picker {
+  order: 2;
+}
+
+.paint-toolbar > .map-eraser-button {
+  order: 3;
+}
+
+.paint-toolbar > .map-info-tool {
+  order: 4;
+}
+
+.paint-toolbar > .map-undo-tool {
+  order: 5;
+}
+
+.paint-toolbar > .map-redo-tool {
+  order: 6;
+}
+
+.paint-toolbar > .map-storey-picker {
+  order: 7;
+}
+
+.paint-toolbar > .map-visible-layers-picker {
+  order: 8;
+}
+
+.paint-toolbar.paint-toolbar--eraser > .map-eraser-button {
+  order: 2;
+}
+
+.paint-toolbar.paint-toolbar--eraser > .map-shape-picker {
+  order: 3;
+}
+
 .paint-toolbar--flat {
   flex: 0 1 auto;
   flex-wrap: wrap;
@@ -315,6 +355,34 @@
 .map-tile-variant--active {
   border-color: var(--ed-accent);
   background: var(--ed-button-bg);
+}
+
+.map-tile-usage-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 0 6px 8px;
+}
+
+.map-tile-usage-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.map-tile-usage-name {
+  width: 78px;
+  flex: 0 0 78px;
+  overflow: hidden;
+  padding-top: 4px;
+  color: var(--ed-text-muted);
+  font-size: calc(10px * var(--editor-text-scale, 1));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-tile-usage-row .map-tile-variants {
+  padding: 0;
 }
 
 .map-tile-empty {

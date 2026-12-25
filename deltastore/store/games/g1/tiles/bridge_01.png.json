@@ -1,40 +1,43 @@
 {
-  "revision": 4,
+  "revision": 5,
   "binary": true,
   "content": {
-    "format": "codefun-tile@1",
+    "format": "codefun-tile@2",
     "id": "bridge_01",
     "name": "Bridge 1",
     "source": {
       "file": "pipoya/tiles/[P]Bridge.png",
       "position": "case 0,0"
     },
-    "kind": "decor",
     "footprint": [
       6,
       1
     ],
-    "collision": {
-      "x1": 0,
-      "y1": 0,
-      "x2": 192,
-      "y2": 32
-    },
     "w": 192,
     "h": 96,
     "anim": 1,
     "variants": 1,
-    "orientation": "vertical",
-    "tags": [
-      "outdoor"
-    ],
-    "tileCenter": {
-      "x": 96,
-      "y": 16
-    },
-    "mapUsages": [
+    "usages": [
       {
-        "type": "decor"
+        "id": "bridge_01",
+        "name": "Bridge 1",
+        "tags": [
+          "outdoor"
+        ],
+        "decor": {
+          "id": "bridge_01",
+          "orientation": "vertical",
+          "tileCenter": {
+            "x": 96,
+            "y": 16
+          },
+          "collision": {
+            "x1": 0,
+            "y1": 0,
+            "x2": 192,
+            "y2": 32
+          }
+        }
       }
     ],
     "colors": {

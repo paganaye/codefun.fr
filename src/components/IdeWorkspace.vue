@@ -1,19 +1,21 @@
 <script setup lang="ts">
 import { ZZFX } from 'zzfx'
 import { DEBUG, EDIT_FLOORS, TILE, VIEW_H, VIEW_W } from '@/AppConsts'
+import { traceBootPhase } from '@/boot'
 import { parseJs } from '@/lang/parse'
 
 ZZFX.volume = 1
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, watch } from 'vue'
 import type { CellSides, DzValue, FlipMode, TileOffset, GameAsset, MapData } from '@/game/GameMap'
-import type { Collision, MapUsage } from '@/game/codefunPng'
+import type { AssetUsage, Collision } from '@/game/codefunPng'
+import type { FilterOp } from '@/game/imageFilters'
 import type { ImageColors } from '@/game/imageColors'
 import type { Orientation, TileCenter } from '@/game/anchor'
 import type { DitherMode } from '@/bitmap/quantize'
 import { type PaintCloneLayer, type PaintCloneLayerState, type PaintShape } from '@/game/paint'
 import type { TileInfo, GameTileSummary } from '@/game/tiles'
 import ScriptSource from '@/components/ScriptSource.vue'
-import type { IdeListScreen, IdeRoute } from '@/routing'
+import type { IdeListScreen, IdeRoute, MapDocumentView } from '@/routing'
 import MapView from '@/components/MapView.vue'
 import MiniMap from '@/components/MiniMap.vue'
 import EditorToolbar from '@/components/EditorToolbar.vue'
@@ -25,6 +27,7 @@ import ScriptInsertMenu from '@/components/ScriptInsertMenu.vue'
 import type { BitmapSavePayload } from '@/components/BitmapEditor.vue'
 import { normalizeZzfxParams, type ZzfxSavePayload } from '@/components/zzfxEditor'
 import { loadGamePublication, type GameAudioAsset, type GameEffectAsset, type GamePublication } from '@/game/api'
+import { MidiMusicPlayback } from '@/game/midiMusic'
 import type { GameData } from '@/game/gameData'
 import AudioCreateDialog from '@/components/AudioCreateDialog.vue'
 import VisualEffectEditor from '@/components/VisualEffectEditor.vue'
@@ -42,6 +45,7 @@ import ListFilter from '@/components/ListFilter.vue'
 import ListEntry from '@/components/ListEntry.vue'
 import UiBarButton from '@/components/UiBarButton.vue'
 import { editorIconPixels } from '@/composables/useEditorPreferences'
+import { useQueryFilters } from '@/composables/useQueryFilters'
 import AssetPicker, { type AssetPickerItem } from '@/components/AssetPicker.vue'
 import {
   displayName,
@@ -102,6 +106,8 @@ export interface SourceTileRef {
 const props = defineProps<{
   /** True while the IDE is shown; false while the game canvas has the hand. */
   visible: boolean
+  /** True when the IDE runs without a game runtime, for data-only screens. */
+  headless?: boolean
   tile: { x: number; y: number }
   /** Cartes déclarées par le jeu, dans l'ordre du manifeste. */
   maps: Array<{ id: string; name: string }>
@@ -218,22 +224,7 @@ const props = defineProps<{
     description?: string
     currentValue?: string
   }>
-  audioAssets: Array<{
-    id: string
-    name: string
-    kind: 'music' | 'sound'
-    volume: number
-    loop: boolean
-    license: string
-    category?: string
-    tags?: string[]
-    custom?: Record<string, unknown>
-    source:
-      | { type: 'file'; file: string }
-      | { type: 'zzfx'; params: number[] }
-      | { type: 'zzfx-sequence'; parts: number[][] }
-    url: string
-  }>
+  audioAssets: Array<Omit<GameAudioAsset, 'format'> & { url: string }>
   loadedTiles: Array<{
     id: string
     name: string
@@ -259,12 +250,10 @@ const props = defineProps<{
     colors?: ImageColors
     custom?: Record<string, unknown>
     mapUsage?: boolean
-    mapUsages?: MapUsage[]
+    usages?: AssetUsage[]
     walkSound?: string
     walkCost?: number
     dither?: DitherMode
-    shadow?: { asset: string; w?: number; h?: number }
-    shoreFoam?: string
     /** URL du PNG d'origine ; la vignette est découpée en CSS. */
     url: string
   }>
@@ -272,6 +261,8 @@ const props = defineProps<{
   paintTiles: Array<{
     id: string
     name: string
+    imageId: string
+    imageName: string
     url: string
     w: number
     h: number
@@ -284,6 +275,7 @@ const props = defineProps<{
     role?: string
     /** Tags de l'asset, choisis parmi les tags déclarés pour les images. */
     tags?: string[]
+    ops?: FilterOp[]
   }>
   paintTileId: string
   /** Variante imposée pour l'outil Sol. */
@@ -345,6 +337,8 @@ const props = defineProps<{
   ) => MapViewRenderer | null | Promise<MapViewRenderer | null>
   /** Déplace le jeu dans l’onglet Gameplay, ou le remet dans la page. */
   attachGameplay?: (host: HTMLElement | null) => void
+  /** Host for the lightweight map play session. */
+  attachMapPlayground?: (host: HTMLElement | null) => void
   /** Flush les sauvegardes runtime avant de figer une publication. */
   flushBeforePublish?: () => Promise<boolean>
   /** Aperçu de peinture courant, fourni par l’hôte du jeu. */
@@ -725,7 +719,6 @@ function setTileSearchInput(element: unknown): void {
   else if (!tileSearchInput.value?.isConnected) tileSearchInput.value = null
 }
 const libraryCategory = ref<LibraryCategory>('images')
-const selectedCharsetId = ref('')
 const charsetLayerTarget = ref<CharEditRequest | null>(null)
 const charsetLayerMeta = ref<CharSkinMeta | null>(null)
 const pendingCharsetEdit = ref<{ folder: string; file: string } | null>(null)
@@ -748,6 +741,7 @@ const ItemEditorScreen = defineAsyncComponent(() => import('@/components/ItemEdi
 const ItemEditor = defineAsyncComponent(() => import('@/components/ItemEditor.vue'))
 const BitmapEditor = defineAsyncComponent(() => import('@/components/BitmapEditor.vue'))
 const ZzfxEditor = defineAsyncComponent(() => import('@/components/ZzfxEditor.vue'))
+const MidiEditor = defineAsyncComponent(() => import('@/components/MidiEditor.vue'))
 
 /** Les outils de peinture forment la sous-barre de la page Map. */
 const pipetteTool = computed(
@@ -806,17 +800,22 @@ interface ScriptTab {
   label: string
   readonly?: boolean
 }
-const initialMapId = props.maps[0]?.id ?? props.map
-const initialMapTabId = `map:${initialMapId}`
-const openScriptTabs = ref<ScriptTab[]>([
-  {
-    id: initialMapTabId,
-    kind: 'map',
-    mapId: initialMapId,
-    label: props.maps.find((entry) => entry.id === initialMapId)?.name ?? initialMapId,
-  },
-])
-const activeScriptTabId = ref<string | null>(initialMapTabId)
+const showInitialMapTab = !props.headless || props.ideRoute?.screen === 'workspace'
+const initialMapId = showInitialMapTab ? (props.maps[0]?.id ?? props.map) : ''
+const initialMapTabId = initialMapId ? `map:${initialMapId}` : ''
+const openScriptTabs = ref<ScriptTab[]>(
+  initialMapTabId
+    ? [
+        {
+          id: initialMapTabId,
+          kind: 'map',
+          mapId: initialMapId,
+          label: props.maps.find((entry) => entry.id === initialMapId)?.name ?? initialMapId,
+        },
+      ]
+    : [],
+)
+const activeScriptTabId = ref<string | null>(initialMapTabId || null)
 const activeScriptLanguage = ref<'js' | 'python'>('js')
 const scriptTabCursorOffsets = reactive<Record<string, number>>({})
 type ScriptDockPanel =
@@ -1034,7 +1033,7 @@ const LEFT_SCREEN_IDE_LISTS: Partial<Record<LeftScreenTabId, IdeListScreen>> = {
 
 const scriptSlots = reactive<ScriptWorkspaceSlot[]>([
   { tabs: [], activeId: null },
-  { tabs: [initialMapTabId], activeId: initialMapTabId },
+  { tabs: initialMapTabId ? [initialMapTabId] : [], activeId: initialMapTabId || null },
   { tabs: [], activeId: null },
 ])
 const leftSidebarOpen = ref(false)
@@ -1042,13 +1041,38 @@ const floatingScriptTabs = reactive<ScriptFloatingWindow[]>([])
 let nextFloatingZ = 1500
 
 const ideVisibleRoute = computed<IdeRoute>(() => {
-  if (leftSidebarOpen.value) {
-    const list = LEFT_SCREEN_IDE_LISTS[scriptSlots[0]?.activeId as LeftScreenTabId]
-    if (list) return { screen: 'list', list }
-  }
   const active = scriptSlots[1]?.activeId ?? activeScriptTabId.value
+  const leftList = leftSidebarOpen.value
+    ? LEFT_SCREEN_IDE_LISTS[scriptSlots[0]?.activeId as LeftScreenTabId]
+    : null
+  if (active && isCharacterTabId(active)) {
+    const owner = leftScreenForTab(active)
+    const list = owner === 'game-mobs' ? 'mobs' : owner === 'game-characters' ? 'characters' : null
+    if (list && (!leftSidebarOpen.value || leftList === list)) {
+      return {
+        screen: 'character',
+        list,
+        id: characterTabCharacterId(active),
+      }
+    }
+  }
+  if (leftList) return { screen: 'list', list: leftList }
   if (active && isMapPreviewTabId(active)) {
-    return { screen: 'map', mapId: mapPreviewMapId(active) }
+    const state = mapDocumentViews[active]
+    return {
+      screen: 'map',
+      mapId: mapPreviewMapId(active),
+      view: state ? mapDocumentViewOf(state) : lastMapDocumentView.value,
+    }
+  }
+  if (active && isVisualEffectTabId(active)) {
+    return { screen: 'effect', effectId: visualEffectTabPresetId(active) }
+  }
+  if (active && isFilterTabId(active)) {
+    return { screen: 'effect', effectId: filterTabPresetId(active) }
+  }
+  if (active && isImageTabId(active)) {
+    return { screen: 'image', assetId: imageTabAssetId(active) }
   }
   return { screen: 'workspace' }
 })
@@ -1127,7 +1151,6 @@ const scriptMapMenuOpen = ref(false)
 const scriptMapTileInfoOpen = ref(false)
 
 type MapDocumentMode = 'code' | 'map'
-type MapDocumentView = 'code' | 'test' | 'design'
 interface MapDocumentViewState {
   mode: MapDocumentMode
   inspectMap: boolean
@@ -2101,7 +2124,9 @@ const filteredPaintGroups = computed(() => {
   return paintGroups.value
     .map((group) => ({
       ...group,
-      tiles: group.tiles.filter((tile) => tile.name.toLowerCase().includes(query)),
+      tiles: group.tiles.filter((tile) =>
+        tile.name.toLowerCase().includes(query) ||
+        tile.imageName.toLowerCase().includes(query)),
     }))
     .filter((group) => group.tiles.length > 0)
 })
@@ -2119,9 +2144,6 @@ const hasFilteredChoices = computed(
     (selectedMapLayer.value === 'npc' && filteredNpcs.value.length > 0),
 )
 
-const librarySearch = ref('')
-const libraryTagFilter = ref('')
-const libraryTypePath = ref<string[]>([])
 const LIBRARY_TYPE_ORDER = [
   'Images',
   'Music & Sounds',
@@ -2238,6 +2260,11 @@ const imageLibraryAssets = computed<LibraryAsset[]>(() =>
         tile.layer ?? '',
         tile.role ?? '',
         ...(tile.tags ?? []),
+        ...(tile.usages ?? []).flatMap((usage) => [
+          usage.name,
+          usage.category ?? '',
+          ...(usage.tags ?? []),
+        ]),
       ].join(' '),
       typePaths,
       tile,
@@ -2362,7 +2389,6 @@ const characterSetOptions = computed(() =>
 )
 function selectCharacterSet(id: string): void {
   selectedCharsetId.value = id
-  librarySearch.value = ''
   if (!isCharacterSetsSubtype.value) return
   const previousPart = libraryTypePath.value[2]
   const parts = id ? charsetPartNames(id) : []
@@ -2501,10 +2527,7 @@ function toggleLibraryTag(tag: string): void {
 }
 function selectLibraryCategory(category: LibraryCategory): void {
   libraryCategory.value = category
-  selectedCharsetId.value = ''
   closeCharacterLayerEditor()
-  librarySearch.value = ''
-  libraryTagFilter.value = ''
   if (category === 'libraries' || category === 'charsets') {
     libraryTypePath.value = []
     return
@@ -2545,6 +2568,46 @@ const activeLibraryTabId = computed<string | null>(() => {
     .sort((left, right) => right.z - left.z)
     .find((entry) => isLibraryTabId(entry.tabId))
   return floating?.tabId ?? null
+})
+function createLibraryQueryFilters(namespace: string) {
+  return useQueryFilters(namespace, {
+    q: '',
+    path: [] as string[],
+    tag: '',
+    charset: '',
+  })
+}
+const imageLibraryFilters = createLibraryQueryFilters('images')
+const musicLibraryFilters = createLibraryQueryFilters('music')
+const effectLibraryFilters = createLibraryQueryFilters('effects')
+const activeLibraryFilters = computed(() => {
+  if (activeLibraryTabId.value === 'library-audio') return musicLibraryFilters
+  if (activeLibraryTabId.value === 'library-effects') return effectLibraryFilters
+  return imageLibraryFilters
+})
+const librarySearch = computed({
+  get: () => activeLibraryFilters.value.q.value,
+  set: (value: string) => {
+    activeLibraryFilters.value.q.value = value
+  },
+})
+const libraryTagFilter = computed({
+  get: () => activeLibraryFilters.value.tag.value,
+  set: (value: string) => {
+    activeLibraryFilters.value.tag.value = value
+  },
+})
+const libraryTypePath = computed({
+  get: () => activeLibraryFilters.value.path.value,
+  set: (value: string[]) => {
+    activeLibraryFilters.value.path.value = value
+  },
+})
+const selectedCharsetId = computed({
+  get: () => activeLibraryFilters.value.charset.value,
+  set: (value: string) => {
+    activeLibraryFilters.value.charset.value = value
+  },
 })
 watch(
   activeLibraryTabId,
@@ -2689,7 +2752,9 @@ function openLibraryAsset(asset: LibraryAsset): void {
     else if (asset.effect.kind === 'filter') void openFilterTab(asset.effect.id)
   } else if (
     asset.kind === 'audio' &&
-    (asset.asset.source.type === 'zzfx' || asset.asset.source.type === 'zzfx-sequence')
+    (asset.asset.source.type === 'zzfx' ||
+      asset.asset.source.type === 'zzfx-sequence' ||
+      asset.asset.source.type === 'midi')
   ) {
     editSoundAsset(asset.asset)
   }
@@ -3025,7 +3090,11 @@ async function loadCharacterLibrary(): Promise<void> {
   charSetsLoading.value = true
   charSetsError.value = ''
   try {
-    charSets.value = await props.gameData?.loadCharSetsData() ?? []
+    charSets.value =
+      await traceBootPhase(
+        'Loading character library',
+        props.gameData?.loadCharSetsData() ?? Promise.resolve([]),
+      )
     charSetsLoaded.value = true
   } catch (reason) {
     charSetsError.value =
@@ -3034,6 +3103,10 @@ async function loadCharacterLibrary(): Promise<void> {
     charSetsLoading.value = false
   }
 }
+
+watch(isCharacterSetsSubtype, (active) => {
+  if (active) void loadCharacterLibrary()
+}, { immediate: true })
 
 async function onCharsetCreated(_id?: string): Promise<void> {
   props.gameData?.invalidateCharSetsData()
@@ -3347,6 +3420,9 @@ function buildNewImagePayload(): BitmapSavePayload {
   const fixedSize = fixedNewImageSize()
   const size = fixedSize ?? selectedNewImageSize()
   const isGround = type === 'ground' || type === 'surface'
+  const name =
+    newImageNameDraft.value.trim() ||
+    newImageDefaultName(type, newImageDecorTypeDraft.value, newImageHouseTypeDraft.value)
   const orientation: Orientation =
     isGround
       ? 'horizontal'
@@ -3367,15 +3443,10 @@ function buildNewImagePayload(): BitmapSavePayload {
   let role: string | undefined
   let autotile: string | undefined
   let variants = 1
-  let mapUsage = true
-  const mapUsages: MapUsage[] = []
-  if (type === 'ground') {
-    mapUsages.push({ type: 'ground' })
-  } else if (type === 'surface') {
+  if (type === 'surface') {
     layer = 'surface'
     autotile = 'blob47'
     variants = 47
-    mapUsages.push({ type: 'ground' })
   } else if (type === 'decor') {
     if (newImageDecorTypeDraft.value === 'fence') {
       role = 'fence-deco'
@@ -3385,12 +3456,6 @@ function buildNewImagePayload(): BitmapSavePayload {
       role = 'heap-deco'
       variants = 5
     }
-    mapUsages.push({
-      type: 'decor',
-      ...(role ? { role } : {}),
-      ...(autotile ? { autotile } : {}),
-      orientation,
-    })
   } else if (type === 'house') {
     const houseType = newImageHouseTypeDraft.value
     if (houseType === 'wall') role = 'wall'
@@ -3398,39 +3463,34 @@ function buildNewImagePayload(): BitmapSavePayload {
     else if (houseType === 'door') role = 'door'
     else if (houseType === 'window') role = 'window'
     if (houseType !== 'door' && houseType !== 'window') layer = 'structure'
-    mapUsages.push({
-      type: 'decor',
-      ...(role ? { role } : {}),
-      ...(layer ? { layer } : {}),
-      orientation,
-    })
   } else if (type === 'other') {
     layer = 'other'
-    mapUsage = false
   }
+  const usages: AssetUsage[] = type === 'other'
+    ? []
+    : [{
+        id: 'new_usage',
+        name,
+        ...(isGround
+          ? { ground: { id: 'new_usage', orientation, collision: false } }
+          : { decor: { id: 'new_usage', orientation, collision: false } }),
+        ...(layer ? { layer } : {}),
+        ...(role ? { role } : {}),
+        ...(autotile ? { autotile } : {}),
+      }]
   return {
     png: blankImagePng(size.width * variants, size.height),
     collision: false,
     variantCollisions: [],
-    name:
-      newImageNameDraft.value.trim() ||
-      newImageDefaultName(type, newImageDecorTypeDraft.value, newImageHouseTypeDraft.value),
+    name,
     width: size.width,
     height: size.height,
     variants,
     kind: isGround ? 'ground' : 'decor',
-    ...(layer ? { layer } : {}),
-    ...(role ? { role } : {}),
-    ...(autotile ? { autotile } : {}),
-    mapUsages,
-    orientation,
-    tileCenter: { x: size.width / 2, y: size.height / 2 },
-    tags: [...newImageTagsDraft.value],
+    usages,
     ...(newImageCustomDataDraft.value && Object.keys(newImageCustomDataDraft.value).length
       ? { custom: { ...newImageCustomDataDraft.value } }
       : {}),
-    mapUsage,
-    dither: 'truecolor',
     variantNames: [],
   }
 }
@@ -3587,14 +3647,12 @@ function imageEditorPropsForAsset(assetId: string) {
     initialCategory: tile.category,
     initialCustom: tile.custom,
     initialMapUsage: tile.mapUsage,
-    initialMapUsages: tile.mapUsages,
+    initialUsages: tile.usages,
     initialWalkSound: tile.walkSound,
     initialWalkCost: tile.walkCost ?? 1,
     initialFps: tile.fps,
     initialLoop: tile.loop,
     initialDither: tile.dither ?? 'bayer2',
-    initialShadow: tile.shadow,
-    initialShoreFoam: tile.shoreFoam,
     showMetadata: true,
     editableVariants: true,
     resizable: imageTypePaths(tile).some(
@@ -3768,8 +3826,24 @@ async function deleteSoundTab(assetId: string): Promise<void> {
 }
 
 function editSoundAsset(asset: (typeof props.audioAssets)[number]): void {
-  if (asset.source.type !== 'zzfx' && asset.source.type !== 'zzfx-sequence') return
+  if (
+    asset.source.type !== 'zzfx' &&
+    asset.source.type !== 'zzfx-sequence' &&
+    asset.source.type !== 'midi'
+  ) {
+    return
+  }
   void openSoundTab(asset.id)
+}
+
+function soundTabMidiAsset(tabId: string): (typeof props.audioAssets)[number] | null {
+  const asset = props.audioAssets.find((entry) => entry.id === soundTabAssetId(tabId))
+  return asset?.source.type === 'midi' ? asset : null
+}
+
+function toggleSoundTabPreview(tabId: string): void {
+  const asset = props.audioAssets.find((entry) => entry.id === soundTabAssetId(tabId))
+  if (asset) toggleAudio(asset)
 }
 
 function closeSoundAssetPicker(): void {
@@ -3822,6 +3896,7 @@ const visualEffectPreviewAnchor = ref({ x: 16, y: 16 })
 let visualEffectPreviewCloseTimer: ReturnType<typeof setTimeout> | undefined
 let previewAudio: HTMLAudioElement | null = null
 let previewSource: AudioBufferSourceNode | null = null
+let previewMidi: MidiMusicPlayback | null = null
 
 function stopPreviewAudio(): void {
   if (previewAudio) {
@@ -3840,11 +3915,14 @@ function stopPreviewAudio(): void {
     }
   }
   previewSource = null
+  previewMidi?.stop()
   playingAudioId.value = ''
 }
 
 function disposePreviewAudio(): void {
   stopPreviewAudio()
+  previewMidi?.destroy()
+  previewMidi = null
   if (!previewAudio) return
   previewAudio.onended = null
   previewAudio.removeAttribute('src')
@@ -3971,7 +4049,7 @@ async function confirmNewFilter(): Promise<void> {
     name,
     kind: 'filter',
     duration: 0,
-    ops: [{ type: 'adjust', hue: 0, contrast: 0, luminance: 0 }],
+    ops: [{ type: 'adjust', hue: 0, saturation: 0, contrast: 0, luminance: 0 }],
   }
   const saved = await saveEffectPreset(meta)
   if (!saved) return
@@ -4143,21 +4221,26 @@ function stopEffectPreview(effect: EffectSummary): void {
   emit('effectStop', effect.id)
 }
 
-function toggleAudio(asset: {
-  id: string
-  url: string
-  volume: number
-  source:
-    | { type: 'file'; file: string }
-    | { type: 'zzfx'; params: number[] }
-    | { type: 'zzfx-sequence'; parts: number[][] }
-}): void {
+function toggleAudio(
+  asset: Omit<GameAudioAsset, 'format'> & { url: string },
+): void {
   if (playingAudioId.value === asset.id) {
     stopPreviewAudio()
     return
   }
   stopPreviewAudio()
   const gain = Math.min(1, Math.max(0, asset.volume))
+  if (asset.source.type === 'midi') {
+    const playback = (previewMidi ??= new MidiMusicPlayback())
+    playingAudioId.value = asset.id
+    void playback.start(asset, { gain, loop: false, url: asset.url }).then((started) => {
+      if (started) return
+      void playback.resume().then((resumed) => {
+        if (!resumed && playingAudioId.value === asset.id) stopPreviewAudio()
+      })
+    })
+    return
+  }
   if (asset.source.type === 'zzfx' || asset.source.type === 'zzfx-sequence') {
     void ZZFX.audioContext.resume()
     let samples: Float32Array
@@ -4274,19 +4357,51 @@ function parseScriptFunctions(
   return functions
 }
 
+function mergeScriptFunctions(...lists: ScriptInsertFunction[][]): ScriptInsertFunction[] {
+  const seen = new Set<string>()
+  const functions: ScriptInsertFunction[] = []
+  for (const list of lists) {
+    for (const fn of list) {
+      if (seen.has(fn.name)) continue
+      seen.add(fn.name)
+      functions.push(fn)
+    }
+  }
+  return functions.sort((a, b) =>
+    a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }),
+  )
+}
+
+/** Functions declared by the general game scripts of the libraries. */
+const libraryGameFunctions = computed<ScriptInsertFunction[]>(() => {
+  const source = Object.entries(libraryScriptSources)
+    .filter(([id]) => id.endsWith(':game'))
+    .map(([, code]) => code)
+  const seen = new Set<string>()
+  const functions: ScriptInsertFunction[] = []
+  for (const code of source) {
+    functions.push(...parseScriptFunctions(code, 'game', seen))
+  }
+  return functions.sort((a, b) =>
+    a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }),
+  )
+})
+
 /** Fonctions disponibles dans l'éditeur de script de la carte. */
 const scriptFunctions = computed<ScriptInsertFunction[]>(() => {
-  const seen = new Set<string>()
-  return [
-    ...parseScriptFunctions(props.mapSource, 'map', seen),
-    ...parseScriptFunctions(props.globalCode, 'game', seen),
-  ].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }))
+  return mergeScriptFunctions(
+    parseScriptFunctions(props.mapSource, 'map'),
+    parseScriptFunctions(props.globalCode, 'game'),
+    libraryGameFunctions.value,
+  )
 })
 
 /** Fonctions disponibles dans le script global du jeu. */
 const globalScriptFunctions = computed<ScriptInsertFunction[]>(() =>
-  parseScriptFunctions(props.globalCode, 'game')
-    .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })),
+  mergeScriptFunctions(
+    parseScriptFunctions(props.globalCode, 'game'),
+    libraryGameFunctions.value,
+  ),
 )
 
 const activeScriptTab = computed<ScriptTab | null>(() =>
@@ -4338,12 +4453,21 @@ function scriptTabError(tab: ScriptTab): string {
 
 function scriptTabFunctions(tab: ScriptTab): ScriptInsertFunction[] {
   if (tab.kind === 'game') return globalScriptFunctions.value
-  if (tab.kind === 'library') return []
-  const seen = new Set<string>()
-  return [
-    ...parseScriptFunctions(scriptTabValue(tab), 'map', seen),
-    ...parseScriptFunctions(props.globalCode, 'game', seen),
-  ].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }))
+  if (tab.kind === 'library') {
+    return mergeScriptFunctions(
+      parseScriptFunctions(
+        scriptTabValue(tab),
+        tab.id.endsWith(':game') ? 'game' : 'map',
+      ),
+      parseScriptFunctions(props.globalCode, 'game'),
+      libraryGameFunctions.value,
+    )
+  }
+  return mergeScriptFunctions(
+    parseScriptFunctions(scriptTabValue(tab), 'map'),
+    parseScriptFunctions(props.globalCode, 'game'),
+    libraryGameFunctions.value,
+  )
 }
 
 function scriptTabLoading(tab: ScriptTab): boolean {
@@ -4781,7 +4905,7 @@ function mapBrowserEntryIconPaths(id: string): string[] {
     : SCRIPT_TAB_ICONS['game-script']
 }
 
-const mapSearch = ref('')
+const { q: mapSearch } = useQueryFilters('maps', { q: '' })
 const mapBrowserPreviews = ref<Record<string, MapData>>({})
 const libraryMapBrowserPreviews = ref<Record<string, { map: MapData; assets: GameAsset[] }>>({})
 let mapBrowserPreviewsToken = 0
@@ -5765,6 +5889,22 @@ function setGameplayHost(element: unknown): void {
   })
 }
 
+let mapPlaygroundHostElement: HTMLElement | null = null
+function setMapPlaygroundHost(element: unknown): void {
+  const next = element instanceof HTMLElement ? element : null
+  if (next) {
+    if (next === mapPlaygroundHostElement) return
+    mapPlaygroundHostElement = next
+    props.attachMapPlayground?.(next)
+    return
+  }
+  if (!mapPlaygroundHostElement) return
+  mapPlaygroundHostElement = null
+  void nextTick(() => {
+    if (!mapPlaygroundHostElement) props.attachMapPlayground?.(null)
+  })
+}
+
 function removeFloatingTab(tabId: string): void {
   const index = floatingScriptTabs.findIndex((entry) => entry.tabId === tabId)
   if (index >= 0) floatingScriptTabs.splice(index, 1)
@@ -6073,8 +6213,12 @@ function confirmDeleteGameMap(): void {
   if (target) emit('deleteMap', target.id)
 }
 
-async function openMapPreview(mapId: string, slotIndex = 1): Promise<boolean> {
-  const inheritedView = lastMapDocumentView.value
+async function openMapPreview(
+  mapId: string,
+  slotIndex = 1,
+  view?: MapDocumentView,
+): Promise<boolean> {
+  const inheritedView = view ?? lastMapDocumentView.value
   const opened = await openScriptTab(mapPreviewTabId(mapId), slotIndex)
   if (!opened) return false
   setMapDocumentView(mapPreviewTabId(mapId), inheritedView)
@@ -6112,6 +6256,7 @@ async function openMapBrowserEntry(id: string): Promise<void> {
 
 async function openImageTab(assetId: string): Promise<void> {
   const tabId = imageTabId(assetId)
+  leftSidebarOpen.value = false
   if (findWorkspaceTabSlot(tabId) !== null) {
     activateWorkspaceTab(tabId)
     return
@@ -6849,7 +6994,14 @@ function restoreIdeSettings(): void {
 function sameIdeRoute(a: IdeRoute, b: IdeRoute): boolean {
   if (a.screen !== b.screen) return false
   if (a.screen === 'list' && b.screen === 'list') return a.list === b.list
-  if (a.screen === 'map' && b.screen === 'map') return a.mapId === b.mapId
+  if (a.screen === 'character' && b.screen === 'character') {
+    return a.list === b.list && a.id === b.id
+  }
+  if (a.screen === 'map' && b.screen === 'map') {
+    return a.mapId === b.mapId && (a.view ?? 'design') === (b.view ?? 'design')
+  }
+  if (a.screen === 'image' && b.screen === 'image') return a.assetId === b.assetId
+  if (a.screen === 'effect' && b.screen === 'effect') return a.effectId === b.effectId
   return true
 }
 
@@ -6858,12 +7010,37 @@ async function applyIdeRoute(route: IdeRoute): Promise<void> {
     openLeftScreen(IDE_LIST_SCREEN_TABS[route.list])
     return
   }
+  if (route.screen === 'character') {
+    openLeftScreen(route.list === 'mobs' ? 'game-mobs' : 'game-characters')
+    focusNpcId.value = route.id
+    await openFileTab(characterTabId(route.id))
+    return
+  }
+  if (route.screen === 'effect') {
+    if (visualEffectMetaForId(route.effectId) || visualEffectPresetSummary(route.effectId)) {
+      await openVisualEffectTab(route.effectId)
+      leftSidebarOpen.value = false
+      return
+    }
+    if (filterPresetSummary(route.effectId)) {
+      await openFilterTab(route.effectId)
+      leftSidebarOpen.value = false
+      return
+    }
+    openLeftScreen('library-effects')
+    return
+  }
+  if (route.screen === 'image') {
+    await openImageTab(route.assetId)
+    leftSidebarOpen.value = false
+    return
+  }
   if (route.screen === 'map') {
     if (!props.maps.some((entry) => entry.id === route.mapId)) {
       openLeftScreen('maps')
       return
     }
-    await openMapPreview(route.mapId, 1)
+    await openMapPreview(route.mapId, 1, route.view)
     leftSidebarOpen.value = false
   }
 }
@@ -6899,15 +7076,22 @@ function scheduleIdeSettingsSave(): void {
 
 restoreIdeSettings()
 watch([mapZoom, mapContentPercent, scriptSourcePercent, tileInfoPercent], scheduleIdeSettingsSave)
+let applyingIdeRoute = false
+let ideRouteApplyToken = 0
 watch(
   () => props.ideRoute,
   (route) => {
     if (!route || sameIdeRoute(route, ideVisibleRoute.value)) return
-    void applyIdeRoute(route)
+    const token = ++ideRouteApplyToken
+    applyingIdeRoute = true
+    void applyIdeRoute(route).finally(() => {
+      if (token === ideRouteApplyToken) applyingIdeRoute = false
+    })
   },
   { immediate: true },
 )
 watch(ideVisibleRoute, (route) => {
+  if (applyingIdeRoute) return
   if (props.ideRoute && sameIdeRoute(route, props.ideRoute)) return
   emit('viewChange', route)
 })
@@ -6917,11 +7101,13 @@ watch(
   (visible) => {
     if (visible) {
       if (gameplayHostElement) props.attachGameplay?.(gameplayHostElement)
+      if (mapPlaygroundHostElement) props.attachMapPlayground?.(mapPlaygroundHostElement)
       void nextTick(syncMapArea)
       attachActiveMapEditor()
       return
     }
     if (gameplayHostElement) props.attachGameplay?.(null)
+    if (mapPlaygroundHostElement) props.attachMapPlayground?.(null)
     closeCharacterLayerEditor()
     openPicker.value = null
     clonePickerLayer.value = null
@@ -6948,11 +7134,51 @@ watch(
   },
 )
 
+watch(
+  () => props.headless,
+  (headless) => {
+    if (headless !== false) return
+    void loadLibraryScriptOptions()
+    void loadCharacterLibrary()
+    void refreshGameNpcs()
+  },
+)
+
+watch(
+  () => props.ideRoute,
+  (route) => {
+    if (!props.headless || !route) return
+    if (
+      route.screen === 'list' &&
+      (route.list === 'characters' || route.list === 'mobs')
+    ) {
+      void loadCharacterLibrary()
+      void refreshGameNpcs()
+    }
+    if (
+      route.screen === 'workspace' ||
+      route.screen === 'map' ||
+      (route.screen === 'list' && route.list === 'maps')
+    ) {
+      void loadLibraryScriptOptions()
+    }
+  },
+  { immediate: true },
+)
+
 onMounted(() => {
   const libraryTabId = activeLibraryTabId.value
+  if (DEBUG.VERBOSE_STARTUP) {
+    console.log('[debug][startup] IDE workspace mounted', {
+      at: Math.round(performance.now()),
+      tab: libraryTabId,
+    })
+  }
   if (libraryTabId) syncLibraryTabView(libraryTabId)
-  void loadLibraryScriptOptions()
-  void loadCharacterLibrary()
+  if (!props.headless) {
+    void loadLibraryScriptOptions()
+    void loadCharacterLibrary()
+  }
   attachActiveMapEditor()
   window.addEventListener('pagehide', saveIdeSettingsNow)
   document.addEventListener('pointerdown', closeTitleActionsOnPointerDown)
@@ -6961,7 +7187,7 @@ onMounted(() => {
   window.addEventListener('keydown', onWorkspaceShortcutKeydown, true)
   window.addEventListener('resize', syncMapArea)
   if (props.visible) root.value?.focus()
-  void refreshGameNpcs()
+  if (!props.headless) void refreshGameNpcs()
 })
 
 onBeforeUnmount(() => {
@@ -6992,6 +7218,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('pointercancel', stopMapDocumentResize)
   mapDocumentResize = null
   props.attachGameplay?.(null)
+  props.attachMapPlayground?.(null)
   mapAreaObserver?.disconnect()
   document.documentElement.style.removeProperty('--map-area-top')
   document.documentElement.style.removeProperty('--map-area-left')
@@ -7586,7 +7813,7 @@ onBeforeUnmount(() => {
                                   >
                                     <div
                                       class="script-gameplay-host"
-                                      :ref="(element) => setGameplayHost(element)"
+                                      :ref="(element) => setMapPlaygroundHost(element)"
                                     />
                                   </div>
                                   <div
@@ -8046,7 +8273,7 @@ onBeforeUnmount(() => {
                                   <template #preview>
                                     <div
                                       v-if="isMapPreviewTabId(entry.id)"
-                                      class="map-browser-preview map-browser-preview--readonly"
+                                      class="map-browser-preview"
                                       :title="`Preview of ${entry.label}`"
                                     >
                                       <MiniMap
@@ -8066,7 +8293,7 @@ onBeforeUnmount(() => {
                                     </div>
                                     <div
                                       v-else-if="isLibraryMapEntry(entry.id)"
-                                      class="map-browser-preview map-browser-preview--readonly"
+                                      class="map-browser-preview"
                                       :title="`Preview of ${entry.label}`"
                                     >
                                       <MiniMap
@@ -8095,6 +8322,7 @@ onBeforeUnmount(() => {
                           class="script-embedded-page"
                         >
                           <NpcEditor
+                            key="char"
                             :game-id="gameId"
                             :focus-npc-id="focusNpcId"
                             :revision="charRevision"
@@ -8108,6 +8336,7 @@ onBeforeUnmount(() => {
                           class="script-embedded-page"
                         >
                           <NpcEditor
+                            key="npc"
                             :game-id="gameId"
                             :focus-npc-id="focusNpcId"
                             :revision="charRevision"
@@ -8414,7 +8643,7 @@ onBeforeUnmount(() => {
                                       </svg>
                                     </button>
                                     <button
-                                      v-if="asset.asset.source.type === 'zzfx' || asset.asset.source.type === 'zzfx-sequence'"
+                                      v-if="asset.asset.source.type === 'zzfx' || asset.asset.source.type === 'zzfx-sequence' || asset.asset.source.type === 'midi'"
                                       type="button"
                                       class="resource-edit-icon"
                                       title="Edit"
@@ -8504,8 +8733,18 @@ onBeforeUnmount(() => {
                           <p v-else class="script-tile-info-empty">Image not found.</p>
                         </template>
                         <template v-else-if="isSoundTabId(tabId)">
+                          <MidiEditor
+                            v-if="soundTabMidiAsset(tabId)"
+                            :key="`midi-${tabId}`"
+                            :asset-id="soundTabAssetId(tabId)"
+                            :name="soundTabMidiAsset(tabId)?.name ?? ''"
+                            :url="soundTabMidiAsset(tabId)?.url ?? ''"
+                            :playing="playingAudioId === soundTabAssetId(tabId)"
+                            @toggle-preview="toggleSoundTabPreview(tabId)"
+                            @delete-sound="deleteSoundTab(soundTabAssetId(tabId))"
+                          />
                           <ZzfxEditor
-                            v-if="soundTabAssetExists(tabId)"
+                            v-else-if="soundTabAssetExists(tabId)"
                             :key="tabId"
                             :tab-id="tabId || ''"
                             :save-document="
@@ -8773,7 +9012,7 @@ onBeforeUnmount(() => {
       :open="scriptItemPickerOpen"
       :items="scriptItemOptions"
       title="Choose an item"
-      help="L'identifiant est utilisé dans give, take et has."
+      help="The id is used in give, take and has."
       @select="chooseScriptItem"
       @close="closeScriptItemPicker"
     />
@@ -10088,21 +10327,6 @@ onBeforeUnmount(() => {
   border-radius: 5px;
   background: var(--ed-button-bg);
   color: var(--ed-accent);
-  cursor: pointer;
-}
-
-.map-browser-preview:hover,
-.map-browser-preview:focus-visible {
-  border-color: var(--ed-accent);
-  background: var(--ed-surface-3);
-  outline: none;
-}
-
-.map-browser-preview--readonly,
-.map-browser-preview--readonly:hover {
-  border-color: var(--ed-border-control);
-  background: var(--ed-button-bg);
-  cursor: default;
 }
 
 .map-browser-preview svg {
@@ -10119,6 +10343,7 @@ onBeforeUnmount(() => {
   width: 44px;
   height: 44px;
   object-fit: contain;
+  pointer-events: none;
 }
 
 .map-dialog-fields {

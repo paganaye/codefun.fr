@@ -63,9 +63,10 @@ Ces points sont en place et ne doivent pas être replanifiés.
   `camera.scrollTo` / `camera.scrollBy` / `camera.followPlayer`, et variables
   `game.menuEnabled` / `game.saveEnabled`.
 - Librairie G1 : base générique (portes, HUD, menu pause) et briques RPG
-  optionnelles (vie/mana/or, combat, boutiques) activées par défaut et
-  désactivables avec `gameConsts.useLife` / `useMana` / `useGold` /
-  `useDiamonds` / `useCombat` / `useShop`.
+  optionnelles (vie/mana/or, combat, boutiques). Switches are game variables
+  (`game.useLife`, `useMana`, `useGold`, `useDiamonds`, `useCombat`, `useShop`).
+  Life and gold are enabled by default; mana, diamonds, combat and shops start at
+  `false` and can be enabled from the editor.
 - Surcharge de fonction de librairie depuis un jeu : `libA.foo = maFonction`,
   valable pour la session et pour tous les appelants de la librairie.
 - Accès à la portée du jeu depuis une librairie : `game.foo` cible les gamevars

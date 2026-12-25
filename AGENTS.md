@@ -53,6 +53,7 @@
 
 ## While working
 
+- **Reuse existing components first.** Always use the existing component for equivalent UI instead of rebuilding it. If reusing it is difficult or awkward, tell the user and decide together whether to create a new component or adapt the existing one. Never create a new component without agreement.
 - **Read before editing.** Inspect the relevant files and existing changes before modifying anything; never edit blind.
 - **Never stage, commit, push, reset, rebase, switch branches, or rewrite history without an explicit request.** Never discard or overwrite unrelated worktree changes. Check `git status` and `git diff` before editing when the tree may be dirty.
 - **Do not add tests without an explicit request** (unit, e2e, Cypress, Playwright). Otherwise verify with `pnpm type-check` and `pnpm build`. When tests are explicitly requested, add them (Vitest).

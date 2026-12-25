@@ -1,37 +1,40 @@
 {
-  "revision": 4,
+  "revision": 5,
   "binary": true,
   "content": {
-    "format": "codefun-tile@1",
+    "format": "codefun-tile@2",
     "id": "grass_tuft",
     "name": "Grass Tuft",
     "source": {
       "file": "pipoya/tiles/[P]1x1Floor-Walkable-Decorations.png",
       "position": "case 0,0"
     },
-    "kind": "decor",
     "footprint": [
       1,
       1
     ],
-    "collision": false,
     "w": 32,
     "h": 32,
     "anim": 1,
     "variants": 2,
-    "tags": [
-      "grass",
-      "outdoor",
-      "plant"
-    ],
-    "orientation": "horizontal",
-    "tileCenter": {
-      "x": 16,
-      "y": 16
-    },
-    "mapUsages": [
+    "usages": [
       {
-        "type": "decor"
+        "id": "grass_tuft",
+        "name": "Grass Tuft",
+        "tags": [
+          "grass",
+          "outdoor",
+          "plant"
+        ],
+        "decor": {
+          "id": "grass_tuft",
+          "orientation": "horizontal",
+          "tileCenter": {
+            "x": 16,
+            "y": 16
+          },
+          "collision": false
+        }
       }
     ],
     "colors": {

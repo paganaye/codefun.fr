@@ -7,6 +7,11 @@ import { normalizeZzfxParams, type ZzfxSavePayload } from '@/components/zzfxEdit
 import type { GameAudioAsset, GameEffectAsset } from '@/game/api'
 import type { CellData, CellSides, DzValue, FlipMode, MapData, MapLayer, TileOffset } from '@/game/GameMap'
 import type { GameAsset, GameAssetKind } from '@/game/GameMap'
+import { GameMap } from '@/game/GameMap'
+import { buildTiles3D, disposeTiles3D } from '@/game/render/three/tiles3d'
+import { createMapPreviewRenderer as createStandaloneMapPreviewRenderer } from '@/game/mapPreviewRenderer'
+import { createEditorOnlyGame } from '@/game/editorOnlyGame'
+import { summarizeGameEffects } from '@/game/ui/screenEffects'
 import { DEBUG, EDIT_FLOORS, FLOOR_HEIGHT, TILE, WALL_WIDTH } from '@/AppConsts'
 import { createEditorGameProxy } from '@/game/editorGameProxy'
 import type { MapDocument } from '@/game/mapDocument'
@@ -15,8 +20,10 @@ import { PAINT_CLONE_NONE, roofStampCells, shapeCells, sideRoofVariants, type Pa
 import { wallVariant } from '@/game/autotile'
 import { editorFloor } from '@/game/editorFloor'
 import type { TileInfo, GameTileSummary } from '@/game/tiles'
-import type { Collision, MapUsage } from '@/game/codefunPng'
-import type { Orientation, TileCenter } from '@/game/anchor'
+import type { AssetUsage, Collision } from '@/game/codefunPng'
+import { resolveAnchor, type Orientation, type TileCenter } from '@/game/anchor'
+import { usageMapEntries, usageRenderOps } from '@/game/assetUsages'
+import type { FilterOp } from '@/game/imageFilters'
 import type { CharSkinMeta } from '@/game/charSkinMeta'
 import type { NpcAppearance } from '@/game/npcs'
 import type { MapSettingsRequest } from '@/game/mapSettings'
@@ -31,7 +38,9 @@ import { clearCharacterAssetCache } from '@/game/render/three/characterFrames'
 import type { VarValue } from '@/game/variables'
 import type { ItemStack } from '@/game/items'
 import type { ScriptTestRequest } from '@/components/scriptEditor'
+import { idePageTitle, setAppTitle } from '@/pageTitle'
 import {
+  buildAppUrl,
   currentRoute,
   navigate,
   parseSaveId,
@@ -73,8 +82,105 @@ const host = ref<HTMLDivElement | null>(null)
 
 const saveIdent = computed<SaveIdent | null>(() => parseSaveId(props.saveId ?? ''))
 const ideRoute = ref<IdeRoute | null>(null)
+const headlessIde = ref(false)
+let gameRuntimePromise: Promise<void> | null = null
 let applyingRoute = false
 let mapTransitionTarget: string | null = null
+
+function isImagesIdeRoute(route: IdeRoute | null): boolean {
+  return route?.screen === 'image' || (route?.screen === 'list' && route.list === 'images')
+}
+
+function isPlaygroundIdeRoute(route: IdeRoute | null): boolean {
+  return route?.screen === 'list' && route.list === 'playground'
+}
+
+function isMapIdeRoute(route: IdeRoute | null): boolean {
+  return route?.screen === 'map' || (route?.screen === 'list' && route.list === 'maps')
+}
+
+function isCharacterIdeRoute(route: IdeRoute | null): boolean {
+  return (
+    route?.screen === 'character' ||
+    (route?.screen === 'list' && (route.list === 'characters' || route.list === 'mobs'))
+  )
+}
+
+function isItemIdeRoute(route: IdeRoute | null): boolean {
+  return route?.screen === 'list' && route.list === 'items'
+}
+
+function isAudioIdeRoute(route: IdeRoute | null): boolean {
+  return route?.screen === 'list' && route.list === 'music'
+}
+
+function isEffectIdeRoute(route: IdeRoute | null): boolean {
+  return route?.screen === 'effect' || (route?.screen === 'list' && route.list === 'effects')
+}
+
+function isWorkspaceIdeRoute(route: IdeRoute | null): boolean {
+  return route?.screen === 'workspace'
+}
+
+function isHeadlessIdeRoute(route: IdeRoute | null): boolean {
+  return (
+    isImagesIdeRoute(route) ||
+    isMapIdeRoute(route) ||
+    isCharacterIdeRoute(route) ||
+    isItemIdeRoute(route) ||
+    isAudioIdeRoute(route) ||
+    isEffectIdeRoute(route) ||
+    isWorkspaceIdeRoute(route)
+  )
+}
+
+function initialHeadlessIdeRoute(): IdeRoute | null {
+  if (props.version) return null
+  const route = currentRoute.value
+  if (route.kind !== 'game' || route.ident.saveId !== props.saveId) return null
+  return route.ide && isHeadlessIdeRoute(route.ide) ? route.ide : null
+}
+
+function navigateToFullRoute(route: IdeRoute | null): void {
+  if (!saveIdent.value) return
+  const target: AppRoute = {
+    kind: 'game',
+    ident: saveIdent.value,
+    ide: route,
+    ...(props.version && props.version > 0 ? { version: props.version } : {}),
+  }
+  window.location.href = buildAppUrl(target)
+}
+
+function createHeadlessEditorGame(store: GameData): GameHandle {
+  return createEditorOnlyGame(store, () => editorDocument, {
+    openDocument: (mapId) => ensureEditorDocument(mapId),
+  })
+}
+
+async function preloadHeadlessImages(store: GameData): Promise<void> {
+  if (preloadedImageStores.has(store)) return
+  preloadedImageStores.add(store)
+  const ids = store.assetManager.images.map((meta) => meta.id)
+  await store.preloadCachedImages(ids)
+}
+
+function syncHeadlessImageCache(): void {
+  const store = gameData.value
+  if (!store || syncedImageStores.has(store)) return
+  syncedImageStores.add(store)
+  void (async () => {
+    try {
+      await preloadHeadlessImages(store)
+      if (gameData.value === store) refreshGameAssets()
+      const ids = store.assetManager.images.map((meta) => meta.id)
+      await store.syncImages(ids)
+      if (gameData.value === store) refreshGameAssets()
+    } catch (error) {
+      console.warn('[assets] image cache sync failed', error)
+    }
+  })()
+}
 
 function currentIdeLocationRoute(): IdeRoute | null {
   return ideOpen.value ? ideRoute.value ?? { screen: 'workspace' } : null
@@ -97,28 +203,14 @@ function syncLocationUrl(options: { replace?: boolean } = {}): void {
 }
 
 const error = ref<string | null>(null)
-const audioAssets = ref<Array<{
-  id: string
-  name: string
-  kind: 'music' | 'sound'
-  volume: number
-  loop: boolean
-  license: string
-  category?: string
-  tags?: string[]
-  custom?: Record<string, unknown>
-  source:
-    | { type: 'file'; file: string }
-    | { type: 'zzfx'; params: number[] }
-    | { type: 'zzfx-sequence'; parts: number[][] }
-  url: string
-}>>([])
+const audioAssets = ref<Array<Omit<GameAudioAsset, 'format'> & { url: string }>>([])
 const assetEditorOpen = ref(false)
 const assetEditorPng = ref<string | null>(null)
 const assetEditorName = ref('Decoration')
 const assetEditorCollision = ref<Collision | null>(null)
 const assetEditorVariantCollisions = ref<Collision[] | null>(null)
 const assetEditorId = ref<string | null>(null)
+const assetEditorProposedId = ref<string | null>(null)
 const assetEditorCell = ref<{
   w: number
   h: number
@@ -130,14 +222,12 @@ const assetEditorCell = ref<{
   tileCenter?: TileCenter
   tags?: string[]
   mapUsage?: boolean
-  mapUsages?: MapUsage[]
+  usages?: AssetUsage[]
   walkSound?: string
   walkCost?: number
   fps?: number
   loop?: boolean
   dither?: DitherMode
-  shadow?: { asset: string; w?: number; h?: number }
-  shoreFoam?: string
 }>({
   w: 32,
   h: 32,
@@ -166,6 +256,10 @@ const charRevision = ref(0)
 const ideOpen = ref(false)
 const floating = ref(false)
 const gameplayHostAttached = ref(false)
+let gameplayHostElement: HTMLElement | null = null
+let mapPlaygroundHostElement: HTMLElement | null = null
+const preloadedImageStores = new WeakSet<GameData>()
+const syncedImageStores = new WeakSet<GameData>()
 const ideMounted = ref(false)
 const codeTile = ref({ x: 0, y: 0 })
 const codeTileInfo = ref<TileInfo | null>(null)
@@ -237,6 +331,30 @@ let stopEditorDocumentSubscription: (() => void) | null = null
 const editorRevision = ref(0)
 const gameData = shallowRef<GameData | null>(null)
 provideGameData(gameData)
+const pageGameName = computed(() => gameData.value?.manifest?.name?.trim() || gameId.value)
+const pageTitle = computed(() => {
+  if (ideOpen.value) {
+    const route: IdeRoute = ideRoute.value ?? { screen: 'workspace' }
+    const mapName = route.screen === 'map'
+      ? codeMaps.value.find((entry) => entry.id === route.mapId)?.name ?? ''
+      : ''
+    let documentName = ''
+    let documentKind = ''
+    if (route.screen === 'effect') {
+      const effect = codeEffects.value.find((entry) => entry.id === route.effectId)
+      documentName = effect?.name ?? route.effectId
+      documentKind = effect?.kind === 'filter' ? 'Image filter' : 'Visual effect'
+    }
+    if (route.screen === 'image') {
+      const tile = codeGameTilesData.value.find((entry) => entry.id === route.assetId)
+      documentName = tile?.name ?? route.assetId
+      documentKind = 'Image'
+    }
+    return idePageTitle(route, pageGameName.value, { mapName, documentName, documentKind })
+  }
+  return `Play - ${pageGameName.value}`
+})
+watch(pageTitle, (title) => setAppTitle(title), { immediate: true })
 let unmounting = false
 let saveTimer: ReturnType<typeof setTimeout> | undefined
 let globalSaveTimer: ReturnType<typeof setTimeout> | undefined
@@ -253,6 +371,8 @@ function isPaintTool(tool: EditTool): tool is PaintTool {
 type PaintPaletteTile = {
   id: string
   name: string
+  imageId: string
+  imageName: string
   kind: 'ground' | 'decor'
   url: string
   w: number
@@ -268,6 +388,7 @@ type PaintPaletteTile = {
   anchorY?: number
   fps?: number
   loop?: boolean
+  ops?: FilterOp[]
 }
 const ideScreen = ref('paint')
 const paintScreen = computed(
@@ -277,7 +398,7 @@ const paintScreen = computed(
       ideScreen.value === 'script' ||
       ideScreen.value === 'workspace'),
 )
-const paintTool = ref<EditTool>('ground')
+const paintTool = ref<EditTool>('info')
 const mapPreviewScriptCells = computed(() => {
   const cells = new Map<string, { x: number; y: number }>()
   for (const tile of codeSourceTiles.value) {
@@ -343,6 +464,9 @@ function previewLayersForTool(
     }
   }
   if (tool === 'roof') {
+    return { ground: true, surface: true, decor: true, wallInt: true, wallExt: true, roof: true }
+  }
+  if (tool === 'erase' || tool === 'info') {
     return { ground: true, surface: true, decor: true, wallInt: true, wallExt: true, roof: true }
   }
   return null
@@ -411,24 +535,43 @@ const houseInnerWallId = ref('')
 const houseRoofId = ref('')
 let roofHover: { x: number; y: number } | null = null
 /** Palette built from the complete catalog, never from loaded tiles only. */
-const paintCatalog = computed<PaintPaletteTile[]>(() =>
-  codeGameTilesData.value.map((tile) => ({
-    id: tile.id,
-    name: tile.name,
-    kind: tile.kind,
-    url: tile.url,
-    w: tile.w,
-    h: tile.h,
-    anim: tile.anim,
-    variants: tile.variants,
-    layer: tile.layer,
-    tags: tile.tags,
-    autotile: tile.autotile,
-    role: tile.role,
-    anchorX: tile.anchorVector.x,
-    anchorY: tile.anchorVector.y,
-  })),
-)
+const paintCatalog = computed<PaintPaletteTile[]>(() => {
+  const effects = gameData.value?.effects ?? []
+  return codeGameTilesData.value.flatMap((tile) =>
+    (tile.usages ?? []).flatMap((usage) =>
+      usageMapEntries(usage).map(({ type, map }) => {
+        const anchor = resolveAnchor({
+          orientation: map.orientation,
+          tileCenter: map.tileCenter,
+          kind: type,
+          role: usage.role,
+        })
+        return {
+          id: map.id,
+          name: usage.name,
+          imageId: tile.id,
+          imageName: tile.name,
+          kind: type,
+          url: tile.url,
+          w: tile.w,
+          h: tile.h,
+          anim: tile.anim,
+          variants: tile.variants,
+          layer: usage.layer,
+          tags: usage.tags,
+          autotile: usage.autotile,
+          role: usage.role,
+          orientation: map.orientation,
+          anchorX: anchor.x,
+          anchorY: anchor.y,
+          fps: tile.fps,
+          loop: tile.loop,
+          ops: usageRenderOps(usage, effects),
+        }
+      }),
+    ),
+  )
+})
 /** L'outil décide de la palette : sol, revêtement autotile, ou décor de lieu. */
 /** Tri alphabétique (français, accents ignorés) de la palette de peinture. */
 const byName = new Intl.Collator('fr', { sensitivity: 'base' }).compare
@@ -612,23 +755,82 @@ const paintPreviewErase = ref(false)
 const roofGhostCells = ref<Array<{ x: number; y: number }>>([])
 
 function createMapPreviewRenderer(canvas: HTMLCanvasElement) {
-  if (!game) return null
-  return game.createMapPreviewRendererForMap(canvas, codeMap.value)
+  return createMapPreviewRendererForMap(canvas, codeMap.value)
 }
 
-function createMapPreviewRendererForMap(
+async function createMapPreviewRendererForMap(
   canvas: HTMLCanvasElement,
   mapId: string,
   mapData?: MapData,
 ) {
-  return game?.createMapPreviewRendererForMap(canvas, mapId, mapData) ?? Promise.resolve(null)
+  if (game && !headlessIde.value) {
+    return game.createMapPreviewRendererForMap(canvas, mapId, mapData)
+  }
+  const store = gameData.value
+  if (!store) return null
+  const loaded = mapData ?? await store.loadMapData(mapId)
+  if (!loaded) return null
+  const previewMap = new GameMap(loaded)
+  previewMap.setGameAssets(store.gameAssets)
+  const { grounds, decors } = previewMap.collectTileIds()
+  const needed = [...new Set([...grounds, ...decors])]
+  await store.ensureTilesLoaded(needed)
+  previewMap.setTileMetas(store.getTileMetas())
+  const tiles3d = await buildTiles3D(store.tiles, { tileIds: needed })
+  const renderer = createStandaloneMapPreviewRenderer(canvas, previewMap, tiles3d, {
+    floor: () => editorFloor.value,
+    wallsVisible: () => wallsVisible.value,
+  })
+  const destroy = renderer.destroy.bind(renderer)
+  renderer.destroy = () => {
+    destroy()
+    disposeTiles3D(tiles3d)
+  }
+  return renderer
 }
 
 function attachGameplay(host: HTMLElement | null): void {
   gameplayHostAttached.value = host !== null
+  gameplayHostElement = host
   if (!game) return
   game.setGameplayHost(host)
   if (!host) game.setIdeOpen(ideOpen.value)
+}
+
+async function startMapPlayground(host: HTMLElement): Promise<void> {
+  if (headlessIde.value) await ensureGameRuntime()
+  const runtime = runtimeGame
+  if (!runtime || mapPlaygroundHostElement !== host || !host.isConnected) return
+  let document = editorDocument
+  if (!document && codeMap.value) document = await ensureEditorDocument(codeMap.value)
+  if (document && runtime.getCurrentMap() !== document.id) {
+    const spawn = document.getMapSpawn()
+    await runtime.teleportToMap(document.id, spawn.x, spawn.y, spawn.floor)
+  }
+  if (mapPlaygroundHostElement !== host || !host.isConnected) return
+  runtime.setGameplayHost(host)
+}
+
+function attachMapPlayground(host: HTMLElement | null): void {
+  mapPlaygroundHostElement = host
+  if (!host) {
+    if (!headlessIde.value && game) {
+      game.setGameplayHost(null)
+      game.setIdeOpen(ideOpen.value)
+    }
+    return
+  }
+  if (!headlessIde.value) {
+    if (runtimeGame) {
+      void startMapPlayground(host)
+      return
+    }
+    if (game) {
+      game.setGameplayHost(host)
+    }
+    return
+  }
+  void startMapPlayground(host)
 }
 
 function onDocumentFocusIn(event: FocusEvent): void {
@@ -1088,7 +1290,14 @@ async function navigateCode(tile: {
 }
 
 function refreshGameAssets(): void {
-  if (!game) return
+  const store = gameData.value
+  if (!game) {
+    if (!store) return
+    codeGameTilesData.value = store.getTileCatalog()
+    codeGameAssets.value = store.gameAssets
+    codeGameTiles.value = []
+    return
+  }
   codeGameAssets.value = game.getGameAssets()
   codeGameTilesData.value = game.getTileCatalog()
   codeGameTiles.value = game.getGameTiles()
@@ -1096,10 +1305,11 @@ function refreshGameAssets(): void {
 }
 
 async function refreshAudioAssets(): Promise<void> {
-  if (!game) return
+  const store = gameData.value
+  if (!store) return
   // L'éditeur doit pouvoir ouvrir tous les sons du jeu.
-  const gameAudio = await gameData.value?.loadAudioCatalog()
-  const assets = gameAudio ?? game.getAudioAssets()
+  const gameAudio = await store.loadAudioCatalog()
+  const assets = gameAudio ?? store.audio
   audioAssets.value = assets.map((asset) => ({
     id: asset.id,
     name: asset.name,
@@ -1111,7 +1321,9 @@ async function refreshAudioAssets(): Promise<void> {
     tags: asset.tags,
     custom: asset.custom,
     source: asset.source,
-    url: asset.source.type === 'file' ? (gameData.value?.audioUrl(asset) ?? '') : '',
+    url: asset.source.type === 'file' || asset.source.type === 'midi'
+      ? store.audioUrl(asset)
+      : '',
   }))
 }
 
@@ -1142,7 +1354,8 @@ async function saveEffectAsset(input: {
   frameHeight: number
   sound?: string
 }): Promise<GameEffectAsset | null> {
-  if (!game) return null
+  const store = gameData.value
+  if (!store) return null
   const id = nextEffectId()
   const frames = Math.max(1, Math.round(input.frames))
   const fps = Math.max(1, input.fps)
@@ -1159,10 +1372,10 @@ async function saveEffectAsset(input: {
     frameHeight: Math.max(1, Math.round(input.frameHeight)),
     ...(input.sound ? { sound: input.sound } : {}),
   }
-  const saved = await gameData.value?.saveEffect(meta, input.pngDataUrl)
+  const saved = await store.saveEffect(meta, input.pngDataUrl)
   if (!saved) return null
-  game.registerGameEffect(saved)
-  codeEffects.value = game.getEffectAssets()
+  game?.registerGameEffect(saved)
+  codeEffects.value = summarizeGameEffects(gameId.value, store.effects)
   return saved
 }
 
@@ -1178,7 +1391,8 @@ async function saveImageAssetEffect(input: {
   frameHeight: number
   duration: number
 }): Promise<GameEffectAsset | null> {
-  if (!game) return null
+  const store = gameData.value
+  if (!store) return null
   const id = nextEffectId()
   const meta: GameEffectAsset = {
     format: 'codefun-effect@1',
@@ -1195,10 +1409,10 @@ async function saveImageAssetEffect(input: {
     sourceVariant: Math.max(0, Math.round(input.sourceVariant)),
     sourceVariants: Math.max(1, Math.round(input.sourceVariants)),
   }
-  const saved = await gameData.value?.saveEffect(meta)
+  const saved = await store.saveEffect(meta)
   if (!saved) return null
-  game.registerGameEffect(saved)
-  codeEffects.value = game.getEffectAssets()
+  game?.registerGameEffect(saved)
+  codeEffects.value = summarizeGameEffects(gameId.value, store.effects)
   return saved
 }
 
@@ -1208,7 +1422,8 @@ async function saveJsEffectAsset(input: {
   duration: number
   params?: Record<string, unknown>
 }): Promise<GameEffectAsset | null> {
-  if (!game) return null
+  const store = gameData.value
+  if (!store) return null
   const id = nextEffectId()
   const meta: GameEffectAsset = {
     format: 'codefun-effect@1',
@@ -1219,28 +1434,32 @@ async function saveJsEffectAsset(input: {
     preset: input.preset,
     ...(input.params && Object.keys(input.params).length ? { params: { ...input.params } } : {}),
   }
-  const saved = await gameData.value?.saveEffect(meta)
+  const saved = await store.saveEffect(meta)
   if (!saved) return null
-  game.registerGameEffect(saved)
-  codeEffects.value = game.getEffectAssets()
+  game?.registerGameEffect(saved)
+  codeEffects.value = summarizeGameEffects(gameId.value, store.effects)
   return saved
 }
 
 async function saveFilterEffect(meta: GameEffectAsset): Promise<GameEffectAsset | null> {
-  if (!game) return null
-  const saved = await gameData.value?.saveEffect(meta)
+  const store = gameData.value
+  if (!store) return null
+  const saved = await store.saveEffect(meta)
   if (!saved) return null
-  game.registerGameEffect(saved)
-  codeEffects.value = game.getEffectAssets()
+  game?.registerGameEffect(saved)
+  codeEffects.value = summarizeGameEffects(gameId.value, store.effects)
+  void game?.refreshUsageFilters()
   return saved
 }
 
 async function deleteFilterEffect(id: string): Promise<boolean> {
-  if (!game) return false
-  const deleted = await gameData.value?.deleteEffect(id)
+  const store = gameData.value
+  if (!store) return false
+  const deleted = await store.deleteEffect(id)
   if (!deleted) return false
-  game.unregisterGameEffect(id)
-  codeEffects.value = game.getEffectAssets()
+  game?.unregisterGameEffect(id)
+  codeEffects.value = summarizeGameEffects(gameId.value, store.effects)
+  void game?.refreshUsageFilters()
   return true
 }
 
@@ -1253,10 +1472,11 @@ async function uploadAudioAsset(input: {
   loop?: boolean
   license?: string
 }): Promise<GameAudioAsset | null> {
-  if (!game) return null
+  const store = gameData.value
+  if (!store) return null
   await refreshAudioAssets()
   const id = nextAudioId(input.kind)
-  const saved = await gameData.value?.uploadAudio(id, input.kind, input)
+  const saved = await store.uploadAudio(id, input.kind, input)
   if (!saved) return null
   await refreshAudioAssets()
   return saved
@@ -1267,7 +1487,8 @@ async function saveAudioAsset(
   assetId: string | null,
   forceNew = false,
 ): Promise<GameAudioAsset | null> {
-  if (!game) return null
+  const store = gameData.value
+  if (!store) return null
   if (forceNew || !assetId) await refreshAudioAssets()
   const existing = assetId
     ? audioAssets.value.find((asset) => asset.id === assetId)
@@ -1293,7 +1514,7 @@ async function saveAudioAsset(
       ? { custom: { ...payload.custom } }
       : {}),
   }
-  const saved = await game.saveAudioAsset(meta)
+  const saved = await store.saveAudio(meta)
   if (!saved) return null
   await refreshAudioAssets()
   return saved
@@ -1303,8 +1524,9 @@ async function deleteAudioAsset(
   kind: 'music' | 'sound',
   assetId: string,
 ): Promise<boolean> {
-  if (!game) return false
-  const deleted = await game.deleteAudioAsset(kind, assetId)
+  const store = gameData.value
+  if (!store) return false
+  const deleted = await store.deleteAudio(kind, assetId)
   if (!deleted) return false
   await refreshAudioAssets()
   return true
@@ -1367,7 +1589,8 @@ function changeNpcScripts(slots: { interact: string; movement: string }): void {
 }
 
 function tileUrl(id: string): string | undefined {
-  return codeGameTilesData.value.find((tile) => tile.id === id)?.url
+  const imageId = gameData.value?.imageIdForUsage(id) ?? id
+  return codeGameTilesData.value.find((tile) => tile.id === imageId)?.url
 }
 
 function openAssetEditor(
@@ -1379,15 +1602,17 @@ function openAssetEditor(
   if (!game) return
   codeGameAssets.value = game.getGameAssets()
   const count = codeGameTilesData.value.filter((tile) => tile.kind === kind).length
+  const imageId = asset ? (gameData.value?.imageIdForUsage(asset.id) ?? asset.id) : null
   assetEditorKind.value = kind
-  const isOverlay = Boolean(asset && codeGameTilesData.value.find((item) => item.id === asset.id)?.layer === 'surface')
+  const isOverlay = Boolean(imageId && codeGameTilesData.value.find((item) => item.id === imageId)?.layer === 'surface')
   assetEditorLabel.value = isOverlay ? 'surface' : kind === 'ground' ? 'ground' : 'decoration'
   assetEditorForceOpaque.value = kind === 'ground' && !isOverlay
   assetEditorPng.value = asset ? (tileUrl(asset.id) ?? null) : null
   // Le nom ne fige pas la taille : elle se choisit dans l'éditeur.
   assetEditorName.value = asset?.name ?? `${kind === 'ground' ? 'Ground' : 'Decoration'} ${count + 1}`
-  assetEditorId.value = asset?.id ?? null
-  const tile = asset ? codeGameTilesData.value.find((item) => item.id === asset.id) : undefined
+  assetEditorId.value = imageId
+  assetEditorProposedId.value = imageId ? null : game.nextImageId(kind)
+  const tile = imageId ? codeGameTilesData.value.find((item) => item.id === imageId) : undefined
   assetEditorCollision.value = tile ? tile.collision : null
   assetEditorVariantCollisions.value = tile?.variantCollisions ?? null
   assetEditorCell.value = tile
@@ -1402,14 +1627,12 @@ function openAssetEditor(
         tileCenter: tile.tileCenter,
         tags: tile.tags,
         mapUsage: tile.mapUsage,
-        mapUsages: tile.mapUsages,
+        usages: tile.usages,
         walkSound: tile.walkSound,
         walkCost: tile.walkCost ?? 1,
         fps: tile.fps,
         loop: tile.loop,
         dither: tile.dither ?? 'bayer2',
-        shadow: tile.shadow,
-        shoreFoam: tile.shoreFoam,
       }
     : {
         w: 32,
@@ -1446,7 +1669,8 @@ function editAssetInGame(
   target: { x: number; y: number },
   variant = 0,
 ): void {
-  const tile = id ? codeGameTilesData.value.find((item) => item.id === id) : undefined
+  const imageId = id ? (gameData.value?.imageIdForUsage(id) ?? id) : null
+  const tile = imageId ? codeGameTilesData.value.find((item) => item.id === imageId) : undefined
   if (!tile) return
   flushScripts()
   openAssetEditor(
@@ -1510,7 +1734,10 @@ async function saveGameAsset(
       })
       return false
     }
-    if (!existing || forceNew) assetEditorId.value = saved.id
+    if (!existing || forceNew) {
+      assetEditorId.value = saved.id
+      assetEditorProposedId.value = null
+    }
     if (target) {
       const current = game.getTileInfo(target)
       const onSameSlot =
@@ -1544,18 +1771,37 @@ async function saveImageAsset(
   assetId: string | null,
   forceNew = false,
 ): Promise<GameAsset | null> {
-  if (!game) return null
-  const saved = assetId && !forceNew
-    ? await game.updateGameAsset(assetId, payload)
-    : await game.createGameAsset({
+  const store = gameData.value
+  if (!store) return null
+  let saved: GameAsset | null = null
+  try {
+    if (game) {
+      saved = assetId && !forceNew
+        ? await game.updateGameAsset(assetId, payload)
+        : await game.createGameAsset({
+            ...payload,
+            collision: payload.kind === 'ground' ? false : payload.collision,
+            kind: payload.kind ?? 'decor',
+            width: payload.width,
+            height: payload.height,
+          })
+    } else {
+      const input = {
         ...payload,
         collision: payload.kind === 'ground' ? false : payload.collision,
         kind: payload.kind ?? 'decor',
-        width: payload.width,
-        height: payload.height,
-      })
+      }
+      const result = assetId && !forceNew
+        ? await store.updateImage(assetId, input)
+        : await store.createImage(input)
+      saved = result?.asset ?? null
+    }
+  } catch (error) {
+    console.error('[assets] image save failed', error)
+    return null
+  }
   if (!saved) {
-    console.error('[assets] impossible d’enregistrer l’image', {
+    console.error('[assets] image save failed', {
       assetId,
       forceNew,
       name: payload.name,
@@ -1569,8 +1815,9 @@ async function saveImageAsset(
 }
 
 async function deleteImageAsset(assetId: string): Promise<boolean> {
-  if (!game) return false
-  const deleted = await game.deleteGameAsset(assetId)
+  const store = gameData.value
+  if (!store) return false
+  const deleted = game ? await game.deleteGameAsset(assetId) : await store.deleteAsset(assetId)
   if (!deleted) return false
   refreshGameAssets()
   if (ideOpen.value) loadTile(codeTile.value)
@@ -1590,6 +1837,7 @@ function closeAssetEditor(): void {
   assetEditorOpen.value = false
   assetEditorTarget.value = null
   assetEditorId.value = null
+  assetEditorProposedId.value = null
   syncLocationUrl()
   finishAssetEditor()
 }
@@ -1706,6 +1954,54 @@ async function openIdeForRoute(route: IdeRoute, options: { sync?: boolean } = {}
 
 function onIdeViewChange(route: IdeRoute): void {
   if (applyingRoute) return
+  if (headlessIde.value && !isImagesIdeRoute(route)) {
+    if (isPlaygroundIdeRoute(route)) {
+      ideRoute.value = route
+      syncLocationUrl()
+      void ensureGameRuntime()
+      return
+    }
+    if (isMapIdeRoute(route)) {
+      ideRoute.value = route
+      syncLocationUrl()
+      void ensureHeadlessMapEditor(route)
+      return
+    }
+    if (isCharacterIdeRoute(route)) {
+      ideRoute.value = route
+      syncLocationUrl()
+      return
+    }
+    if (isItemIdeRoute(route)) {
+      ideRoute.value = route
+      syncLocationUrl()
+      return
+    }
+    if (isAudioIdeRoute(route) || isEffectIdeRoute(route)) {
+      ideRoute.value = route
+      syncLocationUrl()
+      void ensureHeadlessAudioEffects(route)
+      return
+    }
+    if (isWorkspaceIdeRoute(route)) {
+      if (!game && gameData.value) {
+        game = createHeadlessEditorGame(gameData.value)
+      }
+      if (game) {
+        codeGlobal.value = game.getGameScript()
+        codeUser.value = game.getUserSource()
+        codeItems.value = game.getScriptItems()
+        codeScriptVariables.value = game.getScriptVariables()
+      }
+      ideRoute.value = route
+      syncLocationUrl()
+      void ensureHeadlessWorkspaceData()
+      return
+    }
+    navigateToFullRoute(route)
+    return
+  }
+  if (headlessIde.value && isImagesIdeRoute(route)) syncHeadlessImageCache()
   ideRoute.value = route
   syncLocationUrl()
 }
@@ -1732,7 +2028,6 @@ async function applyLocationRoute(ide: IdeRoute | null): Promise<void> {
         charEditTarget.value = null
       }
       if (ideOpen.value) {
-        if (game) await game.closeEditingMap()
         hideIdeSurface()
       }
       ideRoute.value = null
@@ -1747,7 +2042,226 @@ async function applyLocationRoute(ide: IdeRoute | null): Promise<void> {
 function onBrowserPopState(): void {
   const route = currentRoute.value
   if (route.kind !== 'game' || route.ident.saveId !== props.saveId) return
+  if (headlessIde.value) {
+    window.location.reload()
+    return
+  }
   void applyLocationRoute(route.ide)
+}
+
+async function createRuntimeGame(
+  hostEl: HTMLElement,
+  me: Awaited<ReturnType<typeof GameData.loadPlayerProfile>>,
+  appearance: NpcAppearance,
+  store?: GameData,
+): Promise<GameHandle> {
+  return createGame(hostEl, {
+    ...(store ? { gameData: store } : {}),
+    saveId: props.saveId,
+    game: gameId.value,
+    version: props.version,
+    appearance,
+    playerName: me?.name,
+    musicVolume: me?.settings?.musicVolume,
+    soundVolume: me?.settings?.soundVolume,
+    darkenTileEdges: me?.settings?.darkenTileEdges,
+    onVolumesChange: (volumes) => {
+      void GameData.savePlayerProfile({ settings: volumes })
+    },
+    onDarkenTileEdgesChange: (enabled) => {
+      void GameData.savePlayerProfile({ settings: { darkenTileEdges: enabled } })
+    },
+    onOpenEditor: () => {
+      openAssetEditor(null, null, 'decor')
+    },
+    onMapReloaded: () => reloadIdeFromServer(),
+    onExitToStart: backToGames,
+    onOpenIde: () => {
+      void openIde('paint')
+    },
+    onFloatingChange,
+    onTileTargeted: inspectTileFromFloatingGame,
+    onScriptLog: (entry) => pushScriptLog(entry.level, entry.message),
+    onScriptBreakpointChange: (pause) => {
+      scriptBreakpointPause.value = pause
+      if (pause) {
+        pushScriptLog(
+          'info',
+          `Paused at line ${pause.editorLine ?? pause.line}`,
+        )
+      }
+    },
+    onFatalError: (message) => {
+      error.value = message
+      game?.destroy()
+      game = null
+      runtimeGame = null
+      setEditorDocument(null)
+      bootDone()
+    },
+  })
+}
+
+async function bootHeadlessIde(route: IdeRoute): Promise<void> {
+  headlessIde.value = true
+  bootProgress(48, 'Loading editor…')
+  try {
+    const store = await traceBootPhase('Loading editor data', GameData.loadForEditor(gameId.value))
+    gameData.value = store
+    codeMaps.value = store.maps
+    codeMap.value = store.maps[0]?.id ?? ''
+    if (isImagesIdeRoute(route)) await preloadHeadlessImages(store)
+    codeGameTilesData.value = store.getTileCatalog()
+    codeGameAssets.value = store.gameAssets
+    codeGameTiles.value = []
+    codeEffects.value = []
+    codeItems.value = []
+    codeScriptVariables.value = []
+    codeTileInfo.value = null
+    codeTileNpcs.value = []
+    codeScripts.value = { walk: '', interact: '' }
+    codeStartup.value = ''
+    codeMapDraft.value = ''
+    codeGlobal.value = ''
+    codeUser.value = ''
+    codeSourceTiles.value = []
+    codeScriptTiles.value = []
+    codeTitleTiles.value = []
+    codeTitle.value = ''
+    codeMapSpawn.value = null
+    if (isMapIdeRoute(route) || isWorkspaceIdeRoute(route)) {
+      game = createHeadlessEditorGame(store)
+      const mapId = route.screen === 'map' ? route.mapId : store.maps[0]?.id
+      const document = mapId ? await ensureEditorDocument(mapId) : null
+      if (document) {
+        await loadHeadlessScriptCatalogs()
+        codeMap.value = document.id
+        refreshGameAssets()
+        if (route.screen === 'map' || route.screen === 'workspace') {
+          const spawn = document.getMapSpawn()
+          loadTile({ x: spawn.x, y: spawn.y })
+          loadPaintPalette()
+        }
+      }
+    }
+    if (isAudioIdeRoute(route) || isEffectIdeRoute(route)) {
+      await ensureHeadlessAudioEffects(route)
+    }
+    ideRoute.value = route
+    ideScreen.value = 'workspace'
+    ideMounted.value = true
+    ideOpen.value = true
+    showIdeSurface()
+    bootDone()
+    if (isImagesIdeRoute(route)) syncHeadlessImageCache()
+    await nextTick()
+    restoreIdeFocus()
+  } catch (reason) {
+    error.value = reason instanceof Error
+      ? reason.message
+      : 'Unable to open the editor.'
+    headlessIde.value = false
+    bootDone()
+  }
+}
+
+async function ensureHeadlessMapEditor(route: IdeRoute): Promise<void> {
+  const store = gameData.value
+  if (!store) return
+  if (!game) game = createHeadlessEditorGame(store)
+  const requestedMap = route.screen === 'map'
+    ? route.mapId
+    : (codeMap.value || store.maps[0]?.id || store.map.data.id)
+  const document = requestedMap ? await ensureEditorDocument(requestedMap) : null
+  if (!document) return
+  await loadHeadlessScriptCatalogs()
+  codeMap.value = document.id
+  refreshGameAssets()
+  if (route.screen === 'map') {
+    const spawn = document.getMapSpawn()
+    loadTile({ x: spawn.x, y: spawn.y })
+    loadPaintPalette()
+  }
+  if (mapPlaygroundHostElement) {
+    attachMapPlayground(mapPlaygroundHostElement)
+  }
+}
+
+async function loadHeadlessScriptCatalogs(): Promise<void> {
+  const store = gameData.value
+  if (!store) return
+  await Promise.all([
+    store.loadItemsCatalog().catch(() => null),
+    store.loadNpcCatalog().catch(() => null),
+    store.loadProgram().catch(() => null),
+  ])
+}
+
+async function ensureHeadlessAudioEffects(route: IdeRoute): Promise<void> {
+  const store = gameData.value
+  if (!store) return
+  if (isEffectIdeRoute(route)) {
+    await store.loadEffectsCatalog()
+    codeEffects.value = summarizeGameEffects(gameId.value, store.effects)
+  }
+  await refreshAudioAssets()
+}
+
+async function ensureHeadlessWorkspaceData(): Promise<void> {
+  const store = gameData.value
+  if (!store || !game || !headlessIde.value) return
+  await Promise.all([
+    loadHeadlessScriptCatalogs(),
+    store.loadEffectsCatalog().catch(() => null),
+  ])
+  if (!headlessIde.value || !game) return
+  codeItems.value = game.getScriptItems()
+  codeEffects.value = summarizeGameEffects(gameId.value, store.effects)
+  codeScriptVariables.value = game.getScriptVariables()
+}
+
+async function ensureGameRuntime(): Promise<void> {
+  if (runtimeGame || gameRuntimePromise) return gameRuntimePromise ?? undefined
+  const hostEl = host.value
+  if (!hostEl) return
+  gameRuntimePromise = (async () => {
+    try {
+      if (!commitMapSource()) {
+        ideWorkspace.value?.showScripts()
+        return
+      }
+      flushScripts()
+      await flushGlobalCode()
+      await flushUserCode()
+      const store = gameData.value ?? undefined
+      if (store) await store.prepareForRuntime()
+      const me = await traceBootPhase('Loading player profile', GameData.loadPlayerProfile())
+      const appearance = await traceBootPhase(
+        'Loading character appearance',
+        GameData.loadPlayerAppearance(),
+      )
+      const started = await traceBootPhase(
+        'Starting game session',
+        createRuntimeGame(hostEl, me, appearance, store),
+      )
+      runtimeGame = started
+      gameData.value = started.getGameData()
+      game = createEditorGameProxy(started, () => editorDocument)
+      void refreshAudioAssets()
+      loadTile(editorDocument ? codeTile.value : started.getPlayerCell())
+      refreshGameAssets()
+      loadPaintPalette()
+      if (gameplayHostElement) started.setGameplayHost(gameplayHostElement)
+      else started.setIdeOpen(ideOpen.value)
+      headlessIde.value = false
+    } catch (reason) {
+      console.error('[ide] unable to start the game runtime', reason)
+      error.value = reason instanceof Error ? reason.message : 'Unable to start the game.'
+    } finally {
+      gameRuntimePromise = null
+    }
+  })()
+  return gameRuntimePromise
 }
 
 onMounted(async () => {
@@ -1761,61 +2275,26 @@ onMounted(async () => {
   // Capture : F9 doit marcher même quand un champ de saisie arrête la propagation.
   window.addEventListener('keydown', onOpenIdeKey, true)
   window.addEventListener('focusin', onDocumentFocusIn)
+  const headlessRoute = initialHeadlessIdeRoute()
+  if (headlessRoute) {
+    await bootHeadlessIde(headlessRoute)
+    return
+  }
   const hostEl = host.value
   if (!hostEl) return
   try {
-    bootProgress(48, 'Chargement du joueur…')
+    bootProgress(48, 'Loading player…')
     const me = await traceBootPhase('Loading player profile', GameData.loadPlayerProfile())
     // Pendant un HMR, le composant peut être démonté avant la fin du chargement.
     if (!hostEl.isConnected) return
-    bootProgress(62, 'Création du personnage…')
+    bootProgress(62, 'Creating character…')
     const appearance = await traceBootPhase('Loading character appearance', GameData.loadPlayerAppearance())
     if (!hostEl.isConnected) return
-    bootProgress(88, 'Démarrage de la partie…')
-    runtimeGame = await traceBootPhase('Starting game session', createGame(hostEl, {
-      saveId: props.saveId,
-      game: gameId.value,
-      version: props.version,
-      appearance,
-      playerName: me?.name,
-      musicVolume: me?.settings?.musicVolume,
-      soundVolume: me?.settings?.soundVolume,
-      darkenTileEdges: me?.settings?.darkenTileEdges,
-      onVolumesChange: (volumes) => {
-        void GameData.savePlayerProfile({ settings: volumes })
-      },
-      onDarkenTileEdgesChange: (enabled) => {
-        void GameData.savePlayerProfile({ settings: { darkenTileEdges: enabled } })
-      },
-      onOpenEditor: () => {
-        openAssetEditor(null, null, 'decor')
-      },
-      onMapReloaded: () => reloadIdeFromServer(),
-      onExitToStart: backToGames,
-      onOpenIde: () => {
-        void openIde('paint')
-      },
-      onFloatingChange,
-      onTileTargeted: inspectTileFromFloatingGame,
-      onScriptLog: (entry) => pushScriptLog(entry.level, entry.message),
-      onScriptBreakpointChange: (pause) => {
-        scriptBreakpointPause.value = pause
-        if (pause) {
-          pushScriptLog(
-            'info',
-            `Paused at line ${pause.editorLine ?? pause.line}`,
-          )
-        }
-      },
-      onFatalError: (message) => {
-        error.value = message
-        game?.destroy()
-        game = null
-        runtimeGame = null
-        setEditorDocument(null)
-        bootDone()
-      },
-    }))
+    bootProgress(88, 'Starting game…')
+    runtimeGame = await traceBootPhase(
+      'Starting game session',
+      createRuntimeGame(hostEl, me, appearance),
+    )
     gameData.value = runtimeGame?.getGameData() ?? null
     game = runtimeGame ? createEditorGameProxy(runtimeGame, () => editorDocument) : null
     void refreshAudioAssets()
@@ -1826,7 +2305,7 @@ onMounted(async () => {
     console.error(reason)
     error.value = reason instanceof Error
       ? reason.message
-      : 'Impossible de lancer le jeu (WebGL indisponible ?).'
+      : 'Unable to start the game (WebGL unavailable?).'
     bootDone()
   }
 })
@@ -1911,7 +2390,7 @@ async function openIde(_initialScreen = 'workspace'): Promise<void> {
   }
   const editorMapId = runtimeGame?.getCurrentMap() ?? codeMap.value
   if (!(await ensureEditorDocument(editorMapId))) {
-    window.alert('Impossible de charger cette carte.')
+    window.alert('Unable to load this map.')
     return
   }
   const wasEditing = assetEditorOpen.value
@@ -1921,14 +2400,14 @@ async function openIde(_initialScreen = 'workspace'): Promise<void> {
   charEditorOpen.value = false
   charEditTarget.value = null
   if (wasEditing) refreshGameAssets()
-  paintTool.value = 'ground'
+  selectPaintTool('info')
   loadTile(game.getPlayerCell())
   ideScreen.value = 'workspace'
   ideMounted.value = true
   showIdeSurface()
   loadPaintPalette()
   refreshGameAssets()
-  void game.loadGameCatalog().then(() => {
+  void traceBootPhase('Loading IDE asset catalog', game.loadGameCatalog()).then(() => {
     if (!game || !ideOpen.value) return
     refreshGameAssets()
     loadPaintPalette()
@@ -1943,15 +2422,19 @@ async function openIde(_initialScreen = 'workspace'): Promise<void> {
  * du jeu (dialogue, inventaire, chat, pause).
  */
 function onOpenIdeKey(event: KeyboardEvent): void {
-  if (event.code !== 'F9' || event.repeat || !game) return
+  if (event.code !== 'F9' || event.repeat || (!game && !headlessIde.value)) return
   event.preventDefault()
   event.stopImmediatePropagation()
+  if (!game) {
+    void closeCode()
+    return
+  }
   ideToggleVersion += 1
   if (!ideOpen.value) {
     if (ideMounted.value) {
       showIdeSurface()
       syncLocationUrl()
-      void game.loadGameCatalog().then(() => {
+      void traceBootPhase('Loading IDE asset catalog', game.loadGameCatalog()).then(() => {
         if (!ideOpen.value || !game?.hasAssetCatalog()) return
         refreshGameAssets()
         loadPaintPalette()
@@ -1983,13 +2466,13 @@ async function onEditMap(map: string): Promise<void> {
     if (editorDocument && editorDocument.id !== map && editorDocument.hasUnsavedMapChanges()) {
       const saved = await editorDocument.saveMapNow()
       if (!saved) {
-        window.alert('Impossible de sauvegarder la carte.')
+        window.alert('Unable to save the map.')
         return
       }
     }
     const document = await ensureEditorDocument(map)
     if (!document) {
-      window.alert("Impossible de charger cette carte.")
+      window.alert("Unable to load this map.")
       return
     }
     game.setPaintFloor(0)
@@ -2001,6 +2484,9 @@ async function onEditMap(map: string): Promise<void> {
     const spawn = document.getMapSpawn()
     loadTile({ x: spawn.x, y: spawn.y })
     loadPaintPalette()
+    if (mapPlaygroundHostElement) {
+      attachMapPlayground(mapPlaygroundHostElement)
+    }
     syncIdeState()
     syncLocationUrl()
     if (DEBUG.MAP_LOAD_TIME) {
@@ -2059,7 +2545,7 @@ async function onDeleteMap(mapId?: string): Promise<void> {
   const deletingCurrent = map === game.getCurrentMap()
   flushScripts()
   if (!(await game.deleteMapOption(map))) {
-    window.alert("Impossible de supprimer cette carte.")
+    window.alert("Unable to delete this map.")
     return
   }
   codeMaps.value = game.getMaps()
@@ -2095,9 +2581,10 @@ async function testTileScript(request: ScriptTestRequest): Promise<void> {
     ? `${request.name}(${request.args.map((value) => JSON.stringify(value)).join(', ')})`
     : `${request.kind} at (${request.x}, ${request.y}), floor ${request.floor}`
   pushScriptLog('info', `Test ${label}`)
-  // Pour un trigger de case/PNJ, on masque l'IDE le temps de voir le jeu,
-  // sauf si le playground inline l'affiche déjà.
-  const showInGame = request.kind !== 'function' && !gameplayHostAttached.value
+  // For a tile/NPC trigger, hide the IDE while the game runs,
+  // unless an inline playground already displays it.
+  const showInGame =
+    request.kind !== 'function' && !gameplayHostAttached.value && !mapPlaygroundHostElement
   const returnToEditor = ideOpen.value
   const toggleVersion = ideToggleVersion
   if (returnToEditor && showInGame) hideIdeSurface()
@@ -2165,6 +2652,13 @@ function stopScriptBreakpoint(): void {
 }
 
 async function closeCode(): Promise<void> {
+  if (headlessIde.value) {
+    await ensureGameRuntime()
+    if (!runtimeGame) return
+    hideIdeSurface()
+    syncLocationUrl()
+    return
+  }
   if (!commitMapSource()) {
     ideWorkspace.value?.showScripts()
     return
@@ -2173,15 +2667,15 @@ async function closeCode(): Promise<void> {
   await flushGlobalCode()
   await flushUserCode()
   if (previewingEffectId) stopEffect(previewingEffectId)
-  if (game && !(await game.closeEditingMap())) {
-    window.alert("Impossible de revenir sur la carte du joueur.")
-    return
-  }
   hideIdeSurface()
   syncLocationUrl()
 }
 
 async function exitIdeToStart(): Promise<void> {
+  if (headlessIde.value) {
+    window.location.href = '/'
+    return
+  }
   await closeCode()
   if (!ideOpen.value) backToGames()
 }
@@ -2655,7 +3149,6 @@ async function onClearMap(): Promise<void> {
   const width = Math.max(1, size.width)
   const height = Math.max(1, size.height)
   const defaultGround =
-    codeGameTilesData.value.find((tile) => tile.kind === 'ground' && tile.layer !== 'surface')?.id ??
     paintCatalog.value.find((tile) => tile.kind === 'ground' && tile.layer !== 'surface')?.id
   if (!defaultGround) {
     window.alert('No base ground available to create the map.')
@@ -3821,7 +4314,7 @@ onBeforeUnmount(() => {
   >
     <div v-if="error" class="game-error">
       <p>{{ error }}</p>
-      <button type="button" @click="backToGames">Retour à la liste des jeux</button>
+      <button type="button" @click="backToGames">Back to the game list</button>
     </div>
   </div>
 
@@ -3861,6 +4354,7 @@ onBeforeUnmount(() => {
     :initial-name="assetEditorName"
     :game-id="gameId"
     :asset-id="assetEditorId ?? ''"
+    :proposed-id="assetEditorProposedId ?? ''"
     :initial-collision="assetEditorCollision"
     :initial-variant-collisions="assetEditorVariantCollisions"
     :kind="assetEditorKind"
@@ -3875,14 +4369,12 @@ onBeforeUnmount(() => {
     :initial-tile-center="assetEditorCell.tileCenter ?? null"
     :initial-tags="assetEditorCell.tags"
     :initial-map-usage="assetEditorCell.mapUsage"
-    :initial-map-usages="assetEditorCell.mapUsages"
+    :initial-usages="assetEditorCell.usages"
     :initial-walk-sound="assetEditorCell.walkSound"
     :initial-walk-cost="assetEditorCell.walkCost"
     :initial-fps="assetEditorCell.fps"
     :initial-loop="assetEditorCell.loop"
     :initial-dither="assetEditorCell.dither"
-    :initial-shadow="assetEditorCell.shadow"
-    :initial-shore-foam="assetEditorCell.shoreFoam"
     :show-metadata="true"
     :editable-variants="true"
     :allow-save-as="false"
@@ -3931,6 +4423,7 @@ onBeforeUnmount(() => {
     ref="ideWorkspace"
     :key="ideWorkspaceRevision"
     :visible="ideOpen"
+    :headless="headlessIde"
     :tile="codeTile"
     :maps="codeMaps"
     :map="codeMap"
@@ -3981,6 +4474,7 @@ onBeforeUnmount(() => {
     :create-map-preview-renderer="createMapPreviewRenderer"
     :create-map-preview-renderer-for-map="createMapPreviewRendererForMap"
     :attach-gameplay="attachGameplay"
+    :attach-map-playground="attachMapPlayground"
     :paint-preview-cells="paintPreviewCells"
     :paint-preview-erase="paintPreviewErase"
     :roof-ghost-cells="roofGhostCells"

@@ -1,15 +1,13 @@
 {
-  "revision": 2,
+  "revision": 4,
   "binary": true,
   "content": {
-    "format": "codefun-tile@1",
+    "format": "codefun-tile@2",
     "id": "ground_3",
     "name": "Ground",
     "kind": "ground",
     "collision": false,
     "orientation": "horizontal",
-    "mapUsages": [],
-    "mapUsage": false,
     "tileCenter": {
       "x": 16,
       "y": 16
@@ -26,6 +24,7 @@
     "colors": {
       "background": "#e6f4ec",
       "border": "#25b164"
-    }
+    },
+    "mapUsage": false
   }
 }

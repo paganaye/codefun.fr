@@ -1,0 +1,38 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-audio@1",
+    "id": "sword",
+    "name": "Sword",
+    "kind": "sound",
+    "source": {
+      "type": "zzfx",
+      "params": [
+        0.8,
+        0.05,
+        1200,
+        0.001,
+        0.02,
+        0.1,
+        2,
+        1.5,
+        -700,
+        0,
+        0,
+        0,
+        0,
+        0.35,
+        0,
+        0,
+        0,
+        0.6,
+        0.03,
+        0,
+        600
+      ]
+    },
+    "volume": 0.8,
+    "loop": false,
+    "license": "ZzFX"
+  }
+}

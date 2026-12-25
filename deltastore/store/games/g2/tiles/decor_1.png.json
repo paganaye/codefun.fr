@@ -1,16 +1,14 @@
 {
-  "revision": 3,
+  "revision": 5,
   "binary": true,
   "content": {
-    "format": "codefun-tile@1",
+    "format": "codefun-tile@2",
     "id": "decor_1",
     "name": "Big Panel",
     "kind": "decor",
     "layer": "other",
     "collision": false,
     "orientation": "vertical",
-    "mapUsages": [],
-    "mapUsage": false,
     "tileCenter": {
       "x": 32,
       "y": 32
@@ -23,6 +21,7 @@
     "h": 64,
     "anim": 1,
     "variants": 1,
-    "dither": "truecolor"
+    "dither": "truecolor",
+    "mapUsage": false
   }
 }

@@ -1,41 +1,44 @@
 {
-  "revision": 4,
+  "revision": 6,
   "binary": true,
   "content": {
-    "format": "codefun-tile@1",
-    "id": "stairs_large",
+    "format": "codefun-tile@2",
+    "id": "wide_stairs",
     "name": "Wide Stairs",
     "source": {
       "file": "pipoya/tiles/[P]3Patch-Stairs-real.png",
       "position": "case 0,0"
     },
-    "kind": "decor",
     "footprint": [
       2,
       1
     ],
-    "collision": {
-      "x1": 0,
-      "y1": 0,
-      "x2": 64,
-      "y2": 32
-    },
     "w": 64,
     "h": 96,
     "anim": 1,
     "variants": 3,
-    "orientation": "vertical",
-    "tags": [
-      "indoor",
-      "outdoor"
-    ],
-    "tileCenter": {
-      "x": 32,
-      "y": 16
-    },
-    "mapUsages": [
+    "usages": [
       {
-        "type": "decor"
+        "id": "wide_stairs",
+        "name": "Wide Stairs",
+        "tags": [
+          "indoor",
+          "outdoor"
+        ],
+        "decor": {
+          "id": "wide_stairs",
+          "orientation": "vertical",
+          "tileCenter": {
+            "x": 32,
+            "y": 16
+          },
+          "collision": {
+            "x1": 0,
+            "y1": 0,
+            "x2": 64,
+            "y2": 32
+          }
+        }
       }
     ],
     "colors": {

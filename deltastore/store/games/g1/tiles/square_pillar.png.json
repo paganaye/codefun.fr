@@ -1,40 +1,43 @@
 {
-  "revision": 4,
+  "revision": 5,
   "binary": true,
   "content": {
-    "format": "codefun-tile@1",
+    "format": "codefun-tile@2",
     "id": "square_pillar",
     "name": "Square Pillar",
     "source": {
       "file": "pipoya/tiles/[P]Pillars.png",
       "position": "case 3,0"
     },
-    "kind": "decor",
     "footprint": [
       1,
       1
     ],
-    "collision": {
-      "x1": 0,
-      "y1": 0,
-      "x2": 32,
-      "y2": 32
-    },
     "w": 32,
     "h": 96,
     "anim": 1,
     "variants": 1,
-    "orientation": "vertical",
-    "tags": [
-      "outdoor"
-    ],
-    "tileCenter": {
-      "x": 16,
-      "y": 16
-    },
-    "mapUsages": [
+    "usages": [
       {
-        "type": "decor"
+        "id": "square_pillar",
+        "name": "Square Pillar",
+        "tags": [
+          "outdoor"
+        ],
+        "decor": {
+          "id": "square_pillar",
+          "orientation": "vertical",
+          "tileCenter": {
+            "x": 16,
+            "y": 16
+          },
+          "collision": {
+            "x1": 0,
+            "y1": 0,
+            "x2": 32,
+            "y2": 32
+          }
+        }
       }
     ],
     "colors": {

@@ -106,7 +106,7 @@ export class PlayerStore {
   async writePlayerPair(player, secret) {
     const playerPath = this.playerPath(player.uid)
     const secretPath = this.secretPath(player.uid)
-    if (!playerPath || !secretPath) throw new Error('joueur invalide')
+    if (!playerPath || !secretPath) throw new Error('invalid player')
     await this.deltaStore.setJson(playerPath, player)
     await this.deltaStore.setJson(secretPath, secret)
   }
@@ -175,7 +175,7 @@ export class PlayerStore {
       player = {
         format: PLAYER_FORMAT,
         uid,
-        name: 'Dev local',
+        name: 'Local dev',
         role: 'god',
         createdAt: timestamp,
         lastSeenAt: timestamp,
@@ -206,7 +206,7 @@ export class PlayerStore {
       const player = {
         format: PLAYER_FORMAT,
         uid,
-        name: `Joueur ${uid}`,
+        name: `Player ${uid}`,
         role: 'player',
         createdAt: timestamp,
         lastSeenAt: timestamp,
@@ -262,7 +262,7 @@ export class PlayerStore {
     if (input?.appearance !== undefined) {
       const appearance = sanitizeAppearance(input.appearance)
       if (!appearance) {
-        const error = new Error('apparence invalide')
+        const error = new Error('invalid appearance')
         error.status = 400
         throw error
       }
@@ -270,7 +270,7 @@ export class PlayerStore {
     }
     if (input?.lastGame !== undefined) {
       if (!isValidId(input.lastGame)) {
-        const error = new Error('dernier jeu invalide')
+        const error = new Error('invalid last game')
         error.status = 400
         throw error
       }
@@ -279,7 +279,7 @@ export class PlayerStore {
     if (input?.vars !== undefined) {
       const vars = sanitizeVars(input.vars)
       if (vars === undefined) {
-        const error = new Error('variables invalides')
+        const error = new Error('invalid variables')
         error.status = 400
         throw error
       }
@@ -288,7 +288,7 @@ export class PlayerStore {
     if (input?.settings !== undefined) {
       const settings = sanitizeSettings(input.settings)
       if (settings === undefined) {
-        const error = new Error('réglages invalides')
+        const error = new Error('invalid settings')
         error.status = 400
         throw error
       }

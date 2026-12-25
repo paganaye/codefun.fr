@@ -40,13 +40,18 @@ function publishBootPhase(): void {
  */
 export function bootPhase(label: string): () => void {
   if (!DEBUG.VERBOSE_STARTUP) return () => {}
+  const startedAt = performance.now()
   const id = nextBootPhaseId++
   activeBootPhases.push({ id, label })
   publishBootPhase()
+  console.log(`[debug][startup] ${label}: start at ${Math.round(startedAt)} ms`)
   let ended = false
   return () => {
     if (ended) return
     ended = true
+    console.log(
+      `[debug][startup] ${label}: ${Math.round(performance.now() - startedAt)} ms (at ${Math.round(performance.now())} ms)`,
+    )
     const index = activeBootPhases.findIndex((phase) => phase.id === id)
     if (index < 0) return
     activeBootPhases.splice(index, 1)

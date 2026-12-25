@@ -61,11 +61,11 @@ function selectLibrary(): void {
 function validateAlias(alias: string): string {
   if (!alias) return ''
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(alias)) {
-    return 'Alias invalide : lettres, chiffres et _ uniquement.'
+    return 'Invalid alias: letters, digits and _ only.'
   }
-  if (isScriptBuiltinName(alias)) return `Alias réservé par le langage : ${formatScriptBuiltinName(alias)}.`
+  if (isScriptBuiltinName(alias)) return `Alias reserved by the language: ${formatScriptBuiltinName(alias)}.`
   if (libraries.value.some((library) => library.as === alias)) {
-    return `Alias déjà utilisé : ${alias}.`
+    return `Alias already in use: ${alias}.`
   }
   return ''
 }
@@ -84,7 +84,7 @@ async function load(): Promise<void> {
     }))
     resetForm()
   } catch (reason) {
-    error.value = reason instanceof Error ? reason.message : 'Impossible de charger les librairies.'
+    error.value = reason instanceof Error ? reason.message : 'Unable to load libraries.'
   } finally {
     loading.value = false
   }
@@ -97,7 +97,7 @@ async function persist(next: LibraryRef[], successMessage: string): Promise<bool
   try {
     const saved = await GameData.saveLibrariesFor(props.gameId ?? '', next)
     if (!saved) {
-      error.value = 'Enregistrement refusé : cycle, doublon, permission ou serveur indisponible.'
+      error.value = 'Save refused: cycle, duplicate, permission or server unavailable.'
       return false
     }
     libraries.value = next
@@ -116,15 +116,15 @@ async function addLibrary(): Promise<void> {
   const name = selectedName.value
   const enteredAlias = addAlias.value.trim()
   if (!name) {
-    error.value = 'Choisis une librairie à importer.'
+    error.value = 'Choose a library to import.'
     return
   }
   if (libraries.value.some((library) => library.name === name)) {
-    error.value = `Librairie déjà importée : ${name}.`
+    error.value = `Library already imported: ${name}.`
     return
   }
   if (dependsOn(name, props.gameId)) {
-    error.value = `Import impossible : ${name} dépend déjà de ${props.gameId}.`
+    error.value = `Cannot import: ${name} already depends on ${props.gameId}.`
     return
   }
   // An empty alias means the library is referenced by its own name.
@@ -134,7 +134,7 @@ async function addLibrary(): Promise<void> {
     error.value = aliasError
     return
   }
-  if (await persist([...libraries.value, { name, as: alias }], `Librairie ${name} importée.`)) {
+  if (await persist([...libraries.value, { name, as: alias }], `Library ${name} imported.`)) {
     resetForm()
   }
 }
@@ -145,7 +145,7 @@ async function removeLibrary(): Promise<void> {
   if (index === null || !libraries.value[index]) return
   const removed = libraries.value[index]!
   const next = libraries.value.filter((_, itemIndex) => itemIndex !== index)
-  await persist(next, `Librairie ${removed.name} retirée.`)
+  await persist(next, `Library ${removed.name} removed.`)
 }
 
 async function moveLibrary(index: number, delta: number): Promise<void> {
@@ -155,7 +155,7 @@ async function moveLibrary(index: number, delta: number): Promise<void> {
   const [item] = next.splice(index, 1)
   if (!item) return
   next.splice(target, 0, item)
-  await persist(next, 'Ordre des librairies mis à jour.')
+  await persist(next, 'Library order updated.')
 }
 
 watch(

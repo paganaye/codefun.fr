@@ -159,8 +159,8 @@ export const DEFAULT_ITEM_LIST: ItemDef[] = [
   },
   {
     id: 'ble',
-    name: 'Sac de blé',
-    desc: 'Un sac de blé prêt à être vendu ou cuisiné.',
+    name: 'Sack of Wheat',
+    desc: 'A sack of wheat ready to be sold or cooked.',
     icon: 'herb',
     category: 'material',
     tags: ['ingredient'],
@@ -170,8 +170,8 @@ export const DEFAULT_ITEM_LIST: ItemDef[] = [
   },
   {
     id: 'mais',
-    name: 'Sac de maïs',
-    desc: 'Un sac de maïs doré.',
+    name: 'Sack of Corn',
+    desc: 'A sack of golden corn.',
     icon: 'herb',
     category: 'material',
     tags: ['ingredient'],
@@ -181,8 +181,8 @@ export const DEFAULT_ITEM_LIST: ItemDef[] = [
   },
   {
     id: 'pomme',
-    name: 'Pomme',
-    desc: 'Une pomme fraîche. Croquante.',
+    name: 'Apple',
+    desc: 'A fresh apple. Crisp.',
     icon: 'herb',
     category: 'consumable',
     tags: ['fruit', 'ingredient'],

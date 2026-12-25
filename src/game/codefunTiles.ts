@@ -1,7 +1,10 @@
 import type { DitherMode } from '@/bitmap/quantize'
-import { normalizeTileMeta, tileBlocks, type Collision, type CodefunTileMeta, type MapUsage } from './codefunPng'
+import { normalizeTileMeta, tileBlocks, type AssetUsage, type Collision, type CodefunTileMeta } from './codefunPng'
 import { resolveAnchor, resolveOrientation, type AssetAnchor, type Orientation, type TileCenter } from './anchor'
 import type { ImageColors } from './imageColors'
+import type { GameEffectAsset } from './api'
+import { buildUsageIndex, usageMapEntries, usageTile } from './assetUsages'
+import { isTileMeta as isValidTileMeta } from '../../shared/tileMeta.ts'
 
 export interface TileFrame {
   x: number
@@ -38,20 +41,6 @@ export interface CodefunTiles {
   decorIds: string[]
 }
 
-function isTileMeta(value: unknown): value is CodefunTileMeta {
-  if (!value || typeof value !== 'object') return false
-  const meta = value as Partial<CodefunTileMeta>
-  return (
-    meta.format === 'codefun-tile@1' &&
-    typeof meta.id === 'string' &&
-    typeof meta.name === 'string' &&
-    typeof meta.w === 'number' &&
-    typeof meta.h === 'number' &&
-    typeof meta.anim === 'number' &&
-    typeof meta.variants === 'number'
-  )
-}
-
 function frame(col: number, row: number, w: number, h: number): TileFrame {
   return { x: col * w, y: row * h, w, h }
 }
@@ -72,8 +61,8 @@ export async function loadCodefunTile(
   if (!metaResponse.ok) throw new Error(`${metaResponse.status} ${metaUrl}`)
   const metadata: unknown = await metaResponse.json()
   const meta = normalizeTileMeta(metadata)
-  if (!isTileMeta(meta) || meta.id !== id) {
-    throw new Error(`Métadonnées Codefun invalides pour ${id}`)
+  if (!isValidTileMeta(meta, id)) {
+    throw new Error(`Invalid Codefun metadata for ${id}`)
   }
   const blob = await response.blob()
   const image = await createImageBitmap(blob)
@@ -136,6 +125,108 @@ export async function loadCodefunTiles(
   }
 }
 
+/**
+ * Loads the pixels of an image once, then registers every requested usage as
+ * its own runtime tile. Usage ids are the only tile ids used by maps and items.
+ */
+export async function loadCodefunUsageTiles(
+  baseUrl: string,
+  images: CodefunTileMeta[],
+  ids: Iterable<string>,
+  effects: GameEffectAsset[],
+  resolveUrl: (url: string) => string = (url) => url,
+): Promise<CodefunTiles> {
+  const index = buildUsageIndex(images)
+  const wanted = new Set(ids)
+  const imageCache = new Map<string, {
+    image: ImageBitmap
+    shadowImage?: ImageBitmap
+    blob: Blob
+  }>()
+  const loadImage = async (imageId: string): Promise<{ image: ImageBitmap; blob: Blob }> => {
+    const name = encodeURIComponent(imageId)
+    const response = await fetch(resolveUrl(`${baseUrl}/tiles/${name}.png`), { cache: 'no-store' })
+    if (!response.ok) throw new Error(`${response.status} ${name}.png`)
+    const blob = await response.blob()
+    return { image: await createImageBitmap(blob), blob }
+  }
+  const loadShadow = async (imageId: string): Promise<ImageBitmap | undefined> => {
+    const name = encodeURIComponent(imageId)
+    const response = await fetch(resolveUrl(`${baseUrl}/tiles/${name}.shadow.png`), { cache: 'no-store' })
+    if (!response.ok) return undefined
+    try {
+      return createImageBitmap(await response.blob())
+    } catch {
+      return undefined
+    }
+  }
+  const sources: Array<{
+    image: CodefunTileMeta
+    meta: CodefunTileMeta
+    usageId: string
+    imageId: string
+  }> = []
+  for (const id of wanted) {
+    const entry = index.get(id)
+    if (!entry || !entry.map || !entry.mapType) continue
+    sources.push({
+      image: entry.image,
+      meta: usageTile(entry, effects),
+      usageId: id,
+      imageId: entry.image.id,
+    })
+  }
+  const imageIds = [...new Set(sources.map((entry) => entry.imageId))]
+  await Promise.all(imageIds.map(async (imageId) => {
+    try {
+      const loaded = await loadImage(imageId)
+      const imageMeta = sources.find((entry) => entry.imageId === imageId)!.image
+      const shadowImage = imageMeta.hasShadow === true ? await loadShadow(imageId) : undefined
+      imageCache.set(imageId, { ...loaded, shadowImage })
+    } catch {
+      // Missing image: its usages stay unloaded.
+    }
+  }))
+
+  const tiles = new Map<string, CodefunTile>()
+  const groundIds: string[] = []
+  const decorIds: string[] = []
+  for (const source of sources) {
+    const cached = imageCache.get(source.imageId)
+    if (!cached) continue
+    const meta = source.meta
+    const cells: TileFrame[] = []
+    const frames: TileFrame[] = []
+    for (let variant = 0; variant < meta.variants; variant++) {
+      frames.push(frame(0, variant, meta.w, meta.h))
+      for (let index = 0; index < meta.anim; index++) {
+        cells.push(frame(index, variant, meta.w, meta.h))
+      }
+    }
+    const tile: CodefunTile = {
+      meta,
+      image: cached.image,
+      frames,
+      cells,
+      solid: tileBlocks(meta),
+      kind: meta.kind === 'ground' ? 'ground' : 'decor',
+      orientation: resolveOrientation(meta),
+      anchor: resolveAnchor(meta),
+      blob: cached.blob,
+      shadowImage: cached.shadowImage,
+    }
+    tiles.set(source.usageId, tile)
+    ;(tile.kind === 'ground' ? groundIds : decorIds).push(source.usageId)
+  }
+  return {
+    tiles,
+    has: (id) => tiles.has(id),
+    get: (id) => tiles.get(id),
+    groundIds,
+    decorIds,
+  }
+}
+
 /** Complete tile metadata, without its pixels loaded. */
 export interface GameTileInfo {
   id: string
@@ -161,21 +252,35 @@ export interface GameTileInfo {
   category?: string
   custom?: Record<string, unknown>
   mapUsage?: boolean
-  mapUsages?: MapUsage[]
+  /** Named usages declared by the image. */
+  usages?: AssetUsage[]
   walkSound?: string
   walkCost?: number
-  shadow?: { asset: string; w?: number; h?: number }
-  shoreFoam?: string
   colors?: ImageColors
   url: string
 }
 
 /** Builds a catalog entry from metadata only. */
 export function gameTileInfoFromMeta(meta: CodefunTileMeta, url: string): GameTileInfo {
+  const usages = meta.usages ?? []
+  const firstMapEntry = usages
+    .flatMap((usage) => usageMapEntries(usage).map((entry) => ({ ...entry, usage })))[0]
+  const firstUsage = firstMapEntry?.usage
+  const firstMap = firstMapEntry?.map
+  const anchorSource = {
+    orientation: firstMap?.orientation ?? meta.orientation,
+    tileCenter: firstMap?.tileCenter ?? meta.tileCenter,
+    kind: firstMapEntry?.type ?? meta.kind,
+    role: firstUsage?.role ?? meta.role,
+  }
+  const tags = usages.length
+    ? [...new Set(usages.flatMap((usage) => usage.tags ?? []))]
+    : meta.tags
+  const category = usages.find((usage) => usage.category)?.category ?? meta.category
   return {
     id: meta.id,
     name: meta.name,
-    kind: meta.kind === 'ground' ? 'ground' : 'decor',
+    kind: (firstMapEntry?.type ?? meta.kind) === 'ground' ? 'ground' : 'decor',
     w: meta.w,
     h: meta.h,
     anim: Math.max(1, meta.anim),
@@ -183,24 +288,29 @@ export function gameTileInfoFromMeta(meta: CodefunTileMeta, url: string): GameTi
     fps: meta.fps,
     loop: meta.loop,
     dither: meta.dither,
-    solid: tileBlocks(meta),
-    collision: meta.collision,
-    variantCollisions: meta.variantCollisions,
-    tileCenter: meta.tileCenter,
-    anchorVector: resolveAnchor(meta),
-    orientation: resolveOrientation(meta),
-    layer: meta.layer,
-    autotile: meta.autotile,
-    role: meta.role,
-    tags: meta.tags,
-    category: meta.category,
+    solid: usages.length
+      ? usages.some((usage) => usageMapEntries(usage).some((entry) => tileBlocks({
+          ...meta,
+          collision: entry.map.collision ?? false,
+          variantCollisions: entry.map.variantCollisions,
+          variants: meta.variants,
+        })))
+      : tileBlocks(meta),
+    collision: firstMap?.collision ?? meta.collision ?? false,
+    variantCollisions: firstMap?.variantCollisions ?? meta.variantCollisions,
+    tileCenter: firstMap?.tileCenter ?? meta.tileCenter,
+    anchorVector: resolveAnchor(anchorSource),
+    orientation: resolveOrientation(anchorSource),
+    layer: firstUsage?.layer ?? meta.layer,
+    autotile: firstUsage?.autotile ?? meta.autotile,
+    role: firstUsage?.role ?? meta.role,
+    tags,
+    category,
     custom: meta.custom,
     mapUsage: meta.mapUsage,
-    mapUsages: meta.mapUsages,
-    walkSound: meta.walkSound,
-    walkCost: meta.walkCost,
-    shadow: meta.shadow,
-    shoreFoam: meta.shoreFoam,
+    usages: usages.length ? usages : undefined,
+    walkSound: firstMap?.walkSound ?? meta.walkSound,
+    walkCost: firstMap?.walkCost ?? meta.walkCost,
     colors: meta.colors,
     url,
   }

@@ -1,17 +1,18 @@
 {
-  "revision": 1,
+  "revision": 15,
   "content": {
     "format": "codefun-effect@1",
     "id": "filter_1",
-    "name": "Filter1",
+    "name": "Red to Green",
     "kind": "filter",
     "duration": 0,
     "ops": [
       {
         "type": "adjust",
-        "hue": 0,
-        "contrast": 0,
-        "luminance": 0
+        "hue": 43,
+        "contrast": 16,
+        "luminance": 0,
+        "saturation": 0
       },
       {
         "type": "replace_color",
@@ -25,11 +26,10 @@
             "to": "#8c6e03"
           }
         ]
-      },
-      {
-        "type": "pixelate",
-        "size": 3
       }
-    ]
+    ],
+    "preview": {
+      "asset": "apples"
+    }
   }
 }

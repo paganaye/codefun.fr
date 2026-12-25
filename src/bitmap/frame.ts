@@ -27,7 +27,7 @@ function context1x1(): CanvasRenderingContext2D {
   canvas.width = 1
   canvas.height = 1
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  if (!ctx) throw new Error('Canvas 2D indisponible')
+  if (!ctx) throw new Error('Canvas 2D unavailable')
   colorContext = ctx
   return ctx
 }
@@ -173,7 +173,7 @@ export async function decodePng(png: string): Promise<ImageData> {
   canvas.width = image.naturalWidth
   canvas.height = image.naturalHeight
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  if (!ctx) throw new Error('Canvas 2D indisponible')
+  if (!ctx) throw new Error('Canvas 2D unavailable')
   ctx.imageSmoothingEnabled = false
   ctx.drawImage(image, 0, 0)
   return ctx.getImageData(0, 0, canvas.width, canvas.height)

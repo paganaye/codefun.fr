@@ -1,0 +1,17 @@
+{
+  "revision": 1,
+  "binary": true,
+  "content": {
+    "format": "codefun-audio@1",
+    "id": "music_4",
+    "name": "xenon_phoenix",
+    "kind": "music",
+    "source": {
+      "type": "midi",
+      "file": "music_4.mid"
+    },
+    "volume": 1,
+    "loop": false,
+    "license": "Uploaded"
+  }
+}

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import TileThumb from '@/components/TileThumb.vue'
+import UsageThumb from '@/components/UsageThumb.vue'
 import ToolbarOverflow from '@/components/ToolbarOverflow'
 import { formatIconRef, parseIconRef, type IconAsset } from '@/game/iconRef'
 
@@ -109,7 +109,7 @@ watch(
           :title="option.key"
           @click="choose(option)"
         >
-          <TileThumb
+          <UsageThumb
             :url="option.asset.url"
             :w="option.asset.w"
             :h="option.asset.h"
@@ -117,6 +117,7 @@ watch(
             :variants="option.asset.variants"
             :variant="option.variant"
             :size="48"
+            :ops="option.asset.ops ?? []"
           />
           <code>{{ option.asset.name }}</code>
           <small v-if="option.asset.variants > 1">v{{ option.variant + 1 }}</small>

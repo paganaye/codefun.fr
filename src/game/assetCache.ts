@@ -182,6 +182,22 @@ function useCachedEntry(
   available.add(path)
 }
 
+/** Registers cached blob URLs without contacting the server. */
+export async function preloadGameAssets(
+  gameId: string,
+  paths?: Iterable<string>,
+): Promise<Set<string>> {
+  const cached = await readGameEntries(gameId)
+  const wanted = paths ? new Set(paths) : null
+  const available = new Set<string>()
+  for (const [path, entry] of cached) {
+    if (wanted && !wanted.has(path)) continue
+    registerBlob(gameId, path, entry.blob)
+    available.add(path)
+  }
+  return available
+}
+
 /**
  * Synchronises the given asset paths with the server and registers cached
  * blob URLs for the files the runtime is about to load.

@@ -41,8 +41,6 @@ import {
   saveMap as saveGameMap,
   saveMapThumbnail,
   saveNpc as saveNpcApi,
-  saveGameAsset,
-  deleteGameAsset,
   saveGameAudio,
   saveUserGame,
   saveUserInstance,
@@ -71,12 +69,13 @@ import {
   gameTileInfoFromMeta,
   loadCodefunTile,
   loadCodefunTiles,
+  loadCodefunUsageTiles,
   type CodefunTile,
   type CodefunTiles,
   type GameTileInfo,
 } from './codefunTiles'
-import { tileBlocks, type CodefunTileMeta } from './codefunPng'
-import { resolveAssetUrl, syncGameAssets, tileAssetPaths } from './assetCache'
+import { tileBlocks, type AssetUsage, type CodefunTileMeta } from './codefunPng'
+import { preloadGameAssets, resolveAssetUrl, syncGameAssets, tileAssetPaths } from './assetCache'
 import { withGameVersion } from './gameVersion'
 import { traceBootPhase } from '@/boot'
 import { authHeaders, loadMe, saveMe } from './identity'
@@ -85,36 +84,93 @@ import { loadCharSkinMeta, saveCharSkinMeta } from './charSkinMeta'
 import { createCharLayerFile, invalidateCharSets, loadCharSets } from './chars'
 import { loadItemIconAssets } from './itemIcons'
 import type { InstanceMapPatch } from './instancePatch'
-
-function blobToDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result ?? ''))
-    reader.onerror = () => reject(reader.error ?? new Error('Unable to read blob'))
-    reader.readAsDataURL(blob)
-  })
-}
+import {
+  buildUsageIndex,
+  usageMapEntries,
+  usageRenderOps,
+  usageTile,
+  type UsageEntry,
+} from './assetUsages'
+import { applyFilterOpsToImageData } from './imageFilters'
+import {
+  AssetManager,
+  type CreateImageInput,
+  type CreateImageOptions,
+  type ImageSaveResult,
+  type UpdateImageInput,
+  type UpdateImageOptions,
+} from '@/assetManager'
 
 export interface GameMapOption {
   id: string
   name: string
 }
 
-function gameAssetsFromMetas(metas: CodefunTileMeta[]): GameAsset[] {
-  return metas.map((meta) => ({
-    id: meta.id,
-    name: meta.name,
-    tags: meta.tags,
-    category: meta.category,
-    colors: meta.colors,
-    custom: meta.custom,
-    kind: meta.kind === 'ground' ? ('ground' as const) : ('decor' as const),
-    solid: tileBlocks(meta),
-    w: meta.w,
-    h: meta.h,
-    anim: meta.anim,
-    variants: meta.variants,
-  }))
+function gameAssetsFromMetas(metas: Iterable<CodefunTileMeta>): GameAsset[] {
+  const assets: GameAsset[] = []
+  for (const meta of metas) {
+    for (const usage of meta.usages ?? []) {
+      for (const mapEntry of usageMapEntries(usage)) {
+        assets.push({
+          id: mapEntry.map.id,
+          imageId: meta.id,
+          name: usage.name,
+          tags: usage.tags,
+          category: usage.category,
+          colors: meta.colors,
+          custom: meta.custom,
+          kind: mapEntry.type,
+          solid: tileBlocks({
+            ...meta,
+            collision: mapEntry.map.collision ?? false,
+            variantCollisions: mapEntry.map.variantCollisions,
+            variants: meta.variants,
+          }),
+          w: meta.w,
+          h: meta.h,
+          anim: meta.anim,
+          variants: meta.variants,
+        })
+      }
+    }
+  }
+  return assets
+}
+
+function createEmptyTiles(): CodefunTiles {
+  const tiles = new Map<string, CodefunTile>()
+  return {
+    tiles,
+    has: (id) => tiles.has(id),
+    get: (id) => tiles.get(id),
+    groundIds: [],
+    decorIds: [],
+  }
+}
+
+/** Expands server image summaries into one map asset per usage. */
+function expandServerAssets(assets: GameAsset[]): GameAsset[] {
+  const result: GameAsset[] = []
+  for (const asset of assets) {
+    if (!asset.usages?.length) {
+      result.push(asset)
+      continue
+    }
+    for (const usage of asset.usages) {
+      for (const mapEntry of usageMapEntries(usage)) {
+        result.push({
+          ...asset,
+          id: mapEntry.map.id,
+          imageId: asset.id,
+          name: usage.name,
+          kind: mapEntry.type,
+          tags: usage.tags,
+          category: usage.category,
+        })
+      }
+    }
+  }
+  return result
 }
 
 /** Stable object whose methods follow the GameData's current map document. */
@@ -147,15 +203,15 @@ export class GameData {
   readonly map: GameMap
   readonly tiles: CodefunTiles
   gameAssets: GameAsset[]
-  /** Complete metadata catalog, independent from loaded pixels. */
-  private assetCatalog: CodefunTileMeta[]
+  /** Image asset catalog shared with the IDE and the runtime. */
+  readonly assetManager: AssetManager
   audio: GameAudioAsset[]
   effects: GameEffectAsset[]
   items: ItemDef[]
   npcs: Npc[] | null
+  program: GameScriptProgram | null = null
   readonly icons: Record<string, string>
   readonly maps: GameMapOption[]
-  private assetCatalogComplete = false
   private readonly assetRevisions = new Map<string, number>()
   private assetRevision = 0
   private repaired = 0
@@ -183,7 +239,7 @@ export class GameData {
     this.canEdit = canEdit
     this.tiles = tiles
     this.gameAssets = gameAssets
-    this.assetCatalog = []
+    this.assetManager = new AssetManager(gameId)
     this.audio = audio
     this.effects = effects
     this.items = items
@@ -358,37 +414,48 @@ export class GameData {
   ): Promise<GameData> {
     const remote = await traceBootPhase('Fetching game data', loadGame(gameId))
     if (!remote && strict) {
-      throw new Error('Serveur indisponible. Recharge la page.')
+      throw new Error('Server unavailable. Reload the page.')
     }
     const map = new GameMap(remote?.map ?? fallbackMap)
     const { grounds, decors } = map.collectTileIds()
     const tileIds = [...new Set([...grounds, ...decors])]
-    const sync = traceBootPhase(
-      'Syncing asset files',
-      syncGameAssets(map.data.game, tileAssetPaths(tileIds)).catch(() => undefined),
-    )
-    const [liveAudio, liveEffects, liveItems, icons] = await Promise.all([
+    const [liveAudio, liveEffects, liveItems, icons, images] = await Promise.all([
       traceBootPhase('Loading audio', loadGameAudio(map.data.game).catch(() => null)),
       traceBootPhase('Loading effects', loadGameEffects(map.data.game).catch(() => null)),
       traceBootPhase('Loading items', loadItems(map.data.game).catch(() => null)),
       traceBootPhase('Loading icon manifest', loadIconManifest(map.data.game).catch(() => ({}))),
+      traceBootPhase('Loading image catalog', loadGameAssetCatalog(map.data.game)),
     ])
-    await sync
     const audio = liveAudio ?? []
     const effects = liveEffects ?? []
     const items = liveItems?.items ?? []
+    const assetCatalog = images ?? []
+    const usageIndex = buildUsageIndex(assetCatalog)
+    const imageIds = [...new Set(tileIds
+      .map((id) => usageIndex.get(id)?.image.id)
+      .filter((id): id is string => Boolean(id)))]
+    await traceBootPhase(
+      'Syncing asset files',
+      syncGameAssets(map.data.game, tileAssetPaths(imageIds)).catch(() => undefined),
+    )
 
     // Au démarrage, on ne charge que les tuiles réellement utilisées par la
     // carte. La palette complète de l'IDE est chargée à son ouverture.
     const tiles = await traceBootPhase(
       'Loading map tiles',
-      loadCodefunTiles(GameData.assetDir(gameId), grounds, decors, resolveAssetUrl),
+      loadCodefunUsageTiles(
+        GameData.assetDir(gameId),
+        assetCatalog,
+        tileIds,
+        effects,
+        resolveAssetUrl,
+      ),
     )
     const gameAssets = gameAssetsFromMetas([...tiles.tiles.values()].map((tile) => tile.meta))
     map.setGameAssets(gameAssets)
     const missing = [...grounds, ...decors].filter((id) => !tiles.has(id))
     if (missing.length) {
-      console.warn('[jeu] tuiles du brouillon absentes du jeu :', missing)
+      throw new Error(`Missing map tiles: ${missing.join(', ')}. Check the asset metadata catalog.`)
     }
     const repaired = map.setTileMetas(
       new Map([...tiles.tiles].map(([id, tile]) => [id, tile.meta])),
@@ -411,7 +478,45 @@ export class GameData {
       icons,
       maps,
     )
+    session.assetManager.setCatalog(assetCatalog, true)
+    await session.buildItemUsageIcons()
     session.repaired = repaired
+    return session
+  }
+
+  /**
+   * Loads the metadata needed by the IDE without starting the game runtime.
+   * Only the game manifest, image catalog and map list are read.
+   */
+  static async loadForEditor(gameId: string): Promise<GameData> {
+    const [remote, images] = await Promise.all([
+      traceBootPhase('Fetching game data', loadGame(gameId)),
+      traceBootPhase('Loading image catalog', loadGameAssetCatalog(gameId)),
+    ])
+    if (!remote) throw new Error('Server unavailable. Reload the page.')
+    const map = new GameMap(remote.map)
+    const assetCatalog = images ?? []
+    const gameAssets = gameAssetsFromMetas(assetCatalog)
+    map.setGameAssets(gameAssets)
+    const maps = remote.game.maps?.map((entry) => ({
+      id: entry.id,
+      name: entry.name,
+    })) ?? [{ id: map.data.id, name: map.data.name }]
+    const session = new GameData(
+      gameId,
+      remote.game,
+      remote.canEdit,
+      map,
+      createEmptyTiles(),
+      gameAssets,
+      [],
+      [],
+      [],
+      null,
+      {},
+      maps,
+    )
+    session.assetManager.setCatalog(assetCatalog, true)
     return session
   }
 
@@ -547,11 +652,13 @@ export class GameData {
       loadGameAssets(gameId).catch(() => null),
     ])
     if (!remote) return null
-    return { map: remote.map, assets: assets ?? [] }
+    return { map: remote.map, assets: expandServerAssets(assets ?? []) }
   }
 
   async loadProgram(): Promise<GameScriptProgram | null> {
-    return loadGameProgram(this.gameId)
+    const program = await loadGameProgram(this.gameId)
+    if (program) this.program = program
+    return program
   }
 
   async listGames(): Promise<GameMeta[]> {
@@ -601,14 +708,44 @@ export class GameData {
   }
 
   assetUrl(id: string): string {
-    const revision = this.assetRevisions.get(id)
-    const base = resolveAssetUrl(`${this.assetDir()}/tiles/${encodeURIComponent(id)}.png`)
+    const imageId = this.imageIdForUsage(id) ?? id
+    const revision = this.assetRevisions.get(imageId)
+    const base = resolveAssetUrl(`${this.assetDir()}/tiles/${encodeURIComponent(imageId)}.png`)
     if (base.startsWith('blob:')) return base
     return revision ? `${base}?v=${revision}` : base
   }
 
   bumpAsset(id: string): void {
-    this.assetRevisions.set(id, ++this.assetRevision)
+    const imageId = this.imageIdForUsage(id) ?? id
+    this.assetRevisions.set(imageId, ++this.assetRevision)
+  }
+
+  /** Image that declares a usage, or null for an unknown id. */
+  imageIdForUsage(usageId: string): string | null {
+    return this.assetManager.imageIdForUsage(usageId)
+  }
+
+  usageEntry(id: string): UsageEntry | undefined {
+    return this.assetManager.usageEntry(id)
+  }
+
+  imageMeta(id: string): CodefunTileMeta | undefined {
+    return this.assetManager.image(id)
+  }
+
+  /** True when an id is already used by an image or any of its usages. */
+  assetIdTaken(id: string): boolean {
+    return this.assetManager.assetIdTaken(id)
+  }
+
+  /** Free image id for a new asset, never colliding with an image or usage. */
+  nextImageId(kind: string): string {
+    return this.assetManager.nextImageId(kind)
+  }
+
+  /** All image ids touched by the given usage ids. */
+  imageIdsForUsages(ids: Iterable<string>): string[] {
+    return this.assetManager.imageIdsForUsages(ids)
   }
 
   /** Met à jour la liste après création d'une carte. */
@@ -629,12 +766,8 @@ export class GameData {
    * No PNG or JSON is read here: files load on demand.
    */
   async loadAssetCatalog(): Promise<boolean> {
-    if (this.assetCatalogComplete) return false
-    const full = await loadGameAssetCatalog(this.gameId)
-    if (!full) return false
-    this.assetCatalog = full
-    this.assetCatalogComplete = true
-    this.gameAssets = gameAssetsFromMetas(full)
+    if (!(await this.assetManager.load())) return false
+    this.gameAssets = gameAssetsFromMetas(this.assetManager.images)
     // The map cache may predate some assets. The IDE must edit the complete
     // catalog rather than this snapshot.
     this.map.setGameAssets(this.gameAssets)
@@ -642,22 +775,129 @@ export class GameData {
     return true
   }
 
+  /** Loads the data needed by the game runtime into this shared store. */
+  async prepareForRuntime(): Promise<void> {
+    const [audio, effects, itemFile] = await Promise.all([
+      this.audio.length ? Promise.resolve(this.audio) : loadGameAudio(this.gameId).catch(() => null),
+      this.effects.length ? Promise.resolve(this.effects) : loadGameEffects(this.gameId).catch(() => null),
+      this.items.length ? Promise.resolve(null) : loadItems(this.gameId).catch(() => null),
+    ])
+    if (audio) this.audio = audio
+    if (effects) this.effects = effects
+    if (itemFile) this.items = itemFile.items
+    const icons = await loadIconManifest(this.gameId).catch(() => ({}))
+    Object.assign(this.icons, icons)
+    if (!this.assetManager.complete) await this.loadAssetCatalog()
+    await this.buildItemUsageIcons()
+  }
+
+  async preloadCachedImages(ids: Iterable<string>): Promise<Set<string>> {
+    return preloadGameAssets(this.gameId, tileAssetPaths(ids))
+  }
+
+  async syncImages(ids: Iterable<string>): Promise<Set<string>> {
+    return syncGameAssets(this.gameId, tileAssetPaths(ids))
+  }
+
   /** Complete tile catalog with current URLs. */
   getTileCatalog(): GameTileInfo[] {
-    if (!this.assetCatalogComplete) return []
-    return this.assetCatalog.map((meta) => gameTileInfoFromMeta(meta, this.assetUrl(meta.id)))
+    if (!this.assetManager.complete) return []
+    return this.assetManager.images.map((meta) => gameTileInfoFromMeta(meta, this.assetUrl(meta.id)))
   }
 
   hasAssetCatalog(): boolean {
-    return this.assetCatalogComplete
+    return this.assetManager.complete
   }
 
   /** Tile metadata usable for cells, from the catalog or loaded tiles. */
   getTileMetas(): Map<string, CodefunTileMeta> {
-    const metas = this.assetCatalogComplete
-      ? this.assetCatalog
-      : [...this.tiles.tiles.values()].map((tile) => tile.meta)
-    return new Map(metas.map((meta) => [meta.id, meta]))
+    const images = this.assetManager.complete
+      ? this.assetManager.images
+      : [...new Map([...this.tiles.tiles.values()]
+          .map((tile) => [tile.meta.id, tile.meta] as const)).values()]
+    const metas = new Map<string, CodefunTileMeta>()
+    for (const image of images) {
+      for (const usage of image.usages ?? []) {
+        for (const mapEntry of usageMapEntries(usage)) {
+          metas.set(mapEntry.map.id, usageTile({
+            image,
+            usage,
+            map: mapEntry.map,
+            mapType: mapEntry.type,
+          }, this.effects))
+        }
+      }
+    }
+    for (const [id, tile] of this.tiles.tiles) {
+      if (!metas.has(id)) metas.set(id, tile.meta)
+    }
+    return metas
+  }
+
+  /** Builds single-frame icon URLs for every bag item usage. */
+  private async buildItemUsageIcons(): Promise<void> {
+    if (typeof document === 'undefined' || typeof createImageBitmap === 'undefined') return
+    const images = new Map<string, ImageBitmap>()
+    const seen = new Set<string>()
+    for (const entry of this.assetManager.usageIndex.values()) {
+      if (seen.has(entry.usage.id)) continue
+      seen.add(entry.usage.id)
+      if (!entry.usage.item || !entry.usage.itemId) continue
+      const { image: imageMeta, usage } = entry
+      let bitmap = images.get(imageMeta.id)
+      if (!bitmap) {
+        try {
+          const response = await fetch(this.assetUrl(imageMeta.id), { cache: 'no-store' })
+          if (!response.ok) continue
+          bitmap = await createImageBitmap(await response.blob())
+          images.set(imageMeta.id, bitmap)
+        } catch {
+          continue
+        }
+      }
+      try {
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.max(1, imageMeta.w)
+        canvas.height = Math.max(1, imageMeta.h)
+        const context = canvas.getContext('2d')
+        if (!context) continue
+        context.imageSmoothingEnabled = false
+        context.drawImage(
+          bitmap,
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+        )
+        const frame = context.getImageData(0, 0, canvas.width, canvas.height)
+        context.putImageData(
+          applyFilterOpsToImageData(frame, usageRenderOps(usage, this.effects)),
+          0,
+          0,
+        )
+        const blob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob(resolve, 'image/png'),
+        )
+        if (blob) this.icons[usage.id] = URL.createObjectURL(blob)
+      } catch {
+        // The item simply keeps its previous icon.
+      }
+    }
+  }
+
+  /** Recomputes usage rendering after a global filter preset changes. */
+  async refreshUsageFilters(): Promise<void> {
+    for (const [id, tile] of this.tiles.tiles) {
+      const entry = this.assetManager.usageEntry(id)
+      if (!entry?.map || !entry.mapType) continue
+      tile.meta = usageTile(entry, this.effects)
+      tile.solid = tileBlocks(tile.meta)
+    }
+    await this.buildItemUsageIcons()
   }
 
   addTile(tile: CodefunTile): void {
@@ -667,21 +907,37 @@ export class GameData {
     }
   }
 
-  private async loadTileFile(id: string): Promise<boolean> {
+  /** Loads one image file and registers all of its usage tiles. */
+  private async loadUsageImage(imageId: string): Promise<void> {
+    const image = this.assetManager.image(imageId)
+    if (!image) return
+    const usageIds = (image.usages ?? []).map((usage) => usage.id)
+    if (!usageIds.length) return
+    await syncGameAssets(this.gameId, tileAssetPaths([imageId])).catch(() => undefined)
     try {
-      const tile = await loadCodefunTile(this.assetDir(), id, resolveAssetUrl)
-      this.addTile(tile)
-      return true
+      const loaded = await loadCodefunUsageTiles(
+        this.assetDir(),
+        [image],
+        usageIds,
+        this.effects,
+        resolveAssetUrl,
+      )
+      for (const tile of loaded.tiles.values()) this.addTile(tile)
     } catch (error) {
-      console.warn(`[assets] tuile runtime introuvable : ${id}`, error)
-      return false
+      console.warn(`[assets] image runtime introuvable : ${imageId}`, error)
     }
+  }
+
+  private async loadTileFile(id: string): Promise<boolean> {
+    const imageId = this.imageIdForUsage(id)
+    if (!imageId) return false
+    await this.loadUsageImage(imageId)
+    return this.tiles.has(id)
   }
 
   /** Charge une tuile absente du cache initial, par exemple un décor runtime. */
   async ensureTileLoaded(id: string): Promise<boolean> {
     if (this.tiles.has(id)) return true
-    await syncGameAssets(this.gameId, tileAssetPaths([id])).catch(() => undefined)
     const loaded = await this.loadTileFile(id)
     if (loaded) this.syncMapTileMetas()
     return loaded
@@ -691,20 +947,17 @@ export class GameData {
   async ensureTilesLoaded(ids: Iterable<string>): Promise<void> {
     const missing = [...new Set(ids)].filter((id) => !this.tiles.has(id))
     if (!missing.length) return
-    await syncGameAssets(this.gameId, tileAssetPaths(missing)).catch(() => undefined)
-    const loaded = await Promise.all(missing.map((id) => this.loadTileFile(id)))
-    if (loaded.some(Boolean)) this.syncMapTileMetas()
+    const imageIds = this.imageIdsForUsages(missing)
+    await Promise.all(imageIds.map((imageId) => this.loadUsageImage(imageId)))
+    this.syncMapTileMetas()
   }
 
   /** Recharge une tuile après modification de son fichier. */
   async reloadTile(id: string): Promise<CodefunTile | null> {
-    await syncGameAssets(this.gameId, tileAssetPaths([id])).catch(() => undefined)
-    try {
-      return await loadCodefunTile(this.assetDir(), id, resolveAssetUrl)
-    } catch (error) {
-      console.warn(`[assets] tuile introuvable : ${id}`, error)
-      return null
-    }
+    const imageId = this.imageIdForUsage(id)
+    if (!imageId) return null
+    await this.loadUsageImage(imageId)
+    return this.tiles.get(id) ?? null
   }
 
   /** Rôles, ancres et blocages viennent du PNG : le modèle de cases suit. */
@@ -775,25 +1028,67 @@ export class GameData {
   }
 
   async saveAsset(meta: CodefunTileMeta, png: string | Blob): Promise<GameAsset | null> {
-    const payload = typeof png === 'string' ? png : await blobToDataUrl(png)
-    const saved = await saveGameAsset(this.gameId, meta, payload)
+    const previous = this.assetManager.image(meta.id)
+    const saved = await this.assetManager.saveImage(meta, png)
     if (!saved) return null
-    const colors = saved.colors ?? meta.colors
-    this.upsertCatalogMeta(colors ? { ...meta, colors } : meta)
+    await this.applyImageChange(previous, meta.id)
     return saved
   }
 
+  async createImage(
+    input: CreateImageInput,
+    options: CreateImageOptions = {},
+  ): Promise<ImageSaveResult | null> {
+    const result = await this.assetManager.create(input, options)
+    if (!result) return null
+    await this.applyImageChange(undefined, result.meta.id)
+    return result
+  }
+
+  async updateImage(
+    id: string,
+    input: UpdateImageInput,
+    options: UpdateImageOptions = {},
+  ): Promise<ImageSaveResult | null> {
+    const previous = this.assetManager.image(id)
+    const result = await this.assetManager.update(id, input, options)
+    if (!result) return null
+    await this.applyImageChange(previous, id)
+    return result
+  }
+
+  private async applyImageChange(
+    previous: CodefunTileMeta | undefined,
+    assetId: string,
+  ): Promise<void> {
+    const nextUsages = this.assetManager.image(assetId)?.usages ?? []
+    const nextUsageIds = new Set(nextUsages.map((usage) => usage.id))
+    const nextItemIds = new Set(
+      nextUsages.filter((usage) => usage.item).map((usage) => usage.id),
+    )
+    for (const usage of previous?.usages ?? []) {
+      if (!nextUsageIds.has(usage.id)) this.removeTile(usage.id)
+      if (!nextItemIds.has(usage.id)) delete this.icons[usage.id]
+    }
+    this.gameAssets = gameAssetsFromMetas(this.assetManager.images)
+    this.map.setGameAssets(this.gameAssets)
+    await this.buildItemUsageIcons()
+  }
+
   async deleteAsset(assetId: string): Promise<boolean> {
-    const deleted = await deleteGameAsset(this.gameId, assetId)
+    const previous = this.assetManager.image(assetId)
+    const deleted = await this.assetManager.deleteImage(assetId)
     if (!deleted) return false
-    this.assetCatalog = this.assetCatalog.filter((meta) => meta.id !== assetId)
+    await this.applyImageChange(previous, assetId)
     return true
   }
 
-  private upsertCatalogMeta(meta: CodefunTileMeta): void {
-    const index = this.assetCatalog.findIndex((entry) => entry.id === meta.id)
-    if (index >= 0) this.assetCatalog[index] = meta
-    else this.assetCatalog.push(meta)
+  private removeTile(id: string): void {
+    this.tiles.tiles.delete(id)
+    const groundIndex = this.tiles.groundIds.indexOf(id)
+    if (groundIndex >= 0) this.tiles.groundIds.splice(groundIndex, 1)
+    const decorIndex = this.tiles.decorIds.indexOf(id)
+    if (decorIndex >= 0) this.tiles.decorIds.splice(decorIndex, 1)
   }
 
   async saveAudio(meta: GameAudioAsset): Promise<GameAudioAsset | null> {
@@ -882,7 +1177,7 @@ export class GameData {
   }
 
   async loadItemIconAssetsData(): Promise<Awaited<ReturnType<typeof loadItemIconAssets>>> {
-    return loadItemIconAssets(this.gameId)
+    return loadItemIconAssets(this.gameId, this.effects)
   }
 
   async loadItemsCatalog(): Promise<ItemFile | null> {
@@ -944,6 +1239,12 @@ export class GameData {
     const audio = await loadGameAudio(this.gameId).catch(() => null)
     if (audio) this.audio = audio
     return audio
+  }
+
+  async loadEffectsCatalog(): Promise<GameEffectAsset[] | null> {
+    const effects = await loadGameEffects(this.gameId).catch(() => null)
+    if (effects) this.effects = effects
+    return effects
   }
 
   audioUrl(asset: GameAudioAsset): string {

@@ -30,7 +30,7 @@ describe('source de jeu', () => {
   })
 
   it('refuse le code à la racine', () => {
-    expect(parseGameSource('message("bonjour")').error).toContain('Code à la racine interdit')
+    expect(parseGameSource('message("bonjour")').error).toContain('top-level code is not allowed')
   })
 })
 
@@ -43,7 +43,7 @@ describe('source joueur', () => {
   })
 
   it('refuse les fonctions', () => {
-    expect(parseUserSource('function f() { message("x") }').error).toContain('fonctions')
+    expect(parseUserSource('function f() { message("x") }').error).toContain('functions are not allowed')
   })
 
   it('refuse une collision avec game ou map', () => {
@@ -51,6 +51,6 @@ describe('source joueur', () => {
       game: { nom: 'jeu' },
       map: {},
     })
-    expect(parsed.error).toContain('existe déjà dans game')
+    expect(parsed.error).toContain('already exists in game')
   })
 })

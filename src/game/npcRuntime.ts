@@ -235,7 +235,7 @@ export function createNpcRuntime(host: NpcRuntimeHost) {
         movement: npcScriptCode(placement.movement),
         hostile,
         pushable: placement.pushable === true,
-        action: placement.action ?? (hostile ? 'attaquer' : 'parler'),
+        action: placement.action ?? (hostile ? 'attack' : 'talk'),
         engage: Number.isFinite(placement.engage)
           ? Math.max(0, Math.round(Number(placement.engage)))
           : 0,
@@ -431,8 +431,8 @@ export function createNpcRuntime(host: NpcRuntimeHost) {
   function cancelNpcMovements(): void {
     for (const visual of host.visuals.values()) {
       visual.movementRun += 1
-      if (visual.path) visual.finishPath(new Error('Déplacement annulé'))
-      if (visual.stepAway) visual.finishStepAway(new Error('Déplacement annulé'))
+      if (visual.path) visual.finishPath(new Error('Movement cancelled'))
+      if (visual.stepAway) visual.finishStepAway(new Error('Movement cancelled'))
     }
   }
 
@@ -521,13 +521,13 @@ export function createNpcRuntime(host: NpcRuntimeHost) {
     generation: number,
   ): Promise<void> {
     if (run !== visual.movementRun || generation !== host.getGeneration()) {
-      return Promise.reject(new Error('Script de déplacement annulé'))
+      return Promise.reject(new Error('Movement script cancelled'))
     }
     if (visual.movementPause === 0 && !host.isPaused() && !host.isIdeOpen()) return Promise.resolve()
     return new Promise((resolve, reject) => {
       const check = (): void => {
         if (run !== visual.movementRun || generation !== host.getGeneration()) {
-          reject(new Error('Script de déplacement annulé'))
+          reject(new Error('Movement script cancelled'))
           return
         }
         if (visual.movementPause === 0 && !host.isPaused() && !host.isIdeOpen()) {
@@ -551,7 +551,7 @@ export function createNpcRuntime(host: NpcRuntimeHost) {
       let last = performance.now()
       const check = (): void => {
         if (run !== visual.movementRun || generation !== host.getGeneration()) {
-          reject(new Error('Script de déplacement annulé'))
+          reject(new Error('Movement script cancelled'))
           return
         }
         const now = performance.now()
@@ -589,7 +589,7 @@ export function createNpcRuntime(host: NpcRuntimeHost) {
           back.run !== visual.movementRun ||
           !host.visuals.has(visual.id)
         ) {
-          visual.finishStepAway(new Error('Script de déplacement annulé'))
+          visual.finishStepAway(new Error('Movement script cancelled'))
           continue
         }
         if (visual.movementPause > 0) {
@@ -754,7 +754,7 @@ export function createNpcRuntime(host: NpcRuntimeHost) {
       run !== visual.movementRun ||
       !host.visuals.has(visual.id)
     ) {
-      return Promise.reject(new Error('PNJ déchargé'))
+      return Promise.reject(new Error('NPC unloaded'))
     }
     const length = Number(distance)
     if (!Number.isFinite(length) || length <= 0) return Promise.resolve()
@@ -813,7 +813,7 @@ export function createNpcRuntime(host: NpcRuntimeHost) {
       run !== visual.movementRun ||
       !host.visuals.has(visual.id)
     ) {
-      return Promise.reject(new Error('PNJ déchargé'))
+      return Promise.reject(new Error('NPC unloaded'))
     }
     if (visual.path || visual.stepAway) visual.cancelCurrentMovement()
     const goal = { x: Math.round(x), y: Math.round(y) }
@@ -847,7 +847,7 @@ export function createNpcRuntime(host: NpcRuntimeHost) {
       if (host.getPlayer().floor === visual.floor && host.getPlayer().cell.x === goal.x && host.getPlayer().cell.y === goal.y) {
         return Promise.resolve()
       }
-      return Promise.reject(new Error(`Déplacement impossible vers ${goal.x},${goal.y}`))
+      return Promise.reject(new Error(`Unable to move to ${goal.x},${goal.y}`))
     }
     if (!path.length) return Promise.resolve()
     const speed =
@@ -877,7 +877,7 @@ export function createNpcRuntime(host: NpcRuntimeHost) {
         run !== visual.movementRun ||
         !host.visuals.has(visual.id)
       ) {
-        throw new Error('PNJ déchargé')
+        throw new Error('NPC unloaded')
       }
     }
     checkAlive()
@@ -954,7 +954,7 @@ export function createNpcRuntime(host: NpcRuntimeHost) {
     } catch (error) {
       if (error instanceof ScriptContextCancelled) return
       if (run === visual.movementRun && generation === host.getGeneration()) {
-        host.reportScriptError(`déplacement PNJ ${visual.displayName}`, error, visual.movement)
+        host.reportScriptError(`NPC movement ${visual.displayName}`, error, visual.movement)
       }
     } finally {
       if (run === visual.movementRun) visual.movementRunning = false

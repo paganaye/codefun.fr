@@ -10,6 +10,7 @@ import { authHeaders } from './identity'
 import { withGameVersion } from './gameVersion'
 import { presenceClientId } from './realtime'
 import type { InstancePatch } from './instancePatch'
+import { isTileMeta } from '../../shared/tileMeta.ts'
 
 export interface GameAssetsResponse {
   assets: GameAsset[]
@@ -259,7 +260,7 @@ export async function publishGame(id: string, pegi: number): Promise<PublishGame
       body: JSON.stringify({ pegi }),
     })
     if (!response.ok) {
-      let message = `Publication refusée (${response.status}).`
+      let message = `Publishing failed (${response.status}).`
       try {
         const body = (await response.json()) as { error?: unknown }
         if (typeof body?.error === 'string' && body.error.trim()) message = body.error
@@ -652,6 +653,7 @@ export type GameAudioKind = 'music' | 'sound'
 
 export type GameAudioSource =
   | { type: 'file'; file: string }
+  | { type: 'midi'; file: string }
   | { type: 'zzfx'; params: number[] }
   | { type: 'zzfx-sequence'; parts: number[][] }
 
@@ -680,7 +682,7 @@ export interface GameAudioResponse {
 export async function loadGameAudio(id: string): Promise<GameAudioAsset[] | null> {
   const data = await fetchJson<GameAudioResponse>(
     withGameVersion(`/api/games/${encodeURIComponent(id)}/audio`),
-    { headers: authHeaders(), signal: AbortSignal.timeout(1500) },
+    { headers: authHeaders(), signal: AbortSignal.timeout(8000) },
   )
   return data && Array.isArray(data.audio) ? data.audio : null
 }
@@ -852,7 +854,13 @@ export async function loadGameAssetCatalog(id: string): Promise<CodefunTileMeta[
     { headers: authHeaders(), signal: AbortSignal.timeout(8000) },
   )
   if (!data || !Array.isArray(data.assets)) return null
-  return data.assets.map((meta) => normalizeTileMeta(meta))
+  return data.assets.map((meta) => {
+    const id = meta && typeof meta.id === 'string' ? meta.id : ''
+    if (!isTileMeta(meta, id)) {
+      throw new Error(`Invalid asset metadata in catalog: ${id || '(no id)'}`)
+    }
+    return normalizeTileMeta(meta)
+  })
 }
 
 /**

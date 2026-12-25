@@ -1,10 +1,44 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" href="/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>codefun.fr - POC île</title>
+    <title>Codefun</title>
+    <script>
+      // Mirrors DEBUG.VERBOSE_STARTUP: this runs before any module is loaded.
+      ;(() => {
+        const host = window.location.hostname
+        if (host !== 'localhost' && host !== '127.0.0.1' && host !== '::1' && host !== '[::1]') return
+        const now = () => Math.round(performance.now())
+        console.log('[debug][startup] inline head script at', now(), 'ms')
+        window.addEventListener('DOMContentLoaded', () => {
+          console.log('[debug][startup] DOMContentLoaded at', now(), 'ms')
+        })
+        window.addEventListener('load', () => {
+          console.log('[debug][startup] window load at', now(), 'ms')
+        })
+        if (typeof PerformanceObserver !== 'function') return
+        const observer = new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) {
+            if (entry.entryType !== 'resource') continue
+            const name = entry.name
+            const watched =
+              name.includes('/src/') ||
+              name.includes('/node_modules/.vite/deps/') ||
+              name.includes('/@vite/')
+            if (!watched || entry.duration < 100) continue
+            console.log('[debug][startup] resource', {
+              name: name.replace(window.location.origin, ''),
+              start: Math.round(entry.startTime),
+              duration: Math.round(entry.duration),
+              end: Math.round(entry.startTime + entry.duration),
+            })
+          }
+        })
+        observer.observe({ type: 'resource', buffered: true })
+      })()
+    </script>
     <style>
       html,
       body {
@@ -105,7 +139,7 @@
       <div class="boot-card">
         <div class="boot-logo">codefun.fr</div>
         <div class="boot-track"><span id="boot-fill" class="boot-fill"></span></div>
-        <p id="boot-label" class="boot-label">Chargement…</p>
+        <p id="boot-label" class="boot-label">Loading…</p>
         <p id="boot-detail" class="boot-detail"></p>
       </div>
     </div>
@@ -152,7 +186,7 @@
           done = true
           value = 100
           render()
-          if (label) label.textContent = 'Prêt'
+          if (label) label.textContent = 'Ready'
           if (detailFrame) {
             window.cancelAnimationFrame(detailFrame)
             detailFrame = 0

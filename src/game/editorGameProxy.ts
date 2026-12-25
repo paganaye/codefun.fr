@@ -11,7 +11,6 @@ export function createEditorGameProxy(
 ): GameHandle {
   return new Proxy(runtime, {
     get(target, property, receiver) {
-      if (property === 'closeEditingMap') return async () => true
       if (typeof property === 'string' && property !== 'then') {
         const document = getDocument()
         if (document) {

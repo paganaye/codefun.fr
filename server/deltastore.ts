@@ -578,14 +578,28 @@ export class DeltaStore {
     })
   }
 
+  /**
+   * Reads the revision of a stored entry without loading binary contents.
+   * A binary file keeps its revision in the small `<file>.json` companion.
+   */
   async inspectRevision(relative: string): Promise<number | null> {
-    try {
-      return (await this.readJsonState(relative))!.revision
-    } catch {
-      // Not a JSON envelope.
+    if (relative.endsWith('.json')) {
+      try {
+        const state = await this.readJsonState(relative)
+        if (state) return state.revision
+      } catch {
+        // Not a JSON envelope.
+      }
+      return null
     }
     try {
-      return (await this.readBinaryState(relative))!.revision
+      const clean = this.filePath(relative).clean
+      return (await this.readBinaryMeta(clean)).revision
+    } catch {
+      // No binary companion: the entry may itself be a JSON envelope.
+    }
+    try {
+      return (await this.readJsonState(relative))?.revision ?? null
     } catch {
       return null
     }

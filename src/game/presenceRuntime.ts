@@ -145,7 +145,7 @@ export function createPresenceRuntime(host: PresenceRuntimeHost) {
       message.kind === 'me'
         ? `* ${message.text}`
         : message.kind === 'private'
-          ? `[privé] ${message.text}`
+          ? `[private] ${message.text}`
           : message.text
     if (message.id === localPresenceId) host.getNameplates()?.setMessage('local', bubble, 'speech')
     else host.getNameplates()?.setMessage(message.id, bubble, 'speech')
@@ -162,7 +162,7 @@ export function createPresenceRuntime(host: PresenceRuntimeHost) {
             .then((restored) => {
               if (!restored) {
                 host.onFatalError?.(
-                  'Impossible de reprendre la partie : la position sauvegardée est devenue invalide.',
+                  'Unable to resume the save: the saved position is no longer valid.',
                 )
               }
             })

@@ -1,35 +1,38 @@
 {
-  "revision": 4,
+  "revision": 6,
   "binary": true,
   "content": {
-    "format": "codefun-tile@1",
-    "id": "magic_cirkey",
+    "format": "codefun-tile@2",
+    "id": "magic_circle",
     "name": "Magic Cirkey",
     "source": {
       "file": "pipoya/tiles/[P]1x1Floor-Walkable-Decorations.png",
       "position": "case 6,2"
     },
-    "kind": "decor",
     "footprint": [
       1,
       1
     ],
-    "collision": false,
     "w": 32,
     "h": 32,
     "anim": 1,
     "variants": 1,
-    "orientation": "horizontal",
-    "tags": [
-      "outdoor"
-    ],
-    "tileCenter": {
-      "x": 16,
-      "y": 16
-    },
-    "mapUsages": [
+    "usages": [
       {
-        "type": "decor"
+        "id": "magic_circle",
+        "name": "Magic Cirkey",
+        "tags": [
+          "outdoor"
+        ],
+        "decor": {
+          "id": "magic_circle",
+          "orientation": "horizontal",
+          "tileCenter": {
+            "x": 16,
+            "y": 16
+          },
+          "collision": false
+        }
       }
     ],
     "colors": {

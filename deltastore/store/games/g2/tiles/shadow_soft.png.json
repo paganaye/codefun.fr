@@ -1,30 +1,32 @@
 {
-  "revision": 4,
+  "revision": 5,
   "binary": true,
   "content": {
-    "format": "codefun-tile@1",
+    "format": "codefun-tile@2",
     "id": "shadow_soft",
     "name": "Soft Shadow",
-    "kind": "decor",
-    "role": "effect",
     "footprint": [
       2,
       1
     ],
-    "collision": false,
     "w": 64,
     "h": 32,
     "anim": 1,
     "variants": 1,
-    "orientation": "horizontal",
-    "tags": [],
-    "tileCenter": {
-      "x": 16,
-      "y": 16
-    },
-    "mapUsages": [
+    "usages": [
       {
-        "type": "decor"
+        "id": "shadow_soft",
+        "name": "Soft Shadow",
+        "role": "effect",
+        "decor": {
+          "id": "shadow_soft",
+          "orientation": "horizontal",
+          "tileCenter": {
+            "x": 16,
+            "y": 16
+          },
+          "collision": false
+        }
       }
     ],
     "colors": {

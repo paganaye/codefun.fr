@@ -1,0 +1,38 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-audio@1",
+    "id": "menu_move",
+    "name": "Menu Move",
+    "kind": "sound",
+    "source": {
+      "type": "zzfx",
+      "params": [
+        0.4,
+        0.01,
+        880,
+        0.001,
+        0.01,
+        0.05,
+        5,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.01,
+        0,
+        0,
+        0,
+        0.5,
+        0.01,
+        0,
+        0
+      ]
+    },
+    "volume": 0.4,
+    "loop": false,
+    "license": "ZzFX"
+  }
+}

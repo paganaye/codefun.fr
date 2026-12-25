@@ -1,40 +1,43 @@
 {
-  "revision": 4,
+  "revision": 5,
   "binary": true,
   "content": {
-    "format": "codefun-tile@1",
+    "format": "codefun-tile@2",
     "id": "stone_fireplace",
     "name": "Stone Chimney",
     "source": {
       "file": "pipoya/tiles/[P]Random-Fireplace.png",
       "position": "case 0,0"
     },
-    "kind": "decor",
     "footprint": [
       3,
       1
     ],
-    "collision": {
-      "x1": 0,
-      "y1": 0,
-      "x2": 96,
-      "y2": 32
-    },
     "w": 96,
     "h": 96,
     "anim": 1,
     "variants": 1,
-    "orientation": "vertical",
-    "tags": [
-      "indoor"
-    ],
-    "tileCenter": {
-      "x": 48,
-      "y": 16
-    },
-    "mapUsages": [
+    "usages": [
       {
-        "type": "decor"
+        "id": "stone_fireplace",
+        "name": "Stone Chimney",
+        "tags": [
+          "indoor"
+        ],
+        "decor": {
+          "id": "stone_fireplace",
+          "orientation": "vertical",
+          "tileCenter": {
+            "x": 48,
+            "y": 16
+          },
+          "collision": {
+            "x1": 0,
+            "y1": 0,
+            "x2": 96,
+            "y2": 32
+          }
+        }
       }
     ],
     "colors": {

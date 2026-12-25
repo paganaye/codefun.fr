@@ -1,48 +1,46 @@
 {
-  "revision": 3,
+  "revision": 4,
   "binary": true,
   "content": {
-    "format": "codefun-tile@1",
+    "format": "codefun-tile@2",
     "id": "tree_01",
     "name": "Tree",
     "source": {
       "file": "pipoya/tiles/[P]Trees.png",
       "position": "case 0,0"
     },
-    "kind": "decor",
     "footprint": [
       2,
       1
     ],
     "variants": 4,
-    "collision": {
-      "x1": 16,
-      "y1": 0,
-      "x2": 48,
-      "y2": 32
-    },
     "w": 64,
     "h": 64,
     "anim": 1,
-    "tags": [
-      "outdoor"
-    ],
-    "mapUsage": true,
-    "mapUsages": [
+    "usages": [
       {
-        "type": "decor",
-        "tileCenter": {
-          "x": 16,
-          "y": 16
+        "id": "tree_01",
+        "name": "Tree",
+        "tags": [
+          "outdoor"
+        ],
+        "decor": {
+          "id": "tree_01",
+          "orientation": "vertical",
+          "tileCenter": {
+            "x": 16,
+            "y": 16
+          },
+          "collision": {
+            "x1": 16,
+            "y1": 0,
+            "x2": 48,
+            "y2": 32
+          }
         }
       }
     ],
     "dither": "bayer2",
-    "orientation": "vertical",
-    "tileCenter": {
-      "x": 32,
-      "y": 6
-    },
     "colors": {
       "background": "#f0f4e6",
       "border": "#8bb125"

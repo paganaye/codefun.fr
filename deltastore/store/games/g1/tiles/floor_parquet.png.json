@@ -1,34 +1,37 @@
 {
-  "revision": 3,
+  "revision": 4,
   "binary": true,
   "content": {
-    "format": "codefun-tile@1",
+    "format": "codefun-tile@2",
     "id": "floor_parquet",
     "name": "Parquet",
     "source": {
       "file": "pipoya/tiles/[P]Floors.png",
       "position": "case 0,0"
     },
-    "kind": "ground",
     "footprint": [
       1,
       1
     ],
-    "collision": false,
     "w": 32,
     "h": 32,
     "anim": 1,
     "variants": 6,
-    "walkSound": "wood",
-    "orientation": "horizontal",
-    "walkCost": 1,
-    "tileCenter": {
-      "x": 16,
-      "y": 16
-    },
-    "mapUsages": [
+    "usages": [
       {
-        "type": "ground"
+        "id": "floor_parquet",
+        "name": "Parquet",
+        "ground": {
+          "id": "floor_parquet",
+          "orientation": "horizontal",
+          "tileCenter": {
+            "x": 16,
+            "y": 16
+          },
+          "collision": false,
+          "walkSound": "wood",
+          "walkCost": 1
+        }
       }
     ],
     "colors": {

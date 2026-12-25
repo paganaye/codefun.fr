@@ -1,11 +1,11 @@
 {
-  "revision": 21,
+  "revision": 23,
   "content": {
     "format": "codefun-map@5",
     "game": "g2",
     "id": "m1",
-    "version": 84,
-    "name": "Green Island",
+    "version": 86,
+    "name": "Landing",
     "size": {
       "x": 24,
       "y": 18
