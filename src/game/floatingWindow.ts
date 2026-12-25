@@ -1,4 +1,4 @@
-import { DEBUG, GAME_FONT, GAME_FONT_FILE, VIEW_H, VIEW_W } from '@/AppConsts'
+import { DEBUG, GAME_FONT, GAME_FONT_FILE, SCREEN_VIEW_H, SCREEN_VIEW_W } from '@/AppConsts'
 import { ensureAdvanceArrowStyle } from './ui/arrow'
 
 interface DocumentPictureInPicture {
@@ -78,7 +78,7 @@ export function createFloatingWindow(options: FloatingWindowOptions): FloatingWi
     if (!api || pipWindow || pending) return
     pending = true
     try {
-      const win = await api.requestWindow({ width: VIEW_W, height: VIEW_H })
+      const win = await api.requestWindow({ width: SCREEN_VIEW_W, height: SCREEN_VIEW_H })
       if (pipWindow) {
         win.close()
         return

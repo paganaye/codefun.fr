@@ -94,6 +94,12 @@ export class ScreenEffects {
     for (const effect of gameEffects) this.registerGameEffect(effect)
   }
 
+  resize(width: number, height: number): void {
+    if (this.view.width === width && this.view.height === height) return
+    this.view.width = width
+    this.view.height = height
+  }
+
   /** Enregistre un asset d'effet JS. */
   register(id: string, definition: EffectDefinition, summary?: Partial<EffectSummary>): void {
     this.definitions.set(id, definition)

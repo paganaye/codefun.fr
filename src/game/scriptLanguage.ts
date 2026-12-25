@@ -629,6 +629,11 @@ function readIdentifier(source: string, index: number): { value: string; next: n
   return { value: match[0], next: index + match[0].length }
 }
 
+function startsIdentifier(source: string, index: number): boolean {
+  const char = source[index]
+  return char !== undefined && /[A-Za-z_$]/.test(char)
+}
+
 function readLiteralPrefix(
   source: string,
   index: number,
@@ -1008,6 +1013,7 @@ function parseLValue(
   index: number,
 ): { expr: ScriptExpr; next: number } | null {
   let cursor = skip(source, index)
+  if (!startsIdentifier(source, cursor)) return null
   const identifier = readIdentifier(source, cursor)
   if (!identifier.value) return null
   let expr: ScriptExpr = { kind: 'variable', name: identifier.value }
@@ -1270,7 +1276,7 @@ function parseStatements(
       continue
     }
     // Affectation de variable nue et opérateurs composés.
-    {
+    if (startsIdentifier(source, index)) {
       const identifier = readIdentifier(source, index)
       let name = identifier.value
       let scope: VariableScope | undefined
@@ -2634,6 +2640,7 @@ async function runStatements(
   runtime: ScriptRuntime,
   env: ScriptEnvironment,
   functions: Map<string, ScriptFunction>,
+  result?: { value?: ScriptRuntimeValue },
 ): Promise<Flow> {
   for (const statement of statements) {
     if (runtime.isValid && !runtime.isValid()) throw new ScriptContextCancelled()
@@ -2680,7 +2687,8 @@ async function runStatements(
         continue
       }
       if (statement.type === 'expr') {
-        await evaluateExpression(statement.expr, runtime, env, functions)
+        const value = await evaluateExpression(statement.expr, runtime, env, functions)
+        if (result) result.value = value
         continue
       }
       if (statement.type === 'assignTile') {
@@ -3516,16 +3524,17 @@ export async function interpretScript(
   await runStatements(ast, runtime, env, functions)
 }
 
-/** Exécute une expression isolée dans le runtime courant. */
+/** Runs a console entry (expressions and statements) in the current runtime. */
 export async function interpretExpression(
   source: string,
   runtime: ScriptRuntime,
   functions: Map<string, ScriptFunction>,
 ): Promise<unknown> {
-  const ast = parseScript(`function __consoleExpression__() {\nreturn (${source})\n}`)
-  const fn = collectFunctions(ast).get('__consoleExpression__')
-  if (!fn) throw new Error('Invalid expression.')
-  return interpretFunction(fn, runtime, [], functions)
+  const ast = parseScript(source)
+  const env: ScriptEnvironment = { values: new Map() }
+  const result: { value?: ScriptRuntimeValue } = {}
+  const flow = await runStatements(ast, runtime, env, functions, result)
+  return flow.type === 'return' ? flow.value : result.value
 }
 
 export async function interpretFunction(

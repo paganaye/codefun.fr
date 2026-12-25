@@ -1,15 +1,13 @@
-/**
- * Zoom vertical du jeu (Y seulement) : 2 = deux fois plus haut à l'écran.
- * La vue de référence et sa largeur ne changent pas.
- */
+/** Vertical game zoom (Y only): 2 = twice as tall on screen. */
 export const GAME_ZOOM_Y = 1
-export const GAME_TILES_X = 17
-export const GAME_TILES_Y = 13
 
 /** Player camera zoom range and default. */
 export const PLAYER_ZOOM_MIN = 1
 export const PLAYER_ZOOM_MAX = 4
 export const PLAYER_ZOOM_DEFAULT = 2
+
+/** Tiles guaranteed on the shorter screen side at the default zoom. */
+export const GAME_TILES_DEFAULT = 7
 
 export const PLAYER_SCALEX = 1.
 // Les frames joueur sont désormais en 32×64 : 1 conserve la taille visible.
@@ -120,13 +118,42 @@ export const EDIT_FLOORS = Array.from({ length: 11 }, (_, index) => {
   return { value: floor, label: floorLabel(floor) }
 })
 
-/** Tiles visible in the reference view. */
-export const VIEW_TILES_X = GAME_TILES_X;
-export const VIEW_TILES_Y = GAME_TILES_Y;
+/**
+ * Logical view size for a host aspect ratio. At PLAYER_ZOOM_DEFAULT, the
+ * shorter side shows GAME_TILES_DEFAULT tiles and the longer side follows
+ * the host aspect ratio.
+ */
+export function resolveViewSize(
+  hostWidth: number,
+  hostHeight: number,
+): { width: number; height: number } {
+  const shortSide = GAME_TILES_DEFAULT * TILE * PLAYER_ZOOM_DEFAULT
+  const aspect = hostWidth > 0 && hostHeight > 0 ? hostWidth / hostHeight : 1
+  return aspect >= 1
+    ? { width: Math.round(shortSide * aspect), height: shortSide }
+    : { width: shortSide, height: Math.round(shortSide / aspect) }
+}
 
-/** Logical reference view size (1 tile = 32 logical px). */
-export const VIEW_W = VIEW_TILES_X * TILE
-export const VIEW_H = VIEW_TILES_Y * TILE
+const screenWidth = typeof window !== 'undefined' && window.screen.width > 0
+  ? window.screen.width
+  : 1
+const screenHeight = typeof window !== 'undefined' && window.screen.height > 0
+  ? window.screen.height
+  : 1
+const screenSize = resolveViewSize(screenWidth, screenHeight)
+
+/** Screen-aspect view used by previews and Picture-in-Picture. */
+export const SCREEN_VIEW_W = screenSize.width
+export const SCREEN_VIEW_H = screenSize.height
+
+/** Runtime view for the current game host, updated on resize and host change. */
+export let VIEW_W = SCREEN_VIEW_W
+export let VIEW_H = SCREEN_VIEW_H
+
+export function setViewSize(width: number, height: number): void {
+  VIEW_W = Math.max(1, Math.round(width))
+  VIEW_H = Math.max(1, Math.round(height))
+}
 
 
 

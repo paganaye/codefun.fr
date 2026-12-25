@@ -10,7 +10,7 @@ import type {
   GameEffectAsset,
   GameScriptProgram,
 } from './api'
-import { DEBUG, CAMERA_DIALOG_SMOOTHING, CORPSE_WALK_COST, FLOOR_HEIGHT, GAME_FONT, GAME_FONT_FILE, GAME_FONT_SIZE, GAME_ZOOM_Y, MAX_ENTITY_STAT, PIXEL_ART, PLAYER_ZOOM_DEFAULT, PLAYER_ZOOM_MAX, PLAYER_ZOOM_MIN, TILE, VIEW_H, VIEW_W } from '@/AppConsts'
+import { DEBUG, CAMERA_DIALOG_SMOOTHING, CORPSE_WALK_COST, FLOOR_HEIGHT, GAME_FONT, GAME_FONT_FILE, GAME_FONT_SIZE, GAME_ZOOM_Y, MAX_ENTITY_STAT, PIXEL_ART, PLAYER_ZOOM_DEFAULT, PLAYER_ZOOM_MAX, PLAYER_ZOOM_MIN, resolveViewSize, setViewSize, TILE, VIEW_H, VIEW_W } from '@/AppConsts'
 import { resizeMapData } from './mapResize'
 import type { MapSettingsRequest } from './mapSettings'
 import { Input } from './input'
@@ -764,8 +764,11 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   }
   let playerFrames = initialPlayerFrames
 
-  // Un seul conteneur logique 544x416. Tous les calques (jeu, effets,
-  // labels jeu, HUD et modales) reçoivent exactement le même zoom CSS.
+  const initialView = resolveViewSize(host.clientWidth, host.clientHeight)
+  setViewSize(initialView.width, initialView.height)
+
+  // One logical container sized to the available host. All layers (game,
+  // effects, labels, HUD and dialogs) receive the same CSS zoom.
   const gameViewport = document.createElement('div')
   gameViewport.id = 'game-stage'
   gameViewport.style.cssText = [
@@ -939,9 +942,20 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       Math.max(1, viewportHost.clientWidth) / VIEW_W,
       Math.max(1, viewportHost.clientHeight) / VIEW_H,
     )
-    // Zoom uniforme pour remplir le host courant : l'aspect ratio et le
-    // nombre de tuiles visibles (VIEW_W x VIEW_H) restent inchangés.
+    // Uniform scale to fill the current host. The logical view was recomputed
+    // from the host aspect, so the stage fills it without bands.
     gameViewport.style.transform = `translate(-50%, -50%) scale(${fit})`
+  }
+  const updateViewportSize = (): void => {
+    const width = Math.max(1, viewportHost.clientWidth)
+    const height = Math.max(1, viewportHost.clientHeight)
+    const next = resolveViewSize(width, height)
+    if (next.width !== VIEW_W || next.height !== VIEW_H) {
+      setViewSize(next.width, next.height)
+      gameViewport.style.width = `${next.width}px`
+      gameViewport.style.height = `${next.height}px`
+    }
+    resizeGameViewport()
   }
   let viewportObserver: ResizeObserver | undefined
   const observeViewportHost = (target: Element): void => {
@@ -949,12 +963,12 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     viewportObserver?.observe(target)
   }
   if (typeof ResizeObserver !== 'undefined') {
-    viewportObserver = new ResizeObserver(resizeGameViewport)
+    viewportObserver = new ResizeObserver(updateViewportSize)
     observeViewportHost(host)
   } else {
-    window.addEventListener('resize', resizeGameViewport)
+    window.addEventListener('resize', updateViewportSize)
   }
-  resizeGameViewport()
+  updateViewportSize()
 
   const canEdit = options.canEdit ?? gameData.canEdit
   if (!gameData.manifest) {
@@ -2680,22 +2694,22 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     host,
     onEnter: (win) => {
       detachFloatingWindowEvents = attachGameWindow(win)
-      win.addEventListener('resize', resizeGameViewport)
+      win.addEventListener('resize', updateViewportSize)
       viewportHost = win.document.body
       observeViewportHost(viewportHost)
-      resizeGameViewport()
+      updateViewportSize()
       input.reset()
       hud.setFloatingActive(true)
       options.onFloatingChange?.(true)
       screen.canvas.focus()
     },
     onLeave: (win) => {
-      win.removeEventListener('resize', resizeGameViewport)
+      win.removeEventListener('resize', updateViewportSize)
       detachFloatingWindowEvents?.()
       detachFloatingWindowEvents = null
       viewportHost = host
       observeViewportHost(host)
-      resizeGameViewport()
+      updateViewportSize()
       input.reset()
       hud.setFloatingActive(false)
       options.onFloatingChange?.(false)
@@ -2734,7 +2748,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       if (/^run\b/i.test(body)) {
         const runBody = body.replace(/^run\b/i, '').trim()
         if (!runBody) {
-          chat?.addSystem('Usage: /run <expression>')
+          chat?.addSystem('Usage: /run <script>')
           return true
         }
         source = runBody
@@ -2757,7 +2771,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       }
       if (command === 'help') {
         chat?.addSystem(
-          t('Commands: /help, /who, /me <action>, /msg <player> <message>, /clear, /run <expression> or /function(args)', 'game.chat.commands'),
+          t('Commands: /help, /who, /me <action>, /msg <player> <message>, /clear, /run <script> or /function(args)', 'game.chat.commands'),
         )
         return true
       }
@@ -5701,6 +5715,10 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   const applyLayout = (width: number, height: number): void => {
     camera.setViewport(width, height)
     game3d.setViewport(width, height)
+    screenEffects.resize(width, height)
+    npcVisionDebug.width = width
+    npcVisionDebug.height = height
+    fitUiToMap()
     applyFocusArea()
     if (!paused) {
       if (gameActive && cameraFollowPlayer) camera.follow(player.px, player.py)
@@ -6080,7 +6098,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       disposeTiles3D(tiles3d)
       releasePlayerFrames(playerFrames)
       viewportObserver?.disconnect()
-      window.removeEventListener('resize', resizeGameViewport)
+      window.removeEventListener('resize', updateViewportSize)
       gameViewport.remove()
       screen.destroy()
     },
@@ -6248,7 +6266,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       if (gameViewport.parentElement !== nextHost) nextHost.appendChild(gameViewport)
       viewportHost = nextHost
       observeViewportHost(viewportHost)
-      resizeGameViewport()
+      updateViewportSize()
       game3d.markDirty()
       if (!target) return
       ideOpen = false

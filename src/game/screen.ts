@@ -41,7 +41,6 @@ export async function createScreen(host: HTMLElement): Promise<Screen> {
   const listeners: Array<(viewport: Viewport) => void> = []
 
   const apply = (): void => {
-    // Résolution logique fixe : 17 x 13 tuiles = 544 x 416 px.
     if (viewport.width === VIEW_W && viewport.height === VIEW_H) return
     viewport.width = VIEW_W
     viewport.height = VIEW_H

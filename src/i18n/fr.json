@@ -59,7 +59,7 @@
     "common.none": "Aucun",
     "common.traveller": "Voyageur",
     "common.yes": "Oui",
-    "game.chat.commands": "Commandes : /help, /who, /me <action>, /msg <joueur> <message>, /clear, /run <expression> ou /fonction(args)",
+    "game.chat.commands": "Commandes : /help, /who, /me <action>, /msg <joueur> <message>, /clear, /run <script> ou /fonction(args)",
     "game.chat.history_cleared": "Historique effacé.",
     "game.equipment.cape": "Cape",
     "game.equipment.costume": "Costume",

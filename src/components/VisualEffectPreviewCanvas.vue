@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { VIEW_H, VIEW_W } from '@/AppConsts'
+import { SCREEN_VIEW_H as VIEW_H, SCREEN_VIEW_W as VIEW_W } from '@/AppConsts'
 import {
   CALIBRATION_HEIGHT,
   CALIBRATION_WIDTH,

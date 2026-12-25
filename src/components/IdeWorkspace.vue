@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ZZFX } from 'zzfx'
-import { DEBUG, EDIT_FLOORS, TILE, VIEW_H, VIEW_W } from '@/AppConsts'
+import { DEBUG, EDIT_FLOORS, SCREEN_VIEW_H as VIEW_H, SCREEN_VIEW_W as VIEW_W, TILE } from '@/AppConsts'
 import { traceBootPhase } from '@/boot'
 import { parseJs } from '@/lang/parse'
 
@@ -1449,9 +1449,6 @@ function stopDebugResize(event: PointerEvent): void {
   window.removeEventListener('pointercancel', stopDebugResize)
 }
 
-const gameAspectStyle: Record<string, string> = {
-  '--game-aspect-ratio': String(VIEW_W / VIEW_H),
-}
 const mapPreviewSizes = reactive<Record<string, { width: number; height: number }>>({})
 const mapPreviewSpawns = reactive<Record<string, { x: number; y: number; floor: number }>>({})
 const mapPreviewLoading = reactive<Record<string, boolean>>({})
@@ -7820,7 +7817,7 @@ onBeforeUnmount(() => {
                                 class="map-document-panel map-document-playground"
                                 :style="mapDocumentPanelStyle(tabId, 'map')"
                               >
-                                <div class="script-debug" :style="gameAspectStyle">
+                                <div class="script-debug">
                                   <GameDebugBar
                                     :paused="Boolean(pausedBreakpoint)"
                                     :paused-line="pausedDebugLine"
@@ -7892,8 +7889,8 @@ onBeforeUnmount(() => {
                                         v-model="scriptExpressionDraft"
                                         class="script-logs-console-input"
                                         type="text"
-                                        placeholder="Run a script expression..."
-                                        aria-label="Run a script expression"
+                                        placeholder="Run a script expression or statement..."
+                                        aria-label="Run a script expression or statement"
                                         autocomplete="off"
                                         spellcheck="false"
                                       />
@@ -8051,7 +8048,7 @@ onBeforeUnmount(() => {
                               v-if="container.activeId === tabId && isScriptPlaygroundVisible(tabId || '')"
                               class="map-document-panel map-document-playground script-source-playground"
                             >
-                              <div class="script-debug" :style="gameAspectStyle">
+                              <div class="script-debug">
                                 <GameDebugBar
                                   :paused="Boolean(pausedBreakpoint)"
                                   :paused-line="pausedDebugLine"
@@ -8123,8 +8120,8 @@ onBeforeUnmount(() => {
                                       v-model="scriptExpressionDraft"
                                       class="script-logs-console-input"
                                       type="text"
-                                      placeholder="Run a script expression..."
-                                      aria-label="Run a script expression"
+                                      placeholder="Run a script expression or statement..."
+                                      aria-label="Run a script expression or statement"
                                       autocomplete="off"
                                       spellcheck="false"
                                     />
@@ -8148,7 +8145,6 @@ onBeforeUnmount(() => {
                         <div
                           v-else-if="tabId === 'logs'"
                           class="script-debug"
-                          :style="gameAspectStyle"
                         >
                           <GameDebugBar
                             :paused="Boolean(pausedBreakpoint)"
@@ -8223,8 +8219,8 @@ onBeforeUnmount(() => {
                                 v-model="scriptExpressionDraft"
                                 class="script-logs-console-input"
                                 type="text"
-                                placeholder="Run a script expression..."
-                                aria-label="Run a script expression"
+                                placeholder="Run a script expression or statement..."
+                                aria-label="Run a script expression or statement"
                                 autocomplete="off"
                                 spellcheck="false"
                               />
@@ -10276,9 +10272,9 @@ onBeforeUnmount(() => {
 
 .script-gameplay-host {
   position: relative;
-  flex: 0 0 auto;
-  width: min(100cqw, calc(100cqh * var(--game-aspect-ratio)));
-  aspect-ratio: var(--game-aspect-ratio);
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -10290,9 +10286,8 @@ onBeforeUnmount(() => {
   flex: 1 1 0;
   min-width: 0;
   min-height: 0;
-  align-items: center;
-  justify-content: center;
-  container-type: size;
+  align-items: stretch;
+  justify-content: stretch;
 }
 
 .script-debug {

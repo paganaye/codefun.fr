@@ -1,5 +1,5 @@
 {
-  "revision": 3,
+  "revision": 4,
   "content": {
     "format": "codefun-i18n@1",
     "language": "en",
@@ -18,7 +18,7 @@
       "game.equipment.hand": "Hand",
       "hud.empty_hands": "Empty hands",
       "game.chat.history_cleared": "History cleared.",
-      "game.chat.commands": "Commands: /help, /who, /me <action>, /msg <player> <message>, /clear, /run <expression> or /function(args)",
+      "game.chat.commands": "Commands: /help, /who, /me <action>, /msg <player> <message>, /clear, /run <script> or /function(args)",
       "game.welcome.title": "Welcome to",
       "game.welcome.author": "This game was made by",
       "game.welcome.continue": "Continue",
