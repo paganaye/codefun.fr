@@ -14,6 +14,12 @@
     "mapChanges": "personal",
     "defaultMap": "m1",
     "gamevars": {
+      "useLife": true,
+      "useMana": true,
+      "useGold": true,
+      "useDiamonds": true,
+      "useCombat": true,
+      "useShop": true,
       "level_commandsmarker_1": {
         "x": 8,
         "y": 4,
@@ -108,14 +114,8 @@
       }
     ],
     "gameConsts": {
-      "useLife": true,
       "lifeMax": 100,
-      "useMana": true,
-      "manaMax": 100,
-      "useGold": true,
-      "useDiamonds": true,
-      "useCombat": true,
-      "useShop": true
+      "manaMax": 100
     },
     "nextMap": 9,
     "libraries": [

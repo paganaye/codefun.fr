@@ -429,24 +429,32 @@ menu lisent ce thème. Les valeurs par défaut servent de repli si `gamevars.uiT
 absent. Pour l'instant, une modification du thème s'applique au rechargement de la
 partie ; le rendu live pourra venir plus tard.
 
-## Constantes de jeu
+## Game defaults and feature switches
 
-`gameConsts` expose les constantes déclarées dans `game.json`. Les options de
-fonctionnalités sont lues comme activées par défaut : seul un `false` explicite les
-désactive.
+New games start with player values so the shared HUD has something to show:
+`life` 100, `mana` 100, `gold` 0, `diamonds` 0, `attack` 8, `magicAttack` 0 and
+`defense` 0.
+
+The G1 library reads its feature switches from game variables. A `true` value
+enables the feature; `false` or a missing variable disables it.
 
 ```js
-gameConsts.useLife
-gameConsts.useMana
-gameConsts.useGold
-gameConsts.useDiamonds
-gameConsts.useCombat
-gameConsts.useShop
+game.useLife
+game.useMana
+game.useGold
+game.useDiamonds
+game.useCombat
+game.useShop
 ```
 
-La librairie G1 utilise ces options pour activer ou masquer le HUD RPG, les onglets
-de menu, le combat et les boutiques. Un jeu non-RPG peut par exemple déclarer
-`"useCombat": false` et `"useShop": false` dans ses `gameConsts`.
+Common features, `useLife` and `useGold`, are `true` by default. The advanced ones,
+`useMana`, `useDiamonds`, `useCombat` and `useShop`, are created at `false` so they
+stay hidden until the game turns them on. They appear in the game editor and in the
+Variables list as `game.use*`, so a game can enable them without changing the
+library.
+
+`gameConsts` exposes numeric limits and other read-only constants declared in
+`game.json`, such as `gameConsts.lifeMax` and `gameConsts.manaMax`.
 
 ## HUD scriptable
 
