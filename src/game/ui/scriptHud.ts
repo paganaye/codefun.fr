@@ -154,6 +154,21 @@ export class ScriptHudGroup {
       'image-rendering:pixelated',
       'display:block',
     ].join(';')
+    const event = typeof options.event === 'string' && options.event ? options.event : ''
+    const label = typeof options.label === 'string' && options.label ? options.label : event
+    if (event) {
+      node.style.cursor = 'pointer'
+      node.setAttribute('role', 'button')
+      node.setAttribute('aria-label', label)
+      node.tabIndex = 0
+      const activate = (): void => this.emitEvent(event)
+      node.addEventListener('click', activate)
+      node.addEventListener('keydown', (keyEvent) => {
+        if (keyEvent.key !== 'Enter' && keyEvent.key !== ' ') return
+        keyEvent.preventDefault()
+        activate()
+      })
+    }
     this.view.append(node)
     this.onLayoutChange?.()
     const element = new ScriptHudImage(node, () => this.elements.delete(element))

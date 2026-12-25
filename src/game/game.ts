@@ -10,7 +10,7 @@ import type {
   GameEffectAsset,
   GameScriptProgram,
 } from './api'
-import { DEBUG, CAMERA_DIALOG_SMOOTHING, CORPSE_WALK_COST, FLOOR_HEIGHT, GAME_FONT, GAME_FONT_FILE, GAME_FONT_SIZE, GAME_ZOOM_Y, MAX_ENTITY_STAT, PIXEL_ART, TILE, VIEW_H, VIEW_W } from '@/AppConsts'
+import { DEBUG, CAMERA_DIALOG_SMOOTHING, CORPSE_WALK_COST, FLOOR_HEIGHT, GAME_FONT, GAME_FONT_FILE, GAME_FONT_SIZE, GAME_ZOOM_Y, MAX_ENTITY_STAT, PIXEL_ART, PLAYER_ZOOM_DEFAULT, PLAYER_ZOOM_MAX, PLAYER_ZOOM_MIN, TILE, VIEW_H, VIEW_W } from '@/AppConsts'
 import { resizeMapData } from './mapResize'
 import type { MapSettingsRequest } from './mapSettings'
 import { Input } from './input'
@@ -146,8 +146,10 @@ export interface GameHandle {
   setScriptBreakpoints(points: ScriptBreakpoint[]): void
   /** Relance le script en pause sur un breakpoint. */
   resumeScriptBreakpoint(): void
-  /** Avance jusqu'à la prochaine instruction exécutée. */
-  stepScriptBreakpoint(): void
+  /** Avance jusqu'à la prochaine instruction, y compris dans une fonction appelée. */
+  stepInScriptBreakpoint(): void
+  /** Avance jusqu'à la prochaine instruction de la fonction courante. */
+  stepOverScriptBreakpoint(): void
   /** Annule les scripts en pause sur un breakpoint. */
   stopScriptBreakpoint(): void
   /** Cases nommées ou avec script, pour le menu du titre. */
@@ -966,12 +968,15 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   const scriptBreakpoints = new Map<string, Map<number, ScriptBreakpoint>>()
   interface ScriptBreakpointWaiter {
     point: ScriptBreakpoint
+    depth: number
     resolve: () => void
     reject: (error: unknown) => void
   }
   const scriptBreakpointQueue: ScriptBreakpointWaiter[] = []
   let activeScriptBreakpoint: ScriptBreakpoint | null = null
-  let scriptStepPending = false
+  let activeScriptBreakpointDepth = 0
+  let scriptStepMode: 'in' | 'over' | null = null
+  let scriptStepDepth = 0
 
   function setScriptBreakpoints(points: ScriptBreakpoint[]): void {
     scriptBreakpoints.clear()
@@ -985,11 +990,12 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     }
   }
 
-  function pauseScriptAt(point: ScriptBreakpoint): Promise<void> {
+  function pauseScriptAt(point: ScriptBreakpoint, depth: number): Promise<void> {
     return new Promise<void>((resolve, reject) => {
-      scriptBreakpointQueue.push({ point, resolve, reject })
+      scriptBreakpointQueue.push({ point, depth, resolve, reject })
       if (!activeScriptBreakpoint) {
         activeScriptBreakpoint = point
+        activeScriptBreakpointDepth = depth
         options.onScriptBreakpointChange?.(point)
       }
     })
@@ -998,40 +1004,50 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   function breakpointBeforeStep(
     statement: ScriptStatement | undefined,
     runtime: ScriptRuntime | undefined,
+    depth: number,
   ): Promise<void> | undefined {
     const key = runtime?.breakpointKey
     const line = statement?.line
     if (!key || !line) return undefined
-    if (scriptStepPending) {
-      scriptStepPending = false
-      return pauseScriptAt({ key, line })
-    }
     const point = scriptBreakpoints.get(key)?.get(line)
+    const stepPause =
+      scriptStepMode === 'in' ||
+      (scriptStepMode === 'over' && depth <= scriptStepDepth)
+    if (stepPause) {
+      scriptStepMode = null
+      return pauseScriptAt(point ?? { key, line }, depth)
+    }
     if (!point) return undefined
-    return pauseScriptAt(point)
+    scriptStepMode = null
+    return pauseScriptAt(point, depth)
   }
 
   function resumeScriptBreakpoint(): void {
+    scriptStepMode = null
     const waiter = scriptBreakpointQueue.shift()
     if (!waiter) return
     waiter.resolve()
     activeScriptBreakpoint = scriptBreakpointQueue[0]?.point ?? null
+    activeScriptBreakpointDepth = scriptBreakpointQueue[0]?.depth ?? 0
     options.onScriptBreakpointChange?.(activeScriptBreakpoint)
   }
 
-  function stepScriptBreakpoint(): void {
+  function stepScriptBreakpoint(mode: 'in' | 'over'): void {
     const waiter = scriptBreakpointQueue.shift()
     if (!waiter) return
-    scriptStepPending = true
+    scriptStepMode = mode
+    scriptStepDepth = activeScriptBreakpointDepth
     waiter.resolve()
     activeScriptBreakpoint = scriptBreakpointQueue[0]?.point ?? null
+    activeScriptBreakpointDepth = scriptBreakpointQueue[0]?.depth ?? 0
     options.onScriptBreakpointChange?.(activeScriptBreakpoint)
   }
 
   function stopScriptBreakpoint(): void {
     const pending = scriptBreakpointQueue.splice(0)
-    scriptStepPending = false
+    scriptStepMode = null
     activeScriptBreakpoint = null
+    activeScriptBreakpointDepth = 0
     options.onScriptBreakpointChange?.(null)
     for (const waiter of pending) waiter.reject(new ScriptContextCancelled())
   }
@@ -1176,7 +1192,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     ...(userGame.playervars ?? {}),
   }
   if (typeof playerVars.zoom !== 'number' || !Number.isFinite(playerVars.zoom)) {
-    playerVars.zoom = 1
+    playerVars.zoom = PLAYER_ZOOM_DEFAULT
   }
   // Les variables de jeu ne sont plus prédéfinies par le moteur. La
   // synchronisation d'inventaire ne s'active que si le jeu définit `gold`.
@@ -2354,7 +2370,8 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     isPaused: () => paused,
     isIdeOpen: () => ideOpen,
     waitWhileIdeOpen: () => waitWhileIdeOpen(),
-    breakpointBeforeStep: (statement, runtime) => breakpointBeforeStep(statement, runtime),
+    breakpointBeforeStep: (statement, runtime, depth) =>
+      breakpointBeforeStep(statement, runtime, depth ?? 0),
     walkSpeedAt: (x, y, floor) => walkSpeedAt(x, y, floor),
     walkCostAt: (x, y, floor) => walkCostAt(x, y, floor),
     clampEntityStat: (value) => clampEntityStat(value),
@@ -2433,12 +2450,14 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   })
   player.setExclusionZone(initialPlayerFrames.frames.footprint)
   const camera = new Camera(map)
-  let appliedPlayerZoom = 1
+  let appliedPlayerZoom = PLAYER_ZOOM_DEFAULT
   let zoomInitialized = false
   const ZOOM_SMOOTHING = 12
   function clampPlayerZoom(value: unknown): number {
     const number = Number(value)
-    return Number.isFinite(number) ? Math.max(0.5, Math.min(2, number)) : 1
+    return Number.isFinite(number)
+      ? Math.max(PLAYER_ZOOM_MIN, Math.min(PLAYER_ZOOM_MAX, number))
+      : PLAYER_ZOOM_DEFAULT
   }
   function applyZoomScale(scale: number): void {
     const following = gameActive && cameraFollowPlayer
@@ -3287,9 +3306,13 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   }
 
   const api = {
-    beforeStep: async (statement?: ScriptStatement, runtime?: ScriptRuntime): Promise<void> => {
+    beforeStep: async (
+      statement?: ScriptStatement,
+      runtime?: ScriptRuntime,
+      depth?: number,
+    ): Promise<void> => {
       await waitWhileIdeOpen()
-      await breakpointBeforeStep(statement, runtime)
+      await breakpointBeforeStep(statement, runtime, depth ?? 0)
     },
     gameConsts: scriptGameConsts,
     message: (text: string): Promise<void> => dialogue.show(text),
@@ -3917,9 +3940,13 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   function npcScriptRuntime(visual: NpcVisual) {
     return {
       ...api,
-      beforeStep: async (statement?: ScriptStatement, runtime?: ScriptRuntime): Promise<void> => {
+      beforeStep: async (
+        statement?: ScriptStatement,
+        runtime?: ScriptRuntime,
+        depth?: number,
+      ): Promise<void> => {
         await waitWhileIdeOpen()
-        await breakpointBeforeStep(statement, runtime)
+        await breakpointBeforeStep(statement, runtime, depth ?? 0)
       },
       message: (text: string) => messageAsNpc(visual, text),
       say: (text: string, options?: ScriptBubbleOptions) => sayAsNpc(visual, text, options),
@@ -6137,7 +6164,8 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     },
     setScriptBreakpoints,
     resumeScriptBreakpoint,
-    stepScriptBreakpoint,
+    stepInScriptBreakpoint: () => stepScriptBreakpoint('in'),
+    stepOverScriptBreakpoint: () => stepScriptBreakpoint('over'),
     stopScriptBreakpoint,
     async testFunction(
       name: string,

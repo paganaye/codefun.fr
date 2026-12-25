@@ -457,7 +457,7 @@ export interface ScriptRuntime {
   /** Marque un PNJ comme mort ou vivant. */
   setNpcDead?(nameOrId: string, dead: boolean): Promise<boolean>
   /** Attente de reprise entre deux instructions d'un script de déplacement. */
-  beforeStep?(statement?: ScriptStatement, runtime?: ScriptRuntime): Promise<void>
+  beforeStep?(statement?: ScriptStatement, runtime?: ScriptRuntime, depth?: number): Promise<void>
   /** Vérifié avant chaque instruction : false annule proprement le script. */
   isValid?(): boolean
   has(id: string, qty?: number): boolean
@@ -526,6 +526,8 @@ export interface ScriptEnvironment {
   values: Map<string, ScriptRuntimeValue>
   /** Environnement lexical parent pour les closures. */
   parent?: ScriptEnvironment
+  /** Current function call depth, used by the debugger. */
+  callDepth?: number
 }
 
 /** Fonction locale qui capture son environnement de définition. */
@@ -1933,7 +1935,7 @@ async function evaluateExpression(
         }
         const closure = callback
         return runtime.watch(deps, async () => {
-          await invokeClosure(closure, runtime, [], functions)
+          await invokeClosure(closure, runtime, [], functions, env)
         })
       }
       const args: ScriptRuntimeValue[] = []
@@ -2065,11 +2067,11 @@ async function evaluateExpression(
       }
       const localCallable = findEnvBinding(env, expr.name)
       if (localCallable && isScriptClosure(localCallable.value)) {
-        return await invokeClosure(localCallable.value, runtime, args, functions)
+        return await invokeClosure(localCallable.value, runtime, args, functions, env)
       }
       const userFunction = functions.get(expr.name)
       if (userFunction) {
-        return await invokeUserFunction(userFunction, runtime, args, functions)
+        return await invokeUserFunction(userFunction, runtime, args, functions, env)
       }
       if (expr.name === 'playerPortrait') {
         if (!runtime.playerPortrait) throw new Error('playerPortrait is unavailable in this context.')
@@ -2316,7 +2318,7 @@ async function evaluateExpression(
           const value = unboxValue(await evaluateExpression(arg, runtime, env, functions))
           if (value !== undefined) args.push(value)
         }
-        return await invokeUserFunction(fn, runtime, args, functions)
+        return await invokeUserFunction(fn, runtime, args, functions, env)
       }
       // `game.foo()` appelle une fonction du monde racine, pas une variable.
       if (expr.object.kind === 'variable' && expr.object.name === 'game') {
@@ -2330,7 +2332,7 @@ async function evaluateExpression(
           const value = unboxValue(await evaluateExpression(arg, runtime, env, functions))
           if (value !== undefined) args.push(value)
         }
-        return await invokeUserFunction(fn, runtime, args, functions)
+        return await invokeUserFunction(fn, runtime, args, functions, env)
       }
       const handle = await evaluateExpression(expr.object, runtime, env, functions)
       if (isScriptHandle(handle)) {
@@ -2635,7 +2637,7 @@ async function runStatements(
 ): Promise<Flow> {
   for (const statement of statements) {
     if (runtime.isValid && !runtime.isValid()) throw new ScriptContextCancelled()
-    await runtime.beforeStep?.(statement, runtime)
+    await runtime.beforeStep?.(statement, runtime, env.callDepth ?? 0)
     if ('type' in statement) {
       if (statement.type === 'function') {
         if (!statement.moduleId && runtime.moduleId) statement.moduleId = runtime.moduleId
@@ -2905,13 +2907,13 @@ async function runStatements(
     const args = statement.args.map((arg) => resolveArg(arg, env))
     const localCallable = findEnvBinding(env, statement.name)
     if (localCallable && isScriptClosure(localCallable.value)) {
-      const value = await invokeClosure(localCallable.value, runtime, args, functions)
+      const value = await invokeClosure(localCallable.value, runtime, args, functions, env)
       if (value !== undefined) return { type: 'return', value }
       continue
     }
     const userFunction = functions.get(statement.name)
     if (userFunction) {
-      const value = await invokeUserFunction(userFunction, runtime, args, functions)
+      const value = await invokeUserFunction(userFunction, runtime, args, functions, env)
       if (value !== undefined) return { type: 'return', value }
       continue
     }
@@ -3432,6 +3434,7 @@ async function invokeUserFunction(
   runtime: ScriptRuntime,
   args: ScriptRuntimeValue[],
   functions: Map<string, ScriptFunction>,
+  callerEnv?: ScriptEnvironment,
 ): Promise<ScriptRuntimeValue | undefined> {
   const targetRuntime = fn.moduleId && runtime.forWorld
     ? runtime.forWorld(fn.moduleId)
@@ -3447,7 +3450,10 @@ async function invokeUserFunction(
     const value = args[index]
     if (value !== undefined) values.set(param, value as ScriptRuntimeValue)
   })
-  const childEnv: ScriptEnvironment = { values }
+  const childEnv: ScriptEnvironment = {
+    values,
+    callDepth: (callerEnv?.callDepth ?? 0) + 1,
+  }
   if (fn.closureEnv) childEnv.parent = fn.closureEnv
   const flow = await runStatements(fn.body, scopedRuntime, childEnv, targetFunctions)
   return flow.type === 'return' ? flow.value : undefined
@@ -3458,6 +3464,7 @@ async function invokeClosure(
   runtime: ScriptRuntime,
   args: ScriptRuntimeValue[],
   functions: Map<string, ScriptFunction>,
+  callerEnv?: ScriptEnvironment,
 ): Promise<ScriptRuntimeValue | undefined> {
   const fn = closure.fn
   const targetRuntime = fn.moduleId && runtime.forWorld
@@ -3478,6 +3485,7 @@ async function invokeClosure(
     tile: closure.env.tile,
     values,
     parent: fn.closureEnv ?? closure.env,
+    callDepth: (callerEnv?.callDepth ?? 0) + 1,
   }
   const flow = await runStatements(fn.body, scopedRuntime, childEnv, targetFunctions)
   return flow.type === 'return' ? flow.value : undefined

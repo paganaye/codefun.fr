@@ -42,6 +42,7 @@ export interface NpcRuntimeHost {
   breakpointBeforeStep?: (
     statement?: ScriptStatement,
     runtime?: ScriptRuntime,
+    depth?: number,
   ) => Promise<void> | undefined
   walkSpeedAt: (x: number, y: number, floor: number) => number
   walkCostAt: (x: number, y: number, floor: number) => number
@@ -941,10 +942,14 @@ export function createNpcRuntime(host: NpcRuntimeHost) {
         stepAway: (distance) => stepAwayNpc(visual, distance, generation, run),
         npcPause: () => visual.pause('pnj.pause movement script'),
         npcResume: () => visual.resume('pnj.resume movement script'),
-        beforeStep: async (statement?: ScriptStatement, runtime?: ScriptRuntime) => {
+        beforeStep: async (
+          statement?: ScriptStatement,
+          runtime?: ScriptRuntime,
+          depth?: number,
+        ) => {
           await waitForNpcResume(visual, run, generation)
           await host.waitWhileIdeOpen()
-          await host.breakpointBeforeStep?.(statement, runtime)
+          await host.breakpointBeforeStep?.(statement, runtime, depth)
         },
         isValid: () =>
           run === visual.movementRun &&

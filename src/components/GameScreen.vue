@@ -2,6 +2,7 @@
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { createGame, type GameHandle, type ScriptBreakpoint } from '@/game/game'
 import MapView, { type MapGhostTile } from '@/components/MapView.vue'
+import GameDebugBar from '@/components/GameDebugBar.vue'
 import type { BitmapSavePayload } from '@/components/BitmapEditor.vue'
 import { normalizeZzfxParams, type ZzfxSavePayload } from '@/components/zzfxEditor'
 import type { GameAudioAsset, GameEffectAsset } from '@/game/api'
@@ -256,6 +257,8 @@ const charRevision = ref(0)
 const ideOpen = ref(false)
 const floating = ref(false)
 const gameplayHostAttached = ref(false)
+const mapPlaygroundHostAttached = ref(false)
+const debugSessionActive = ref(false)
 let gameplayHostElement: HTMLElement | null = null
 let mapPlaygroundHostElement: HTMLElement | null = null
 const preloadedImageStores = new WeakSet<GameData>()
@@ -813,6 +816,7 @@ async function startMapPlayground(host: HTMLElement): Promise<void> {
 
 function attachMapPlayground(host: HTMLElement | null): void {
   mapPlaygroundHostElement = host
+  mapPlaygroundHostAttached.value = host !== null
   if (!host) {
     if (!headlessIde.value && game) {
       game.setGameplayHost(null)
@@ -832,6 +836,21 @@ function attachMapPlayground(host: HTMLElement | null): void {
   }
   void startMapPlayground(host)
 }
+
+watch(
+  [gameplayHostAttached, mapPlaygroundHostAttached, scriptBreakpointPause, ideOpen],
+  () => {
+    if (
+      gameplayHostAttached.value ||
+      mapPlaygroundHostAttached.value ||
+      scriptBreakpointPause.value
+    ) {
+      debugSessionActive.value = true
+      return
+    }
+    if (ideOpen.value) debugSessionActive.value = false
+  },
+)
 
 function onDocumentFocusIn(event: FocusEvent): void {
   const target = event.target
@@ -2421,10 +2440,8 @@ async function openIde(_initialScreen = 'workspace'): Promise<void> {
  * F9 est un interrupteur : il affiche ou masque l'IDE, quel que soit l'état
  * du jeu (dialogue, inventaire, chat, pause).
  */
-function onOpenIdeKey(event: KeyboardEvent): void {
-  if (event.code !== 'F9' || event.repeat || (!game && !headlessIde.value)) return
-  event.preventDefault()
-  event.stopImmediatePropagation()
+function toggleIdeSurface(): void {
+  if (!game && !headlessIde.value) return
   if (!game) {
     void closeCode()
     return
@@ -2446,7 +2463,14 @@ function onOpenIdeKey(event: KeyboardEvent): void {
   }
   if (assetEditorOpen.value) closeAssetEditor()
   if (charEditorOpen.value) closeCharEditor()
-  closeCode()
+  void closeCode()
+}
+
+function onOpenIdeKey(event: KeyboardEvent): void {
+  if (event.code !== 'F9' || event.repeat || (!game && !headlessIde.value)) return
+  event.preventDefault()
+  event.stopImmediatePropagation()
+  toggleIdeSurface()
 }
 
 /**
@@ -2643,8 +2667,12 @@ function resumeScriptBreakpoint(): void {
   game?.resumeScriptBreakpoint()
 }
 
-function stepScriptBreakpoint(): void {
-  game?.stepScriptBreakpoint()
+function stepInScriptBreakpoint(): void {
+  game?.stepInScriptBreakpoint()
+}
+
+function stepOverScriptBreakpoint(): void {
+  game?.stepOverScriptBreakpoint()
 }
 
 function stopScriptBreakpoint(): void {
@@ -4318,6 +4346,19 @@ onBeforeUnmount(() => {
     </div>
   </div>
 
+  <GameDebugBar
+    v-if="!ideOpen && debugSessionActive && !floating"
+    :floating="true"
+    :fullscreen="true"
+    :paused="Boolean(scriptBreakpointPause)"
+    :paused-line="scriptBreakpointPause?.editorLine ?? scriptBreakpointPause?.line ?? null"
+    @resume="resumeScriptBreakpoint"
+    @step-in="stepInScriptBreakpoint"
+    @step-over="stepOverScriptBreakpoint"
+    @stop="stopScriptBreakpoint"
+    @toggle-fullscreen="toggleIdeSurface"
+  />
+
   <MapView
     v-if="mapPreviewVisible && gameData"
     ref="mapPreview"
@@ -4570,8 +4611,10 @@ onBeforeUnmount(() => {
     :paused-breakpoint="scriptBreakpointPause"
     @breakpoints-change="setScriptBreakpoints"
     @resume-script="resumeScriptBreakpoint"
-    @step-script="stepScriptBreakpoint"
+    @step-in-script="stepInScriptBreakpoint"
+    @step-over-script="stepOverScriptBreakpoint"
     @stop-script="stopScriptBreakpoint"
+    @toggle-fullscreen="toggleIdeSurface"
     @user-change="changeUser"
     @current-variable-change="applyCurrentVariable"
     @variable-delete="deleteCurrentVariable"

@@ -15,6 +15,7 @@ import type { DitherMode } from '@/bitmap/quantize'
 import { type PaintCloneLayer, type PaintCloneLayerState, type PaintShape } from '@/game/paint'
 import type { TileInfo, GameTileSummary } from '@/game/tiles'
 import ScriptSource from '@/components/ScriptSource.vue'
+import GameDebugBar from '@/components/GameDebugBar.vue'
 import type { IdeListScreen, IdeRoute, MapDocumentView } from '@/routing'
 import MapView from '@/components/MapView.vue'
 import MiniMap from '@/components/MiniMap.vue'
@@ -697,8 +698,10 @@ const emit = defineEmits<{
     editorLine?: number
   }>]
   resumeScript: []
-  stepScript: []
+  stepInScript: []
+  stepOverScript: []
   stopScript: []
+  toggleFullscreen: []
 }>()
 
 type LibraryCategory = 'images' | 'charsets' | 'audio' | 'other' | 'libraries'
@@ -7527,12 +7530,16 @@ onBeforeUnmount(() => {
                   <span>Playground</span>
                 </button>
               </ToolbarOverflow>
-              <div v-if="pausedBreakpoint" class="script-debug-controls">
-                <span>Paused line {{ pausedDebugLine }}</span>
-                <button type="button" @click="emit('resumeScript')">Continue</button>
-                <button type="button" @click="emit('stepScript')">Step</button>
-                <button type="button" @click="emit('stopScript')">Stop</button>
-              </div>
+              <GameDebugBar
+                v-if="pausedBreakpoint && !isScriptPlaygroundVisible(activeScriptTab.id)"
+                :paused="Boolean(pausedBreakpoint)"
+                :paused-line="pausedDebugLine"
+                @resume="emit('resumeScript')"
+                @step-in="emit('stepInScript')"
+                @step-over="emit('stepOverScript')"
+                @stop="emit('stopScript')"
+                @toggle-fullscreen="emit('toggleFullscreen')"
+              />
             </div>
             <div v-if="!hasOpenWorkspaceWindows" class="game-script-welcome">
               <h2>Welcome</h2>
@@ -7669,12 +7676,19 @@ onBeforeUnmount(() => {
                                     class="map-document-end-tools"
                                     :class="{ 'map-document-end-tools--flush': mapDocumentModeFor(tabId || '') === 'map' }"
                                   >
-                                    <div v-if="pausedBreakpoint" class="script-debug-controls">
-                                      <span>Paused line {{ pausedDebugLine }}</span>
-                                      <button type="button" @click="emit('resumeScript')">Continue</button>
-                                      <button type="button" @click="emit('stepScript')">Step</button>
-                                      <button type="button" @click="emit('stopScript')">Stop</button>
-                                    </div>
+                                    <GameDebugBar
+                                      v-if="
+                                        pausedBreakpoint &&
+                                        !isMapDocumentPlaygroundVisible(tabId || '')
+                                      "
+                                      :paused="Boolean(pausedBreakpoint)"
+                                      :paused-line="pausedDebugLine"
+                                      @resume="emit('resumeScript')"
+                                      @step-in="emit('stepInScript')"
+                                      @step-over="emit('stepOverScript')"
+                                      @stop="emit('stopScript')"
+                                      @toggle-fullscreen="emit('toggleFullscreen')"
+                                    />
                                     <div
                                       v-if="
                                         mapDocumentModeFor(tabId || '') === 'map' ||
@@ -7807,6 +7821,15 @@ onBeforeUnmount(() => {
                                 :style="mapDocumentPanelStyle(tabId, 'map')"
                               >
                                 <div class="script-debug" :style="gameAspectStyle">
+                                  <GameDebugBar
+                                    :paused="Boolean(pausedBreakpoint)"
+                                    :paused-line="pausedDebugLine"
+                                    @resume="emit('resumeScript')"
+                                    @step-in="emit('stepInScript')"
+                                    @step-over="emit('stepOverScript')"
+                                    @stop="emit('stopScript')"
+                                    @toggle-fullscreen="emit('toggleFullscreen')"
+                                  />
                                   <div
                                     class="script-gameplay-wrap"
                                     :style="{ flexGrow: 100 - debugLogsGrow }"
@@ -8029,6 +8052,15 @@ onBeforeUnmount(() => {
                               class="map-document-panel map-document-playground script-source-playground"
                             >
                               <div class="script-debug" :style="gameAspectStyle">
+                                <GameDebugBar
+                                  :paused="Boolean(pausedBreakpoint)"
+                                  :paused-line="pausedDebugLine"
+                                  @resume="emit('resumeScript')"
+                                  @step-in="emit('stepInScript')"
+                                  @step-over="emit('stepOverScript')"
+                                  @stop="emit('stopScript')"
+                                  @toggle-fullscreen="emit('toggleFullscreen')"
+                                />
                                 <div
                                   class="script-gameplay-wrap"
                                   :style="{ flexGrow: 100 - debugLogsGrow }"
@@ -8118,6 +8150,15 @@ onBeforeUnmount(() => {
                           class="script-debug"
                           :style="gameAspectStyle"
                         >
+                          <GameDebugBar
+                            :paused="Boolean(pausedBreakpoint)"
+                            :paused-line="pausedDebugLine"
+                            @resume="emit('resumeScript')"
+                            @step-in="emit('stepInScript')"
+                            @step-over="emit('stepOverScript')"
+                            @stop="emit('stopScript')"
+                            @toggle-fullscreen="emit('toggleFullscreen')"
+                          />
                           <div
                             v-if="container.logicalIndex === 0 && container.activeId === 'logs' && leftSidebarOpen"
                             class="script-gameplay-wrap"
@@ -10930,42 +10971,6 @@ onBeforeUnmount(() => {
   border-color: var(--ed-accent);
   background: var(--ed-surface-4);
   color: var(--ed-accent);
-}
-
-.script-debug-controls {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 4px;
-  border: 1px solid var(--ed-accent);
-  border-radius: 4px;
-  background: var(--ed-surface-3);
-  color: var(--ed-accent-soft);
-  font-size: calc(10px * var(--editor-text-scale, 1)); font-family: system-ui, sans-serif;
-  white-space: nowrap;
-}
-
-.script-debug-controls span {
-  padding: 0 3px;
-}
-
-.script-debug-controls button {
-  min-height: 24px;
-  padding: 0 7px;
-  border: 1px solid var(--ed-border-control);
-  border-radius: 3px;
-  background: var(--ed-surface-1);
-  color: var(--ed-text-soft);
-  font-size: calc(10px * var(--editor-text-scale, 1)); font-family: system-ui, sans-serif;
-  cursor: pointer;
-}
-
-.script-debug-controls button:hover,
-.script-debug-controls button:focus-visible {
-  border-color: var(--ed-accent);
-  color: var(--ed-accent);
-  outline: none;
 }
 
 .game-script-brand {

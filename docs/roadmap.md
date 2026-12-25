@@ -1,6 +1,6 @@
 # Roadmap
 
-Dernière mise à jour : **2026-12-20**.
+Dernière mise à jour : **2026-12-25**.
 Version de travail : **v1**.
 
 Notes de travail : uniquement ce qui reste à faire. Les décisions et mesures déjà
@@ -325,6 +325,13 @@ case précise.
 - les événements possibles restent à définir (`walk`, `interact`, autres).
 
 Ne pas implémenter tant que la précédence et le niveau d'override ne sont pas tranchés.
+
+### Téléphone et tactile
+
+- barre d'espace ;
+- étendre l'écran ;
+- zoom à deux doigts ;
+- support téléphone.
 
 ### Shadow ###
 j'aimerai bien que les batiments et certains objets fasse des ombres automatiquement

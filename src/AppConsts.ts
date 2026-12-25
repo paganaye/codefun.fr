@@ -6,6 +6,11 @@ export const GAME_ZOOM_Y = 1
 export const GAME_TILES_X = 17
 export const GAME_TILES_Y = 13
 
+/** Player camera zoom range and default. */
+export const PLAYER_ZOOM_MIN = 1
+export const PLAYER_ZOOM_MAX = 4
+export const PLAYER_ZOOM_DEFAULT = 2
+
 export const PLAYER_SCALEX = 1.
 // Les frames joueur sont désormais en 32×64 : 1 conserve la taille visible.
 export const PLAYER_SCALEY = 1.

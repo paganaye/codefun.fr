@@ -1,5 +1,5 @@
 {
-  "revision": 213,
+  "revision": 228,
   "content": {
     "format": "codefun-save@1",
     "id": "g1_p1_g1",
@@ -23,19 +23,19 @@
           },
           "player": {
             "map": "m1",
-            "x": 4,
-            "y": 10,
+            "x": 3,
+            "y": 6,
             "floor": 0,
-            "facing": "right"
+            "facing": "down"
           },
           "music": "bensound_badass",
-          "musicStartedAt": 1798157531439.559
+          "musicStartedAt": 1798201589417.3154
         }
       }
     },
     "createdAt": "2026-12-22T13:41:52.138Z",
-    "updatedAt": "2026-12-25T00:12:42.924Z",
-    "revision": 212,
+    "updatedAt": "2026-12-25T12:32:32.164Z",
+    "revision": 227,
     "instanceRevision": 36,
     "shared": {
       "gamevars": {},

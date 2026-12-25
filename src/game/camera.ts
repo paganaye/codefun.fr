@@ -1,4 +1,11 @@
-import { CAMERA_FOLLOW_SMOOTHING, VIEW_H, VIEW_W } from '@/AppConsts'
+import {
+  CAMERA_FOLLOW_SMOOTHING,
+  PLAYER_ZOOM_DEFAULT,
+  PLAYER_ZOOM_MAX,
+  PLAYER_ZOOM_MIN,
+  VIEW_H,
+  VIEW_W,
+} from '@/AppConsts'
 import type { GameMap } from './GameMap'
 
 interface ScreenRect {
@@ -13,9 +20,9 @@ export class Camera {
   y = 0
   private baseW = VIEW_W
   private baseH = VIEW_H
-  private viewW = VIEW_W
-  private viewH = VIEW_H
-  private zoom = 1
+  private viewW = VIEW_W / PLAYER_ZOOM_DEFAULT
+  private viewH = VIEW_H / PLAYER_ZOOM_DEFAULT
+  private zoom = PLAYER_ZOOM_DEFAULT
   /** Screen area that must always be covered by the map. */
   private visibleRect: ScreenRect | null = null
   private targetX: number | null = null
@@ -45,7 +52,9 @@ export class Camera {
   }
 
   setZoom(zoom: number): void {
-    const next = Number.isFinite(zoom) ? Math.max(0.5, Math.min(2, zoom)) : 1
+    const next = Number.isFinite(zoom)
+      ? Math.max(PLAYER_ZOOM_MIN, Math.min(PLAYER_ZOOM_MAX, zoom))
+      : PLAYER_ZOOM_DEFAULT
     if (next === this.zoom) return
     const centerX = this.x + this.viewW / 2
     const centerY = this.y + this.viewH / 2

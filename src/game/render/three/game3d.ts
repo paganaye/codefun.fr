@@ -6,7 +6,7 @@ import type { AssetAnchor, Orientation } from '@/game/anchor'
 import type { Facing } from '@/game/pipoya'
 import type { IdeLayerVisibility } from '@/game/ideVisibility'
 import type { PlayerFrames } from './player3d'
-import { GAME_ZOOM_Y } from '@/AppConsts'
+import { GAME_ZOOM_Y, PLAYER_ZOOM_MAX, PLAYER_ZOOM_MIN } from '@/AppConsts'
 
 /**
  * Rendu 3D « fausse 2D » d'une carte.
@@ -1725,7 +1725,9 @@ export function createGame3D(
     },
     setViewport,
     setZoom(zoom: number): void {
-      const next = Number.isFinite(zoom) ? Math.max(0.5, Math.min(2, zoom)) : 1
+      const next = Number.isFinite(zoom)
+        ? Math.max(PLAYER_ZOOM_MIN, Math.min(PLAYER_ZOOM_MAX, zoom))
+        : 1
       if (next === worldZoom) return
       worldZoom = next
       applyFrustum()
