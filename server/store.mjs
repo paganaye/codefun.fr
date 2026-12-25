@@ -2174,8 +2174,8 @@ function isEffectMeta(meta, id) {
 }
 
 /** Identifiant d'asset audio du jeu. */
-const AUDIO_EXT = /\.(mp3|ogg|wav|m4a|mid)$/i
-const MIDI_EXT = /\.mid$/i
+const AUDIO_EXT = /\.(mp3|ogg|wav|m4a|mid|midi)$/i
+const MIDI_EXT = /\.(mid|midi)$/i
 const AUDIO_KINDS = new Set(['music', 'sound'])
 
 function audioDirName(kind) {
@@ -2375,7 +2375,7 @@ export class GameAudioStore {
       const dir = `games/${worldId}/${audioDirName(kind)}`
       let meta = null
       let fileRel = ''
-      for (const extension of ['mp3', 'ogg', 'wav', 'm4a', 'mid']) {
+      for (const extension of ['mp3', 'ogg', 'wav', 'm4a', 'mid', 'midi']) {
         const candidate = `${dir}/${assetId}.${extension}`
         if (!(await delta.exists(candidate))) continue
         try {
@@ -2453,7 +2453,7 @@ export class GameAudioStore {
   async writeFile(id, kind, assetId, meta, fileName, data) {
     if (!AUDIO_KINDS.has(kind)) throw new ValidationError('invalid audio type')
     if (!isValidId(assetId)) throw new ValidationError('invalid audio id')
-    if (!/^[A-Za-z_][A-Za-z0-9_]*\.(mp3|ogg|wav|m4a|mid)$/i.test(fileName)) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*\.(mp3|ogg|wav|m4a|mid|midi)$/i.test(fileName)) {
       throw new ValidationError('invalid audio file name')
     }
     if (!isAudioMeta(meta, assetId, kind)) throw new ValidationError('invalid audio metadata')
@@ -2494,7 +2494,7 @@ export class GameAudioStore {
         throw error
       }
     }
-    for (const extension of ['mp3', 'ogg', 'wav', 'm4a', 'mid']) {
+    for (const extension of ['mp3', 'ogg', 'wav', 'm4a', 'mid', 'midi']) {
       const candidate = `${dir}/${assetId}.${extension}`
       if (!(await delta.exists(candidate))) continue
       try {

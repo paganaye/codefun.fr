@@ -29,6 +29,7 @@ export type MapDocumentView = 'design' | 'code' | 'test'
 export type IdeRoute =
   | { screen: 'workspace' }
   | { screen: 'list'; list: IdeListScreen }
+  | { screen: 'character'; list: 'characters' | 'mobs'; id: string }
   | { screen: 'map'; mapId: string; view?: MapDocumentView }
   | { screen: 'image'; assetId: string }
   | { screen: 'effect'; effectId: string }
@@ -77,6 +78,8 @@ export function buildIdePath(ide: IdeRoute): string {
       return '/ide'
     case 'list':
       return `/ide/${ide.list}`
+    case 'character':
+      return `/ide/${ide.list}/${encodeURIComponent(ide.id)}`
     case 'map':
       return `/ide/maps/${encodeURIComponent(ide.mapId)}`
     case 'image':
@@ -102,6 +105,11 @@ function parseIdeRoute(rest: string[]): IdeRoute | null {
   if (rest.length === 0) return { screen: 'workspace' }
   const [first, second] = rest
   if (!first) return null
+  if (first === 'characters' || first === 'mobs') {
+    if (rest.length === 1) return { screen: 'list', list: first }
+    if (rest.length === 2 && second) return { screen: 'character', list: first, id: second }
+    return null
+  }
   if (first === 'maps') {
     if (rest.length === 1) return { screen: 'list', list: 'maps' }
     if (rest.length === 2 && second) return { screen: 'map', mapId: second }
@@ -129,6 +137,7 @@ function isMapDocumentView(value: string | null): value is MapDocumentView {
 
 /** Filter query parameters belong to the list page that owns their namespace. */
 function filterNamespaceFor(ide: IdeRoute | null): string | null {
+  if (ide?.screen === 'character') return ide.list
   if (ide?.screen !== 'list' || ide.list === 'playground') return null
   return ide.list
 }
@@ -139,6 +148,8 @@ function idePageKey(ide: IdeRoute | null): string {
     case 'workspace':
       return 'workspace'
     case 'list':
+      return `list:${ide.list}`
+    case 'character':
       return `list:${ide.list}`
     case 'map':
       return 'map'
@@ -282,6 +293,8 @@ export function ideViewKey(route: IdeRoute): string {
       return 'workspace'
     case 'list':
       return `list:${route.list}`
+    case 'character':
+      return `character:${route.list}:${route.id}`
     case 'map':
       return `map:${route.mapId}:${route.view ?? 'design'}`
     case 'image':

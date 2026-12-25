@@ -100,7 +100,10 @@ function isMapIdeRoute(route: IdeRoute | null): boolean {
 }
 
 function isCharacterIdeRoute(route: IdeRoute | null): boolean {
-  return route?.screen === 'list' && (route.list === 'characters' || route.list === 'mobs')
+  return (
+    route?.screen === 'character' ||
+    (route?.screen === 'list' && (route.list === 'characters' || route.list === 'mobs'))
+  )
 }
 
 function isItemIdeRoute(route: IdeRoute | null): boolean {

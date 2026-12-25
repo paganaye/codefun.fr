@@ -31,6 +31,7 @@ const MIME = {
   '.wav': 'audio/wav',
   '.m4a': 'audio/mp4',
   '.mid': 'audio/midi',
+  '.midi': 'audio/midi',
   '.txt': 'text/plain; charset=utf-8',
   '.xml': 'application/xml; charset=utf-8',
 }
@@ -955,10 +956,11 @@ async function handleApi(
       return sendJson(res, 403, { error: 'game not editable' })
     }
     const ext = (url.searchParams.get('ext') ?? '').toLowerCase()
-    if (!['mp3', 'ogg', 'wav', 'm4a', 'mid'].includes(ext)) {
+    if (!['mp3', 'ogg', 'wav', 'm4a', 'mid', 'midi'].includes(ext)) {
       return sendJson(res, 400, { error: 'invalid audio format' })
     }
-    if (ext === 'mid' && kind !== 'music') {
+    const isMidi = ext === 'mid' || ext === 'midi'
+    if (isMidi && kind !== 'music') {
       return sendJson(res, 400, { error: 'invalid audio format' })
     }
     const fileName = `${assetId}.${ext}`
@@ -967,7 +969,7 @@ async function handleApi(
     const license = (url.searchParams.get('license') ?? '').trim().slice(0, 80) || 'Uploaded'
     const bytes = await readRawBody(req, MAX_AUDIO_BODY)
     if (!bytes.length) return sendJson(res, 400, { error: 'empty audio file' })
-    if (ext === 'mid') {
+    if (isMidi) {
       try {
         parseMidiSequence(bytes)
       } catch (error) {
@@ -979,7 +981,7 @@ async function handleApi(
       id: assetId,
       name,
       kind,
-      source: ext === 'mid' ? { type: 'midi', file: fileName } : { type: 'file', file: fileName },
+      source: isMidi ? { type: 'midi', file: fileName } : { type: 'file', file: fileName },
       volume: 1,
       loop,
       license,

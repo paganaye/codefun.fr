@@ -1041,11 +1041,22 @@ const floatingScriptTabs = reactive<ScriptFloatingWindow[]>([])
 let nextFloatingZ = 1500
 
 const ideVisibleRoute = computed<IdeRoute>(() => {
-  if (leftSidebarOpen.value) {
-    const list = LEFT_SCREEN_IDE_LISTS[scriptSlots[0]?.activeId as LeftScreenTabId]
-    if (list) return { screen: 'list', list }
-  }
   const active = scriptSlots[1]?.activeId ?? activeScriptTabId.value
+  const leftList = leftSidebarOpen.value
+    ? LEFT_SCREEN_IDE_LISTS[scriptSlots[0]?.activeId as LeftScreenTabId]
+    : null
+  if (active && isCharacterTabId(active)) {
+    const owner = leftScreenForTab(active)
+    const list = owner === 'game-mobs' ? 'mobs' : owner === 'game-characters' ? 'characters' : null
+    if (list && (!leftSidebarOpen.value || leftList === list)) {
+      return {
+        screen: 'character',
+        list,
+        id: characterTabCharacterId(active),
+      }
+    }
+  }
+  if (leftList) return { screen: 'list', list: leftList }
   if (active && isMapPreviewTabId(active)) {
     const state = mapDocumentViews[active]
     return {
@@ -6983,6 +6994,9 @@ function restoreIdeSettings(): void {
 function sameIdeRoute(a: IdeRoute, b: IdeRoute): boolean {
   if (a.screen !== b.screen) return false
   if (a.screen === 'list' && b.screen === 'list') return a.list === b.list
+  if (a.screen === 'character' && b.screen === 'character') {
+    return a.list === b.list && a.id === b.id
+  }
   if (a.screen === 'map' && b.screen === 'map') {
     return a.mapId === b.mapId && (a.view ?? 'design') === (b.view ?? 'design')
   }
@@ -6994,6 +7008,12 @@ function sameIdeRoute(a: IdeRoute, b: IdeRoute): boolean {
 async function applyIdeRoute(route: IdeRoute): Promise<void> {
   if (route.screen === 'list') {
     openLeftScreen(IDE_LIST_SCREEN_TABS[route.list])
+    return
+  }
+  if (route.screen === 'character') {
+    openLeftScreen(route.list === 'mobs' ? 'game-mobs' : 'game-characters')
+    focusNpcId.value = route.id
+    await openFileTab(characterTabId(route.id))
     return
   }
   if (route.screen === 'effect') {

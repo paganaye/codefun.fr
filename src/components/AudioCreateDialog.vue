@@ -40,7 +40,7 @@ const busy = ref(false)
 const error = ref('')
 
 const AUDIO_EXTENSIONS = ['mp3', 'ogg', 'wav', 'm4a']
-const MUSIC_EXTENSIONS = [...AUDIO_EXTENSIONS, 'mid']
+const MUSIC_EXTENSIONS = [...AUDIO_EXTENSIONS, 'mid', 'midi']
 
 const dialogTitle = computed(() => {
   if (kind.value === 'music') return 'New music'
@@ -173,7 +173,7 @@ async function submit(): Promise<void> {
             File
             <input
               type="file"
-              accept=".mp3,.ogg,.wav,.m4a,.mid,audio/mpeg,audio/ogg,audio/wav,audio/mp4,audio/midi"
+              accept=".mp3,.ogg,.wav,.m4a,.mid,.midi,audio/mpeg,audio/ogg,audio/wav,audio/mp4,audio/midi"
               @change="onFileChange"
             />
           </label>
