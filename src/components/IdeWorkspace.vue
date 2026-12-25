@@ -15,7 +15,7 @@ import type { DitherMode } from '@/bitmap/quantize'
 import { type PaintCloneLayer, type PaintCloneLayerState, type PaintShape } from '@/game/paint'
 import type { TileInfo, GameTileSummary } from '@/game/tiles'
 import ScriptSource from '@/components/ScriptSource.vue'
-import type { IdeListScreen, IdeRoute } from '@/routing'
+import type { IdeListScreen, IdeRoute, MapDocumentView } from '@/routing'
 import MapView from '@/components/MapView.vue'
 import MiniMap from '@/components/MiniMap.vue'
 import EditorToolbar from '@/components/EditorToolbar.vue'
@@ -1047,7 +1047,12 @@ const ideVisibleRoute = computed<IdeRoute>(() => {
   }
   const active = scriptSlots[1]?.activeId ?? activeScriptTabId.value
   if (active && isMapPreviewTabId(active)) {
-    return { screen: 'map', mapId: mapPreviewMapId(active) }
+    const state = mapDocumentViews[active]
+    return {
+      screen: 'map',
+      mapId: mapPreviewMapId(active),
+      view: state ? mapDocumentViewOf(state) : lastMapDocumentView.value,
+    }
   }
   if (active && isVisualEffectTabId(active)) {
     return { screen: 'effect', effectId: visualEffectTabPresetId(active) }
@@ -1135,7 +1140,6 @@ const scriptMapMenuOpen = ref(false)
 const scriptMapTileInfoOpen = ref(false)
 
 type MapDocumentMode = 'code' | 'map'
-type MapDocumentView = 'code' | 'test' | 'design'
 interface MapDocumentViewState {
   mode: MapDocumentMode
   inspectMap: boolean
@@ -6198,8 +6202,12 @@ function confirmDeleteGameMap(): void {
   if (target) emit('deleteMap', target.id)
 }
 
-async function openMapPreview(mapId: string, slotIndex = 1): Promise<boolean> {
-  const inheritedView = lastMapDocumentView.value
+async function openMapPreview(
+  mapId: string,
+  slotIndex = 1,
+  view?: MapDocumentView,
+): Promise<boolean> {
+  const inheritedView = view ?? lastMapDocumentView.value
   const opened = await openScriptTab(mapPreviewTabId(mapId), slotIndex)
   if (!opened) return false
   setMapDocumentView(mapPreviewTabId(mapId), inheritedView)
@@ -6975,7 +6983,9 @@ function restoreIdeSettings(): void {
 function sameIdeRoute(a: IdeRoute, b: IdeRoute): boolean {
   if (a.screen !== b.screen) return false
   if (a.screen === 'list' && b.screen === 'list') return a.list === b.list
-  if (a.screen === 'map' && b.screen === 'map') return a.mapId === b.mapId
+  if (a.screen === 'map' && b.screen === 'map') {
+    return a.mapId === b.mapId && (a.view ?? 'design') === (b.view ?? 'design')
+  }
   if (a.screen === 'image' && b.screen === 'image') return a.assetId === b.assetId
   if (a.screen === 'effect' && b.screen === 'effect') return a.effectId === b.effectId
   return true
@@ -7010,7 +7020,7 @@ async function applyIdeRoute(route: IdeRoute): Promise<void> {
       openLeftScreen('maps')
       return
     }
-    await openMapPreview(route.mapId, 1)
+    await openMapPreview(route.mapId, 1, route.view)
     leftSidebarOpen.value = false
   }
 }
@@ -7046,15 +7056,22 @@ function scheduleIdeSettingsSave(): void {
 
 restoreIdeSettings()
 watch([mapZoom, mapContentPercent, scriptSourcePercent, tileInfoPercent], scheduleIdeSettingsSave)
+let applyingIdeRoute = false
+let ideRouteApplyToken = 0
 watch(
   () => props.ideRoute,
   (route) => {
     if (!route || sameIdeRoute(route, ideVisibleRoute.value)) return
-    void applyIdeRoute(route)
+    const token = ++ideRouteApplyToken
+    applyingIdeRoute = true
+    void applyIdeRoute(route).finally(() => {
+      if (token === ideRouteApplyToken) applyingIdeRoute = false
+    })
   },
   { immediate: true },
 )
 watch(ideVisibleRoute, (route) => {
+  if (applyingIdeRoute) return
   if (props.ideRoute && sameIdeRoute(route, props.ideRoute)) return
   emit('viewChange', route)
 })

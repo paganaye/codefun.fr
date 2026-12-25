@@ -23,11 +23,13 @@ export const QUERY_FILTER_PREFIX = 'filter.'
 
 export type IdeListScreen = (typeof IDE_LIST_SCREENS)[number]
 
+export type MapDocumentView = 'design' | 'code' | 'test'
+
 /** The IDE is now a single tab workspace. */
 export type IdeRoute =
   | { screen: 'workspace' }
   | { screen: 'list'; list: IdeListScreen }
-  | { screen: 'map'; mapId: string }
+  | { screen: 'map'; mapId: string; view?: MapDocumentView }
   | { screen: 'image'; assetId: string }
   | { screen: 'effect'; effectId: string }
 
@@ -89,7 +91,11 @@ export function buildAppUrl(route: AppRoute): string {
   if (route.kind === 'deltastore') return '/deltastore'
   const base = saveBasePath(route.ident)
   const path = route.ide ? `${base}${buildIdePath(route.ide)}` : base
-  return route.version && route.version > 0 ? `${path}?version=${route.version}` : path
+  const params = new URLSearchParams()
+  if (route.version && route.version > 0) params.set('version', String(route.version))
+  if (route.ide?.screen === 'map') params.set('view', route.ide.view ?? 'design')
+  const search = params.toString()
+  return search ? `${path}?${search}` : path
 }
 
 function parseIdeRoute(rest: string[]): IdeRoute | null {
@@ -117,22 +123,59 @@ function parseIdeRoute(rest: string[]): IdeRoute | null {
   return null
 }
 
-/** Keeps current query parameters other than the route-owned version. */
-export function preserveQueryParams(url: string, search: string): string {
+function isMapDocumentView(value: string | null): value is MapDocumentView {
+  return value === 'design' || value === 'code' || value === 'test'
+}
+
+/** Filter query parameters belong to the list page that owns their namespace. */
+function filterNamespaceFor(ide: IdeRoute | null): string | null {
+  if (ide?.screen !== 'list' || ide.list === 'playground') return null
+  return ide.list
+}
+
+function idePageKey(ide: IdeRoute | null): string {
+  if (!ide) return 'game'
+  switch (ide.screen) {
+    case 'workspace':
+      return 'workspace'
+    case 'list':
+      return `list:${ide.list}`
+    case 'map':
+      return 'map'
+    case 'image':
+      return 'image'
+    case 'effect':
+      return 'effect'
+  }
+}
+
+function pageKeyForRoute(route: AppRoute): string {
+  return route.kind === 'game' ? idePageKey(route.ide) : route.kind
+}
+
+function withPageFilters(
+  url: string,
+  ide: IdeRoute | null,
+  search: string,
+  preserveFilters: boolean,
+): string {
+  if (!preserveFilters) return url
+  const namespace = filterNamespaceFor(ide)
+  if (!namespace) return url
   const source = new URLSearchParams(search)
-  source.delete('version')
-  if (![...source].length) return url
+  const prefix = `${QUERY_FILTER_PREFIX}${namespace}.`
   const target = new URL(url, 'http://codefun.local')
-  const targetKeys = new Set([...target.searchParams.keys()])
   for (const [key, value] of source) {
-    if (!targetKeys.has(key)) target.searchParams.append(key, value)
+    if (!key.startsWith(prefix) || target.searchParams.has(key)) continue
+    target.searchParams.append(key, value)
   }
   return `${target.pathname}${target.search}${target.hash}`
 }
 
 function parseLocation(pathname: string, search = ''): { route: AppRoute; canonicalUrl: string | null } {
   const parts = pathname.split('/').filter(Boolean).map(decodeSegment)
-  const rawVersion = new URLSearchParams(search).get('version')
+  const params = new URLSearchParams(search)
+  const rawVersion = params.get('version')
   const version = rawVersion && /^\d+$/.test(rawVersion) && Number(rawVersion) > 0
     ? Number(rawVersion)
     : undefined
@@ -174,11 +217,14 @@ function parseLocation(pathname: string, search = ''): { route: AppRoute; canoni
     if (remainder[0] !== 'ide') return { route: { kind: 'menu' }, canonicalUrl: null }
     const parsed = parseIdeRoute(remainder.slice(1))
     if (!parsed) return { route: { kind: 'menu' }, canonicalUrl: null }
-    ide = parsed
+    const rawView = params.get('view')
+    ide = parsed.screen === 'map'
+      ? { ...parsed, view: isMapDocumentView(rawView) ? rawView : 'design' }
+      : parsed
   }
 
   const route: AppRoute = { kind: 'game', ident, ide, ...(version === undefined ? {} : { version }) }
-  const canonicalUrl = preserveQueryParams(buildAppUrl(route), search)
+  const canonicalUrl = withPageFilters(buildAppUrl(route), route.ide, search, true)
   const currentUrl = `${pathname}${search}`
   return {
     route,
@@ -215,7 +261,12 @@ export function navigate(route: AppRoute, options: { replace?: boolean } = {}): 
   const target = buildAppUrl(route)
   const url =
     route.kind === 'game'
-      ? preserveQueryParams(target, window.location.search)
+      ? withPageFilters(
+        target,
+        route.ide,
+        window.location.search,
+        pageKeyForRoute(route) === pageKeyForRoute(currentRoute.value),
+      )
       : target
   const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
   if (url !== current) {
@@ -232,7 +283,7 @@ export function ideViewKey(route: IdeRoute): string {
     case 'list':
       return `list:${route.list}`
     case 'map':
-      return `map:${route.mapId}`
+      return `map:${route.mapId}:${route.view ?? 'design'}`
     case 'image':
       return `image:${route.assetId}`
     case 'effect':
