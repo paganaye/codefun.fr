@@ -1,5 +1,5 @@
 {
-  "revision": 1,
+  "revision": 2,
   "content": {
     "format": "codefun-game@1",
     "language": "en",
@@ -8,8 +8,8 @@
     "ownerUid": "1",
     "visibility": "public",
     "createdAt": "2026-12-19T12:06:03.362Z",
-    "updatedAt": "2026-12-20T13:36:49.540Z",
-    "version": 879,
+    "updatedAt": "2026-12-25T13:38:10.060Z",
+    "version": 880,
     "mapChanges": "personal",
     "defaultMap": "m1",
     "libraries": [],

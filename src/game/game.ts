@@ -89,6 +89,9 @@ import { NpcVisual, type NpcMovementPauseOptions, type StepAwayAnchor } from './
 import { createPresenceRuntime } from './presenceRuntime'
 import demoEnvelope from '../../deltastore/store/games/g2/maps/m1.json'
 
+const WHEEL_ZOOM_SENSITIVITY = 0.01
+const WHEEL_ZOOM_MAX_STEP = 0.5
+
 const demoData = demoEnvelope.content
 import { type VarRecord, type VarValue } from './variables'
 
@@ -746,9 +749,9 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     const safePosition = validSavedPosition
       ? { x, y, floor }
       : nearestWalkableTile(gameData.map, x, y, floor) ??
-        (gameData.map.isInside(fallbackX, fallbackY)
-          ? { x: fallbackX, y: fallbackY, floor: fallbackFloor }
-          : { ...gameData.map.data.spawn })
+      (gameData.map.isInside(fallbackX, fallbackY)
+        ? { x: fallbackX, y: fallbackY, floor: fallbackFloor }
+        : { ...gameData.map.data.spawn })
     initialPlayerPosition = safePosition
     instanceData.player = {
       ...resumePosition,
@@ -2507,6 +2510,31 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     appliedPlayerZoom = next
     applyZoomScale(next)
   }
+  function setPlayerZoomTarget(value: number): void {
+    const target = clampPlayerZoom(value)
+    if (target === playerVars.zoom) return
+    playerVars.zoom = target
+    notifyVarChanged('player', 'zoom')
+    persistUserGame()
+  }
+  function pinchPlayerZoom(scale: number): void {
+    if (!Number.isFinite(scale) || scale <= 0) return
+    setPlayerZoomTarget(clampPlayerZoom(playerVars.zoom) * scale)
+  }
+  function nudgePlayerZoom(delta: number): void {
+    if (!Number.isFinite(delta) || delta === 0) return
+    setPlayerZoomTarget(clampPlayerZoom(playerVars.zoom) + delta)
+  }
+  function wheelPlayerZoom(delta: number): void {
+    if (!Number.isFinite(delta) || delta === 0) return
+
+    noticeAsPlayer(delta.toString())
+    // const step = Math.max(
+    //   -WHEEL_ZOOM_MAX_STEP,
+    //   Math.min(WHEEL_ZOOM_MAX_STEP, delta * WHEEL_ZOOM_SENSITIVITY),
+    // )
+    // nudgePlayerZoom(step)
+  }
   nameplates = new Nameplates(gameLabelsHost)
   nameplates.setName('local', localPlayerName || t('Traveller', 'common.traveller'))
   void loadMapNpcs()
@@ -4073,7 +4101,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
         current,
         player.cell,
         visual.floor,
-          blocked,
+        blocked,
         walkCostAt,
       )
     }
@@ -6020,6 +6048,8 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   const pointer = new Pointer({
     canvas: screen.canvas,
     toTile: tileAtClient,
+    onWheelZoom: wheelPlayerZoom,
+    onPinchZoom: pinchPlayerZoom,
     onTap(tile): void {
       if (paused || !gameActive || ideOpen) return
       selectedTile = tile
@@ -6873,7 +6903,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   }
 
   if (import.meta.env.DEV) {
-    ;(window as Window & { __codefun?: unknown }).__codefun = Object.assign(gameHandle, {
+    ; (window as Window & { __codefun?: unknown }).__codefun = Object.assign(gameHandle, {
       player,
       map,
       bag: state,

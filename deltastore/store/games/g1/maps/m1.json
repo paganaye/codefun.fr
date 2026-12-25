@@ -1,10 +1,10 @@
 {
-  "revision": 1,
+  "revision": 2,
   "content": {
     "format": "codefun-map@5",
     "game": "g1",
     "id": "m1",
-    "version": 859,
+    "version": 860,
     "name": "Library showcase",
     "size": {
       "x": 17,
@@ -436,7 +436,6 @@
       },
       "13,6,0": {
         "ground": "floor_tile@11",
-        "wallS": "wall_01",
         "decor": "door_03",
         "scripts": {
           "interact": [

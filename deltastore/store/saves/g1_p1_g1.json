@@ -1,5 +1,5 @@
 {
-  "revision": 228,
+  "revision": 543,
   "content": {
     "format": "codefun-save@1",
     "id": "g1_p1_g1",
@@ -16,27 +16,27 @@
           "attack": 8,
           "magicAttack": 0,
           "defense": 0,
-          "zoom": 1,
+          "zoom": 1.526311068534851,
           "inventory": [],
           "visitedMaps": {
             "m1": true
           },
           "player": {
             "map": "m1",
-            "x": 3,
-            "y": 6,
+            "x": 10,
+            "y": 5,
             "floor": 0,
-            "facing": "down"
+            "facing": "left"
           },
           "music": "bensound_badass",
-          "musicStartedAt": 1798201589417.3154
+          "musicStartedAt": 1798206961805.9763
         }
       }
     },
     "createdAt": "2026-12-22T13:41:52.138Z",
-    "updatedAt": "2026-12-25T12:32:32.164Z",
-    "revision": 227,
-    "instanceRevision": 36,
+    "updatedAt": "2026-12-25T14:41:40.642Z",
+    "revision": 542,
+    "instanceRevision": 132,
     "shared": {
       "gamevars": {},
       "libraries": {},
