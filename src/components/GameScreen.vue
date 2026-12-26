@@ -8,7 +8,6 @@ import { normalizeZzfxParams, type ZzfxSavePayload } from '@/components/zzfxEdit
 import type { GameAudioAsset, GameEffectAsset } from '@/game/api'
 import type { CellData, CellSides, DzValue, FlipMode, MapData, MapLayer, TileOffset } from '@/game/GameMap'
 import type { GameAsset, GameAssetKind } from '@/game/GameMap'
-import { GameMap } from '@/game/GameMap'
 import { buildTiles3D, disposeTiles3D } from '@/game/render/three/tiles3d'
 import { createMapPreviewRenderer as createStandaloneMapPreviewRenderer } from '@/game/mapPreviewRenderer'
 import { createEditorOnlyGame } from '@/game/editorOnlyGame'
@@ -771,23 +770,43 @@ async function createMapPreviewRendererForMap(
   }
   const store = gameData.value
   if (!store) return null
-  const loaded = mapData ?? await store.loadMapData(mapId)
-  if (!loaded) return null
-  const previewMap = new GameMap(loaded)
+  const document = store.getLoadedMapDocument(mapId) ?? await store.loadMapDocument(mapId)
+  if (!document) return null
+  const previewMap = document.map
   previewMap.setGameAssets(store.gameAssets)
   const { grounds, decors } = previewMap.collectTileIds()
-  const needed = [...new Set([...grounds, ...decors])]
-  await store.ensureTilesLoaded(needed)
+  await store.ensureTilesLoaded([...new Set([...grounds, ...decors])])
   previewMap.setTileMetas(store.getTileMetas())
-  const tiles3d = await buildTiles3D(store.tiles, { tileIds: needed })
+  const tiles3d = await buildTiles3D(store.tiles)
+  const tileConsumers = new Set<{ setTiles(next: typeof tiles3d): void }>()
   const renderer = createStandaloneMapPreviewRenderer(canvas, previewMap, tiles3d, {
     floor: () => editorFloor.value,
     wallsVisible: () => wallsVisible.value,
+    tileConsumers,
+  })
+  let currentTiles3d = tiles3d
+  let disposed = false
+  const stopTiles = store.subscribeTiles(() => {
+    void (async () => {
+      const next = await buildTiles3D(store.tiles)
+      if (disposed) {
+        disposeTiles3D(next)
+        return
+      }
+      previewMap.setTileMetas(store.getTileMetas())
+      const previous = currentTiles3d
+      currentTiles3d = next
+      for (const consumer of tileConsumers) consumer.setTiles(next)
+      renderer.markDirty()
+      disposeTiles3D(previous)
+    })()
   })
   const destroy = renderer.destroy.bind(renderer)
   renderer.destroy = () => {
+    disposed = true
+    stopTiles()
     destroy()
-    disposeTiles3D(tiles3d)
+    disposeTiles3D(currentTiles3d)
   }
   return renderer
 }

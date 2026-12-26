@@ -1,10 +1,10 @@
 {
-  "revision": 2,
+  "revision": 16,
   "content": {
     "format": "codefun-map@5",
     "game": "g1",
     "id": "m1",
-    "version": 860,
+    "version": 874,
     "name": "Library showcase",
     "size": {
       "x": 17,
@@ -106,7 +106,8 @@
         "ground": "grass_01"
       },
       "12,1,0": {
-        "ground": "grass_01"
+        "ground": "grass_01",
+        "surface": "overlay_flower@20"
       },
       "13,1,0": {
         "ground": "grass_01"
@@ -121,7 +122,8 @@
         "ground": "grass_01"
       },
       "0,2,0": {
-        "ground": "grass_01"
+        "ground": "grass_01",
+        "surface": "overlay_dirt3@3"
       },
       "1,2,0": {
         "ground": "grass_01",
@@ -129,6 +131,7 @@
       },
       "2,2,0": {
         "ground": "grass_01",
+        "surface": "overlay_dirt3@20",
         "decor": "bush_01"
       },
       "3,2,0": {
@@ -159,13 +162,16 @@
         "ground": "grass_01"
       },
       "11,2,0": {
-        "ground": "grass_01"
+        "ground": "grass_01",
+        "surface": "overlay_flower@1"
       },
       "12,2,0": {
-        "ground": "grass_01"
+        "ground": "grass_01",
+        "surface": "overlay_flower@11"
       },
       "13,2,0": {
         "ground": "grass_01",
+        "surface": "overlay_flower@3",
         "decor": "sunflowers"
       },
       "14,2,0": {
@@ -184,19 +190,21 @@
         "ground": "grass_01"
       },
       "2,3,0": {
-        "ground": "grass_01"
+        "ground": "grass_01",
+        "surface": "overlay_dirt3@4"
       },
       "3,3,0": {
         "ground": "grass_01"
       },
       "4,3,0": {
-        "ground": "grass_01"
+        "ground": "grass_01",
+        "surface": "overlay_dirt3@20"
       },
       "5,3,0": {
-        "ground": "sand_01"
+        "ground": "grass_01"
       },
       "6,3,0": {
-        "ground": "sand_01"
+        "ground": "grass_01"
       },
       "7,3,0": {
         "ground": "grass_01",
@@ -240,20 +248,23 @@
         "ground": "grass_01"
       },
       "3,4,0": {
-        "ground": "grass_01"
+        "ground": "grass_01",
+        "surface": "overlay_dirt3@21"
       },
       "4,4,0": {
-        "ground": "sand_01",
+        "ground": "grass_01",
+        "surface": "overlay_dirt3@41",
         "decor": "campfire"
       },
       "5,4,0": {
-        "ground": "sand_01"
+        "ground": "grass_01",
+        "surface": "overlay_dirt3@23"
       },
       "6,4,0": {
-        "ground": "sand_01"
+        "ground": "grass_01"
       },
       "7,4,0": {
-        "ground": "sand_01",
+        "ground": "grass_01",
         "surface": "path_01@12"
       },
       "8,4,0": {
@@ -293,30 +304,30 @@
       },
       "1,5,0": {
         "ground": "grass_01",
-        "surface": "path_01@1"
+        "surface": "overlay_dirt3@1"
       },
       "2,5,0": {
         "ground": "grass_01",
-        "surface": "path_01@2"
+        "surface": "overlay_dirt3@2"
       },
       "3,5,0": {
         "ground": "grass_01",
-        "surface": "path_01@2"
+        "surface": "overlay_dirt3@27"
       },
       "4,5,0": {
-        "ground": "sand_01",
-        "surface": "path_01@2"
+        "ground": "grass_01",
+        "surface": "overlay_dirt3@37"
       },
       "5,5,0": {
-        "ground": "sand_01",
-        "surface": "path_01@2"
+        "ground": "grass_01",
+        "surface": "overlay_dirt3@15"
       },
       "6,5,0": {
-        "ground": "sand_01",
-        "surface": "path_01@2"
+        "ground": "grass_01",
+        "surface": "path_01@1"
       },
       "7,5,0": {
-        "ground": "sand_01",
+        "ground": "grass_01",
         "surface": "path_01@46"
       },
       "8,5,0": {
@@ -367,10 +378,12 @@
         "ground": "grass_01"
       },
       "4,6,0": {
-        "ground": "grass_01"
+        "ground": "grass_01",
+        "surface": "overlay_dirt3@32"
       },
       "5,6,0": {
-        "ground": "sand_01",
+        "ground": "grass_01",
+        "surface": "overlay_dirt3@7",
         "decor": "chest_01@1",
         "scripts": {
           "interact": [
@@ -379,7 +392,7 @@
         }
       },
       "6,6,0": {
-        "ground": "sand_01"
+        "ground": "grass_01"
       },
       "7,6,0": {
         "ground": "grass_01",
@@ -476,16 +489,20 @@
         "ground": "grass_01"
       },
       "1,7,0": {
-        "ground": "sand_01"
+        "ground": "grass_01",
+        "surface": "overlay_dirt3@1"
       },
       "2,7,0": {
-        "ground": "sand_01"
+        "ground": "grass_01",
+        "surface": "overlay_dirt3@35"
       },
       "3,7,0": {
-        "ground": "sand_01"
+        "ground": "grass_01",
+        "surface": "overlay_dirt3@22"
       },
       "4,7,0": {
-        "ground": "grass_01"
+        "ground": "grass_01",
+        "surface": "overlay_dirt3@25"
       },
       "5,7,0": {
         "ground": "grass_01"
@@ -578,20 +595,23 @@
         "ground": "grass_01"
       },
       "0,8,0": {
-        "ground": "sand_01"
+        "ground": "grass_01"
       },
       "1,8,0": {
-        "ground": "sand_01"
+        "ground": "grass_01"
       },
       "2,8,0": {
-        "ground": "sand_01"
+        "ground": "grass_01",
+        "surface": "overlay_dirt3@5"
       },
       "3,8,0": {
-        "ground": "sand_01",
+        "ground": "grass_01",
+        "surface": "overlay_dirt3@6",
         "decor": "apples"
       },
       "4,8,0": {
-        "ground": "grass_01"
+        "ground": "grass_01",
+        "surface": "overlay_dirt3@7"
       },
       "5,8,0": {
         "ground": "grass_01"
@@ -670,17 +690,17 @@
         "ground": "grass_01"
       },
       "0,9,0": {
-        "ground": "sand_01"
+        "ground": "grass_01"
       },
       "1,9,0": {
-        "ground": "sand_01",
+        "ground": "grass_01",
         "decor": "lily_pad"
       },
       "2,9,0": {
-        "ground": "sand_01"
+        "ground": "grass_01"
       },
       "3,9,0": {
-        "ground": "sand_01",
+        "ground": "grass_01",
         "decor": "puddle@2"
       },
       "4,9,0": {
@@ -765,10 +785,10 @@
         "ground": "grass_01"
       },
       "1,10,0": {
-        "ground": "sand_01"
+        "ground": "grass_01"
       },
       "2,10,0": {
-        "ground": "sand_01"
+        "ground": "grass_01"
       },
       "3,10,0": {
         "ground": "grass_01"

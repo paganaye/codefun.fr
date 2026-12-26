@@ -64,6 +64,7 @@ import {
 } from './api'
 import { GameMap, type MapData, type GameAsset, type TileOverride } from './GameMap'
 import { MapDocument } from './mapDocument'
+import { MapStore } from './mapStore'
 import type { ItemDef, ItemFile } from './items'
 import type { Npc, NpcAppearance, NpcFile } from './npcs'
 import { loadIconManifest } from './pipoya'
@@ -218,7 +219,8 @@ export class GameData {
   private assetRevision = 0
   private repaired = 0
   private readonly mapDataCache = new Map<string, MapData>()
-  private readonly mapDocuments = new Map<string, MapDocument>()
+  private readonly mapStore = new MapStore()
+  private readonly tileListeners = new Set<() => void>()
   private currentDocument: MapDocument
   private instanceCommitter: ((mapId: string, patch: InstanceMapPatch) => Promise<void>) | null = null
   private instanceTilesProvider: ((mapId: string) => Record<string, TileOverride>) | null = null
@@ -256,7 +258,7 @@ export class GameData {
       commitInstance: (mapId, patch) => this.commitMapInstance(mapId, patch),
     })
     this.currentDocument = document
-    this.mapDocuments.set(document.id, document)
+    this.mapStore.add(document)
     this.map = createCurrentMapProxy(() => this.currentDocument.map)
   }
 
@@ -561,7 +563,19 @@ export class GameData {
 
   /** Retourne le document d'édition d'une carte s'il est déjà chargé. */
   getLoadedMapDocument(mapId: string): MapDocument | undefined {
-    return this.mapDocuments.get(mapId)
+    return this.mapStore.get(mapId)
+  }
+
+  /** Notifies when tiles are loaded, reloaded or removed (previews share them). */
+  subscribeTiles(listener: () => void): () => void {
+    this.tileListeners.add(listener)
+    return () => {
+      this.tileListeners.delete(listener)
+    }
+  }
+
+  private notifyTilesChanged(): void {
+    for (const listener of [...this.tileListeners]) listener()
   }
 
   private async createMapDocument(mapId: string, data: MapData): Promise<MapDocument> {
@@ -578,13 +592,13 @@ export class GameData {
       save: (next) => this.saveMapData(next),
       commitInstance: (mapId, patch) => this.commitMapInstance(mapId, patch),
     })
-    this.mapDocuments.set(mapId, document)
+    this.mapDataCache.delete(mapId)
     return document
   }
 
   /** Enregistre tous les documents de carte qui ont des modifications en attente. */
   async flushMapDocuments(): Promise<boolean> {
-    for (const document of this.mapDocuments.values()) {
+    for (const document of this.mapStore.values()) {
       if (!document.hasUnsavedMapChanges()) continue
       const saved = await document.saveMapNow()
       if (!saved) return false
@@ -594,16 +608,17 @@ export class GameData {
 
   /** Charge et met en cache le document partagé d'une carte. */
   async loadMapDocument(mapId: string, options: { fresh?: boolean } = {}): Promise<MapDocument | null> {
-    const existing = this.mapDocuments.get(mapId)
-    if (existing) return existing
-    const data = await this.loadMapData(mapId, options)
-    if (!data) return null
-    return this.createMapDocument(mapId, data)
+    return this.mapStore.ensure(
+      mapId,
+      options,
+      (id, loadOptions) => this.loadMapData(id, loadOptions),
+      (id, data) => this.createMapDocument(id, data),
+    )
   }
 
   /** MapData vivant de la carte courante, ou cache local des autres cartes. */
   getMapData(mapId: string): MapData | null {
-    const document = this.mapDocuments.get(mapId)
+    const document = this.mapStore.get(mapId)
     if (document) return document.map.toData()
     if (mapId === this.map.data.id) return this.map.toData()
     return this.mapDataCache.get(mapId) ?? null
@@ -612,7 +627,7 @@ export class GameData {
   /** Retourne le MapData d'une carte, en le chargeant via l'API si besoin. */
   async loadMapData(mapId: string, options: { fresh?: boolean } = {}): Promise<MapData | null> {
     if (!options.fresh) {
-      const document = this.mapDocuments.get(mapId)
+      const document = this.mapStore.get(mapId)
       if (document) return document.map.toData()
     }
     if (mapId === this.map.data.id) return this.map.toData()
@@ -644,7 +659,7 @@ export class GameData {
     if (!deleted) return false
     this.removeMap(mapId)
     this.mapDataCache.delete(mapId)
-    this.mapDocuments.delete(mapId)
+    this.mapStore.delete(mapId)
     return true
   }
 
@@ -908,6 +923,7 @@ export class GameData {
       tile.solid = tileBlocks(tile.meta)
     }
     await this.buildItemUsageIcons()
+    this.notifyTilesChanged()
   }
 
   addTile(tile: CodefunTile): void {
@@ -949,7 +965,10 @@ export class GameData {
   async ensureTileLoaded(id: string): Promise<boolean> {
     if (this.tiles.has(id)) return true
     const loaded = await this.loadTileFile(id)
-    if (loaded) this.syncMapTileMetas()
+    if (loaded) {
+      this.syncMapTileMetas()
+      this.notifyTilesChanged()
+    }
     return loaded
   }
 
@@ -960,6 +979,7 @@ export class GameData {
     const imageIds = this.imageIdsForUsages(missing)
     await Promise.all(imageIds.map((imageId) => this.loadUsageImage(imageId)))
     this.syncMapTileMetas()
+    this.notifyTilesChanged()
   }
 
   /** Recharge une tuile après modification de son fichier. */
@@ -967,6 +987,7 @@ export class GameData {
     const imageId = this.imageIdForUsage(id)
     if (!imageId) return null
     await this.loadUsageImage(imageId)
+    this.notifyTilesChanged()
     return this.tiles.get(id) ?? null
   }
 
@@ -995,7 +1016,7 @@ export class GameData {
     const mapEntry = this.maps.find((entry) => entry.id === saved.map.id)
     if (mapEntry) mapEntry.name = saved.map.name
     this.mapDataCache.set(saved.map.id, saved.map)
-    const document = this.mapDocuments.get(saved.map.id)
+    const document = this.mapStore.get(saved.map.id)
     if (document) {
       document.map.data.name = saved.map.name
       document.markSaved(saved.map.version)
@@ -1015,11 +1036,10 @@ export class GameData {
 
   /** Charge une autre carte et pointe le runtime sur son document partagé. */
   async switchMap(mapId: string): Promise<boolean> {
-    let document = this.mapDocuments.get(mapId)
+    let document = this.mapStore.get(mapId)
     if (!document) {
-      const data = await this.loadMapData(mapId, { fresh: true })
-      if (!data) return false
-      document = await this.createMapDocument(mapId, data)
+      document = await this.loadMapDocument(mapId, { fresh: true }) ?? undefined
+      if (!document) return false
     }
     this.mapDataCache.set(this.currentDocument.id, this.currentDocument.map.toData())
     this.currentDocument = document
@@ -1083,6 +1103,7 @@ export class GameData {
     this.gameAssets = gameAssetsFromMetas(this.assetManager.images)
     this.map.setGameAssets(this.gameAssets)
     await this.buildItemUsageIcons()
+    this.notifyTilesChanged()
   }
 
   async deleteAsset(assetId: string): Promise<boolean> {

@@ -1,12 +1,12 @@
 {
-  "revision": 1253,
+  "revision": 1262,
   "content": {
     "format": "codefun-user@1",
     "uid": "1",
     "name": "Dev local",
     "role": "god",
     "createdAt": "2026-12-08T11:22:41.237Z",
-    "lastSeenAt": "2026-12-26T10:26:07.732Z",
+    "lastSeenAt": "2026-12-26T16:46:36.386Z",
     "appearance": {
       "set": "pipoya",
       "layers": {

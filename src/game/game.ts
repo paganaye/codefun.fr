@@ -6532,7 +6532,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     async createMapPreviewRendererForMap(
       canvas: HTMLCanvasElement,
       mapId: string,
-      mapData?: MapData,
+      _mapData?: MapData,
     ): Promise<MapViewRenderer | null> {
       let document = gameData.getLoadedMapDocument(mapId)
       if (!document && mapId === map.data.id) {
@@ -6541,12 +6541,9 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
         return createMapPreviewRendererWithMap(canvas, map, tiles3d)
       }
       if (!document) document = await gameData.loadMapDocument(mapId) ?? undefined
+      if (!document) return null
       const started = performance.now()
-      const loadStart = performance.now()
-      const loaded = document?.map.toData() ?? mapData ?? await gameData.loadMapData(mapId)
-      const loadMs = performance.now() - loadStart
-      if (!loaded) return null
-      const previewMap = document?.map ?? new GameMap(loaded)
+      const previewMap = document.map
       previewMap.setGameAssets(gameData.gameAssets)
       const ids = previewMap.collectTileIds()
       const neededIds = [...new Set([...ids.grounds, ...ids.decors])]
@@ -6558,7 +6555,6 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
         console.log('[debug][map-load] preview renderer', {
           map: mapId,
           tileCount: gameData.tiles.tiles.size,
-          loadMs: Math.round(loadMs),
           ensureMs: Math.round(ensureMs),
           totalMs: Math.round(performance.now() - started),
         })
