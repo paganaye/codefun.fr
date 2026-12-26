@@ -723,10 +723,13 @@ async function handleApi(
   if (pathname === '/api/games') {
     if (req.method === 'GET') {
       const mine = url.searchParams.get('mine') === '1'
+      const savedGames = mine && player && saves
+        ? new Set((await saves.listForPlayer(player.uid)).map((save) => save.game))
+        : new Set()
       const games = []
       for (const game of await store.list()) {
         if (mine) {
-          if (ownsGame(game, player)) games.push(game)
+          if (ownsGame(game, player) || savedGames.has(game.id)) games.push(game)
           continue
         }
         const publication = await store.getPublication(game.id)

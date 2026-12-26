@@ -297,6 +297,7 @@ onMounted(() => {
 
         <section v-if="screen === 'code'" class="game-menu-tab-panel">
           <p v-if="loading" class="game-menu-empty">Loading…</p>
+          <p v-else-if="!myGames.length" class="game-menu-empty">No games yet.</p>
           <ul v-else class="game-menu-list">
             <li v-for="game in myGames" :key="game.id" class="game-menu-item">
               <button
