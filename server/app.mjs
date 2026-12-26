@@ -236,6 +236,13 @@ function canEditGame(game, player) {
   return !ownerUid || ownerUid === 'local' || ownerUid === player.uid
 }
 
+/** True when the player owns the game record. */
+function ownsGame(game, player) {
+  if (!player || !game) return false
+  const ownerUid = game.ownerUid ?? game.ownerPuid
+  return ownerUid === player.uid
+}
+
 /** Un jeu non publié ou privé reste réservé à son propriétaire et aux gods. */
 function canPlayGame(game, player, publication) {
   if (!game) return false
@@ -711,8 +718,13 @@ async function handleApi(
 
   if (pathname === '/api/games') {
     if (req.method === 'GET') {
+      const mine = url.searchParams.get('mine') === '1'
       const games = []
       for (const game of await store.list()) {
+        if (mine) {
+          if (ownsGame(game, player)) games.push(game)
+          continue
+        }
         const publication = await store.getPublication(game.id)
         if (canPlayGame(game, player, publication)) games.push(game)
       }

@@ -337,8 +337,8 @@ export class GameData {
   }
 
 
-  static async loadGamesList(): Promise<GameMeta[]> {
-    return loadGames()
+  static async loadGamesList(mine = false): Promise<GameMeta[]> {
+    return loadGames(mine)
   }
 
   static async loadGameVersionsFor(gameId: string): Promise<GameVersion[]> {

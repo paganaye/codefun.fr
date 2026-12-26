@@ -203,11 +203,14 @@ export async function loadEngineTranslations(
 
 /** Charge un jeu depuis l'API ; null si le serveur ne répond pas. */
 /** Liste les jeux disponibles (y compris les jeux-librairies). */
-export async function loadGames(): Promise<GameMeta[]> {
-  const body = await fetchJson<{ games?: GameMeta[] }>('/api/games', {
-    headers: authHeaders(),
-    cache: 'no-store',
-  })
+export async function loadGames(mine = false): Promise<GameMeta[]> {
+  const body = await fetchJson<{ games?: GameMeta[] }>(
+    mine ? '/api/games?mine=1' : '/api/games',
+    {
+      headers: authHeaders(),
+      cache: 'no-store',
+    },
+  )
   return Array.isArray(body?.games) ? body.games : []
 }
 

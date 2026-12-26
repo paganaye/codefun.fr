@@ -19,6 +19,7 @@ const error = ref('')
 const notice = ref('')
 const saves = ref<SaveListItem[]>([])
 const games = ref<GameMeta[]>([])
+const myGames = ref<GameMeta[]>([])
 type GameMenuScreen = 'home' | 'play' | 'code'
 const screen = computed<GameMenuScreen>(() => {
   const route = currentRoute.value
@@ -35,12 +36,31 @@ function goHome(): void {
   navigate({ kind: 'menu', screen: 'welcome' })
 }
 
-const sortedSaves = computed(() =>
-  [...saves.value].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))),
-)
+/** Latest save of each started game, most recently played first. */
+const startedSaves = computed(() => {
+  const latest = new Map<string, SaveListItem>()
+  for (const save of saves.value) {
+    const current = latest.get(save.game)
+    if (!current || String(save.updatedAt).localeCompare(String(current.updatedAt)) > 0) {
+      latest.set(save.game, save)
+    }
+  }
+  return [...latest.values()].sort((a, b) =>
+    String(b.updatedAt).localeCompare(String(a.updatedAt)),
+  )
+})
+
+/** Games that can still be started: no save exists for them yet. */
+const startableGames = computed(() => {
+  const started = new Set(saves.value.map((save) => save.game))
+  return myGames.value.filter((game) => !started.has(game.id))
+})
 
 function gameName(id: string): string {
-  return games.value.find((game) => game.id === id)?.name ?? id
+  const found =
+    games.value.find((game) => game.id === id) ??
+    myGames.value.find((game) => game.id === id)
+  return found?.name ?? id
 }
 
 const newGameOpen = ref(false)
@@ -136,12 +156,14 @@ async function refresh(): Promise<void> {
   error.value = ''
   notice.value = ''
   bootProgress(62, 'Loading saves…')
-  const [loadedSaves, loadedGames] = await Promise.all([
+  const [loadedSaves, loadedGames, loadedMyGames] = await Promise.all([
     traceBootPhase('Loading saves', GameData.loadSavesList()),
     traceBootPhase('Loading games', GameData.loadGamesList()),
+    traceBootPhase('Loading owned games', GameData.loadGamesList(true)),
   ])
   saves.value = loadedSaves
   games.value = loadedGames
+  myGames.value = loadedMyGames
   loading.value = false
   bootDone()
 }
@@ -268,7 +290,7 @@ onMounted(() => {
         <section v-if="screen === 'code'" class="game-menu-tab-panel">
           <p v-if="loading" class="game-menu-empty">Loading…</p>
           <ul v-else class="game-menu-list">
-            <li v-for="game in games" :key="game.id" class="game-menu-item">
+            <li v-for="game in myGames" :key="game.id" class="game-menu-item">
               <button
                 type="button"
                 class="game-menu-item-main"
@@ -276,6 +298,7 @@ onMounted(() => {
                 @click="openIde(game.id)"
               >
                 <strong>{{ game.name }}</strong>
+                <small>{{ game.id }}</small>
               </button>
               <button
                 type="button"
@@ -301,9 +324,9 @@ onMounted(() => {
         <section v-else class="game-menu-tab-panel">
           <h2>Started games</h2>
           <p v-if="loading" class="game-menu-empty">Loading…</p>
-          <p v-else-if="!sortedSaves.length" class="game-menu-empty">No games started yet.</p>
+          <p v-else-if="!startedSaves.length" class="game-menu-empty">No games started yet.</p>
           <ul v-else class="game-menu-list">
-            <li v-for="save in sortedSaves" :key="save.id" class="game-menu-item">
+            <li v-for="save in startedSaves" :key="save.id" class="game-menu-item">
               <button type="button" class="game-menu-item-main" @click="openSave(save.id)">
                 <strong>{{ gameName(save.game) }}</strong>
                 <small>{{ formatDate(save.updatedAt) }}</small>
@@ -323,7 +346,7 @@ onMounted(() => {
             <button
               type="button"
               class="game-menu-new"
-              :disabled="creating || !games.length"
+              :disabled="creating || !startableGames.length"
               @click="newGameOpen = true"
             >
               Start a new game
@@ -402,8 +425,11 @@ onMounted(() => {
               ×
             </button>
           </header>
-          <ul class="game-menu-list">
-            <li v-for="game in games" :key="game.id" class="game-menu-item">
+          <p v-if="!startableGames.length" class="game-menu-empty">
+            Every game already has a save.
+          </p>
+          <ul v-else class="game-menu-list">
+            <li v-for="game in startableGames" :key="game.id" class="game-menu-item">
               <button
                 type="button"
                 class="game-menu-item-main"
@@ -411,6 +437,7 @@ onMounted(() => {
                 @click="startNewGame(game.id)"
               >
                 <strong>{{ game.name }}</strong>
+                <small>{{ game.id }}</small>
               </button>
             </li>
           </ul>
