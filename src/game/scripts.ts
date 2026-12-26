@@ -249,7 +249,11 @@ export class ScriptRunner {
 
   /** Evaluates a standalone expression in the root world runtime. */
   async runExpression(source: string, api: ScriptRuntime): Promise<unknown> {
-    const runtime = { ...(api.forWorld?.(this.gameId) ?? api), breakpointKey: 'expression' }
+    const runtime = {
+      ...(api.forWorld?.(this.gameId) ?? api),
+      breakpointKey: 'expression',
+      manual: true,
+    }
     return interpretExpression(
       source,
       this.withTranslationContext(runtime, `${this.gameId}/game`),

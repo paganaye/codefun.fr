@@ -322,6 +322,8 @@ export class ScriptContextCancelled extends Error {
 export interface ScriptRuntime {
   /** Clé de la source en cours d'exécution, pour les breakpoints. */
   breakpointKey?: string
+  /** Manual console expression: run even while the IDE is open. */
+  manual?: boolean
   message(text: string): Promise<void>
   /** Shows a temporary speech bubble above the current actor. */
   say?(text: string, options?: ScriptBubbleOptions): void
@@ -3450,9 +3452,10 @@ async function invokeUserFunction(
   const targetFunctions = fn.moduleId && runtime.functionsForWorld
     ? runtime.functionsForWorld(fn.moduleId)
     : functions
-  const scopedRuntime = fn.sourceKey
-    ? { ...targetRuntime, breakpointKey: fn.sourceKey }
-    : targetRuntime
+  const scopedRuntime = {
+    ...(fn.sourceKey ? { ...targetRuntime, breakpointKey: fn.sourceKey } : targetRuntime),
+    ...(runtime.manual ? { manual: true } : {}),
+  }
   const values = new Map<string, ScriptRuntimeValue>()
   fn.params.forEach((param, index) => {
     const value = args[index]
@@ -3481,9 +3484,10 @@ async function invokeClosure(
   const targetFunctions = fn.moduleId && runtime.functionsForWorld
     ? runtime.functionsForWorld(fn.moduleId)
     : functions
-  const scopedRuntime = fn.sourceKey
-    ? { ...targetRuntime, breakpointKey: fn.sourceKey }
-    : targetRuntime
+  const scopedRuntime = {
+    ...(fn.sourceKey ? { ...targetRuntime, breakpointKey: fn.sourceKey } : targetRuntime),
+    ...(runtime.manual ? { manual: true } : {}),
+  }
   const values = new Map<string, ScriptRuntimeValue>()
   fn.params.forEach((param, index) => {
     const value = args[index]
@@ -3549,9 +3553,10 @@ export async function interpretFunction(
   const targetFunctions = fn.moduleId && runtime.functionsForWorld
     ? runtime.functionsForWorld(fn.moduleId)
     : functions
-  const scopedRuntime = fn.sourceKey
-    ? { ...targetRuntime, breakpointKey: fn.sourceKey }
-    : targetRuntime
+  const scopedRuntime = {
+    ...(fn.sourceKey ? { ...targetRuntime, breakpointKey: fn.sourceKey } : targetRuntime),
+    ...(runtime.manual ? { manual: true } : {}),
+  }
   const values = new Map<string, ScriptRuntimeValue>()
   fn.params.forEach((param, index) => {
     const value = args[index]

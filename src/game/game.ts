@@ -10,7 +10,7 @@ import type {
   GameEffectAsset,
   GameScriptProgram,
 } from './api'
-import { DEBUG, CAMERA_DIALOG_SMOOTHING, CORPSE_WALK_COST, FLOOR_HEIGHT, GAME_FONT, GAME_FONT_FILE, GAME_FONT_SIZE, GAME_ZOOM_Y, MAX_ENTITY_STAT, PIXEL_ART, PLAYER_ZOOM_DEFAULT, PLAYER_ZOOM_MAX, PLAYER_ZOOM_MIN, resolveViewSize, setViewSize, TILE, VIEW_H, VIEW_W } from '@/AppConsts'
+import { DEBUG, CAMERA_DIALOG_SMOOTHING, CORPSE_WALK_COST, FLOOR_HEIGHT, GAME_FONT, GAME_FONT_FILE, GAME_FONT_SIZE, GAME_ZOOM_Y, MAX_ENTITY_STAT, PIXEL_ART, PLAYER_ZOOM_DEFAULT, PLAYER_ZOOM_MAX, PLAYER_ZOOM_MIN, setViewSize, TILE, VIEW_H, VIEW_W } from '@/AppConsts'
 import { resizeMapData } from './mapResize'
 import type { MapSettingsRequest } from './mapSettings'
 import { Input } from './input'
@@ -49,6 +49,7 @@ import type { TileInfo, GameTileSummary } from './tiles'
 import { createScreen } from './screen'
 import { createFloatingWindow } from './floatingWindow'
 import { attachGameWindow } from './windowEvents'
+import { createCodefunApi } from './codefunApi'
 import {
   drawTileFrame,
   frameAt,
@@ -89,11 +90,8 @@ import { NpcVisual, type NpcMovementPauseOptions, type StepAwayAnchor } from './
 import { createPresenceRuntime } from './presenceRuntime'
 import demoEnvelope from '../../deltastore/store/games/g2/maps/m1.json'
 
-const WHEEL_ZOOM_SENSITIVITY = 0.01
-const WHEEL_ZOOM_MAX_STEP = 0.5
-
 const demoData = demoEnvelope.content
-import { type VarRecord, type VarValue } from './variables'
+import { isVarValue, type VarRecord, type VarValue } from './variables'
 
 /** Stable JSON serialization used to avoid saving identical script payloads. */
 function canonicalJson(value: unknown): string {
@@ -767,11 +765,10 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   }
   let playerFrames = initialPlayerFrames
 
-  const initialView = resolveViewSize(host.clientWidth, host.clientHeight)
-  setViewSize(initialView.width, initialView.height)
+  setViewSize(Math.max(1, host.clientWidth), Math.max(1, host.clientHeight))
 
-  // One logical container sized to the available host. All layers (game,
-  // effects, labels, HUD and dialogs) receive the same CSS zoom.
+  // The stage uses CSS pixels: a tile is TILE pixels times the zoom factors,
+  // so browser zoom multiplies its apparent size.
   const gameViewport = document.createElement('div')
   gameViewport.id = 'game-stage'
   gameViewport.style.cssText = [
@@ -781,6 +778,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     `width:${VIEW_W}px`,
     `height:${VIEW_H}px`,
     'overflow:hidden',
+    'transform:translate(-50%, -50%)',
     'transform-origin:center center',
     'background:#05050a',
     'isolation:isolate',
@@ -940,25 +938,14 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   }
 
   let viewportHost: Element = host
-  const resizeGameViewport = (): void => {
-    const fit = Math.min(
-      Math.max(1, viewportHost.clientWidth) / VIEW_W,
-      Math.max(1, viewportHost.clientHeight) / VIEW_H,
-    )
-    // Uniform scale to fill the current host. The logical view was recomputed
-    // from the host aspect, so the stage fills it without bands.
-    gameViewport.style.transform = `translate(-50%, -50%) scale(${fit})`
-  }
   const updateViewportSize = (): void => {
-    const width = Math.max(1, viewportHost.clientWidth)
-    const height = Math.max(1, viewportHost.clientHeight)
-    const next = resolveViewSize(width, height)
-    if (next.width !== VIEW_W || next.height !== VIEW_H) {
-      setViewSize(next.width, next.height)
-      gameViewport.style.width = `${next.width}px`
-      gameViewport.style.height = `${next.height}px`
+    const width = Math.max(1, Math.round(viewportHost.clientWidth))
+    const height = Math.max(1, Math.round(viewportHost.clientHeight))
+    if (width !== VIEW_W || height !== VIEW_H) {
+      setViewSize(width, height)
+      gameViewport.style.width = `${width}px`
+      gameViewport.style.height = `${height}px`
     }
-    resizeGameViewport()
   }
   let viewportObserver: ResizeObserver | undefined
   const observeViewportHost = (target: Element): void => {
@@ -2468,6 +2455,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   player.setExclusionZone(initialPlayerFrames.frames.footprint)
   const camera = new Camera(map)
   let appliedPlayerZoom = PLAYER_ZOOM_DEFAULT
+  let pinchZoom = 1
   let zoomInitialized = false
   const ZOOM_SMOOTHING = 12
   function clampPlayerZoom(value: unknown): number {
@@ -2490,7 +2478,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     updateSelection()
   }
   function updatePlayerZoom(dt: number): void {
-    const target = clampPlayerZoom(playerVars.zoom)
+    const target = clampPlayerZoom(playerVars.zoom) * pinchZoom
     if (!zoomInitialized) {
       zoomInitialized = true
       appliedPlayerZoom = target
@@ -2510,30 +2498,11 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     appliedPlayerZoom = next
     applyZoomScale(next)
   }
-  function setPlayerZoomTarget(value: number): void {
-    const target = clampPlayerZoom(value)
-    if (target === playerVars.zoom) return
-    playerVars.zoom = target
-    notifyVarChanged('player', 'zoom')
-    persistUserGame()
-  }
   function pinchPlayerZoom(scale: number): void {
     if (!Number.isFinite(scale) || scale <= 0) return
-    setPlayerZoomTarget(clampPlayerZoom(playerVars.zoom) * scale)
-  }
-  function nudgePlayerZoom(delta: number): void {
-    if (!Number.isFinite(delta) || delta === 0) return
-    setPlayerZoomTarget(clampPlayerZoom(playerVars.zoom) + delta)
-  }
-  function wheelPlayerZoom(delta: number): void {
-    if (!Number.isFinite(delta) || delta === 0) return
-
-    noticeAsPlayer(delta.toString())
-    // const step = Math.max(
-    //   -WHEEL_ZOOM_MAX_STEP,
-    //   Math.min(WHEEL_ZOOM_MAX_STEP, delta * WHEEL_ZOOM_SENSITIVITY),
-    // )
-    // nudgePlayerZoom(step)
+    const next = pinchZoom * scale
+    if (!Number.isFinite(next) || next <= 0) return
+    pinchZoom = next
   }
   nameplates = new Nameplates(gameLabelsHost)
   nameplates.setName('local', localPlayerName || t('Traveller', 'common.traveller'))
@@ -3353,7 +3322,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       runtime?: ScriptRuntime,
       depth?: number,
     ): Promise<void> => {
-      await waitWhileIdeOpen()
+      if (!runtime?.manual) await waitWhileIdeOpen()
       await breakpointBeforeStep(statement, runtime, depth ?? 0)
     },
     gameConsts: scriptGameConsts,
@@ -6048,7 +6017,6 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   const pointer = new Pointer({
     canvas: screen.canvas,
     toTile: tileAtClient,
-    onWheelZoom: wheelPlayerZoom,
     onPinchZoom: pinchPlayerZoom,
     onTap(tile): void {
       if (paused || !gameActive || ideOpen) return
@@ -6099,8 +6067,11 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     })
   }
 
+  let removeWindowApi: (() => void) | null = null
   const gameHandle: GameHandle = {
     destroy(): void {
+      removeWindowApi?.()
+      removeWindowApi = null
       flushSave()
       gameData.setInstanceCommitter(null)
       gameData.setInstanceTilesProvider(null)
@@ -6902,40 +6873,197 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     setRoofVariant: (cell: Cell, variant: number): void => mapEditing.setRoofVariant(cell, variant),
   }
 
+  const globalExtras: Record<string, unknown> = {
+    player,
+    map,
+    bag: state,
+    gamevars: gameVars,
+    playervars: playerVars,
+    inventory,
+    snapshot: () => ({
+      map: map.data.id,
+      player: {
+        x: player.cell.x,
+        y: player.cell.y,
+        floor: player.floor,
+        facing: player.facing,
+      },
+      bag: {
+        items: state.items.map((item) => ({ ...item })),
+        gold: state.gold,
+        activeTool: state.activeTool,
+      },
+      gamevars: { ...gameVars },
+      playervars: { ...playerVars },
+    }),
+    playerCell: () => player.cell,
+    walking: () => walk !== null,
+    dialogueOpen: () => dialogue.open,
+    camera: () => ({ x: camera.x, y: camera.y }),
+    selectedTile: () => selectedTile,
+    selectionVisible: () => selectionVisible,
+    surface: (x: number, y: number) => getSurface({ x, y }),
+    paintMode: () => ideOpen,
+    cellAt: (x: number, y: number) => tileAtClient(x, y),
+  }
+
   if (import.meta.env.DEV) {
-    ; (window as Window & { __codefun?: unknown }).__codefun = Object.assign(gameHandle, {
-      player,
-      map,
-      bag: state,
-      gamevars: gameVars,
-      playervars: playerVars,
-      inventory,
-      snapshot: () => ({
-        map: map.data.id,
-        player: {
-          x: player.cell.x,
-          y: player.cell.y,
-          floor: player.floor,
-          facing: player.facing,
+    ; (window as Window & { __codefun?: unknown }).__codefun = Object.assign(gameHandle, globalExtras)
+  }
+
+  const { camera: cameraPosition, inventory: inventoryUi, ...publicExtras } = globalExtras
+  const codefunTarget: Record<string, unknown> = {
+    ...gameHandle,
+    ...api,
+    ...publicExtras,
+    player: scriptPlayer,
+    gamevars: gameVars,
+    playervars: playerVars,
+    user: playerVars,
+    mapObject: map,
+    camera: api.cameraObject(),
+    cameraPosition,
+    inventoryUi,
+    gameConsts: scriptGameConsts,
+    handle: gameHandle,
+    api,
+    teleport: (
+      target: TileRef | number,
+      y?: number | TeleportOptions,
+      options?: TeleportOptions,
+    ): Promise<void> => {
+      if (typeof target === 'object') {
+        return api.teleport(target, (y as TeleportOptions | undefined) ?? {})
+      }
+      const opts = options ?? {}
+      return api.teleport(
+        {
+          x: target,
+          y: Number(y ?? 0),
+          floor: opts.floor ?? api.currentFloor(),
+          ...(opts.map === undefined ? {} : { map: opts.map }),
         },
-        bag: {
-          items: state.items.map((item) => ({ ...item })),
-          gold: state.gold,
-          activeTool: state.activeTool,
-        },
-        gamevars: { ...gameVars },
-        playervars: { ...playerVars },
-      }),
-      playerCell: () => player.cell,
-      walking: () => walk !== null,
-      dialogueOpen: () => dialogue.open,
-      camera: () => ({ x: camera.x, y: camera.y }),
-      selectedTile: () => selectedTile,
-      selectionVisible: () => selectionVisible,
-      surface: (x: number, y: number) => getSurface({ x, y }),
-      paintMode: () => ideOpen,
-      cellAt: (x: number, y: number) => tileAtClient(x, y),
-    })
+        opts,
+      )
+    },
+    setDecor: async (
+      target: TileRef | number,
+      second: number | string,
+      third?: number,
+      fourth?: string,
+    ): Promise<void> => {
+      if (typeof target === 'object') {
+        await api.setTileProperty(target, 'decor', String(second))
+        return
+      }
+      await api.setDecor(target, Number(second), Number(third ?? 0), String(fourth ?? ''))
+    },
+    volume: (kind: 'music' | 'sound', value?: number): number | undefined => {
+      if (value === undefined) return api.getVolume(kind)
+      api.setVolume(kind, value)
+      return undefined
+    },
+    input: api.prompt,
+    hud: api.createHud,
+    dialog: api.createDialog,
+    save: api.saveSlot,
+    load: api.loadSlot,
+    IDE: api.openIde,
+    t: api.translate,
+    raw: (value: unknown): unknown => value,
+    random: (min?: number, max?: number): number =>
+      min !== undefined && max !== undefined
+        ? min + Math.random() * (max - min)
+        : Math.random(),
+    range: (start: number, end?: number, step = 1): number[] => {
+      const from = end === undefined ? 0 : start
+      const to = end === undefined ? start : end
+      const values: number[] = []
+      if (step !== 0) {
+        for (let value = from; step > 0 ? value < to : value > to; value += step) {
+          values.push(value)
+        }
+      }
+      return values
+    },
+    len: (value: unknown): number => {
+      if (typeof value === 'string' || Array.isArray(value)) return value.length
+      if (value && typeof value === 'object') return Object.keys(value).length
+      return 0
+    },
+    min: (...values: unknown[]): number | null => {
+      const list = values.length === 1 && Array.isArray(values[0]) ? values[0] : values
+      return list.length ? Math.min(...list.map(Number)) : null
+    },
+    max: (...values: unknown[]): number | null => {
+      const list = values.length === 1 && Array.isArray(values[0]) ? values[0] : values
+      return list.length ? Math.max(...list.map(Number)) : null
+    },
+    ceil: Math.ceil,
+    floor: Math.floor,
+    round: Math.round,
+  }
+  Object.defineProperty(codefunTarget, 'screen', {
+    enumerable: true,
+    get: () => api.screenPosition(),
+  })
+  Object.defineProperty(codefunTarget, 'map', {
+    enumerable: true,
+    get: () => mapVars,
+  })
+  Object.defineProperty(codefunTarget, 'mapvars', {
+    enumerable: true,
+    get: () => mapVars,
+  })
+  const codefunVariableNames = (): string[] => [...new Set([
+    ...Object.keys(gameVars),
+    ...Object.keys(mapVars),
+    ...Object.keys(playerVars),
+  ])].sort()
+  codefunTarget.help = () => {
+    const functions = Object.keys(codefunTarget)
+      .filter((name) => typeof codefunTarget[name] === 'function')
+      .sort()
+    return { variables: codefunVariableNames(), functions }
+  }
+  const codefun = createCodefunApi({
+    target: codefunTarget,
+    getVariable: (name) => {
+      try {
+        return getVarForWorld(gameId, name)
+      } catch {
+        return undefined
+      }
+    },
+    getVariableNames: codefunVariableNames,
+    hasVariable: (name) => Boolean(findUnqualifiedVar(gameId, name)),
+    setVariable: (name, value) => {
+      if (!findUnqualifiedVar(gameId, name)) {
+        throw new Error(`Unknown variable: ${name}`)
+      }
+      if (!isVarValue(value)) {
+        throw new Error(`Invalid value for ${name}: use a string, number, boolean, null, array or plain object.`)
+      }
+      void setVarForWorld(gameId, name, value as ScriptValue | TileRef).catch((error: unknown) => {
+        console.warn(`[codefun] ${name}:`, error)
+      })
+    },
+  })
+  const windowGlobals = window as Window & {
+    game?: unknown
+    codefun?: unknown
+    player?: unknown
+    bag?: unknown
+  }
+  windowGlobals.game = codefun
+  windowGlobals.codefun = codefun
+  windowGlobals.player = scriptPlayer
+  windowGlobals.bag = state
+  removeWindowApi = () => {
+    if (windowGlobals.game === codefun) delete windowGlobals.game
+    if (windowGlobals.codefun === codefun) delete windowGlobals.codefun
+    if (windowGlobals.player === scriptPlayer) delete windowGlobals.player
+    if (windowGlobals.bag === state) delete windowGlobals.bag
   }
 
   return gameHandle

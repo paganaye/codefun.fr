@@ -1,15 +1,11 @@
 import type { Cell } from './path'
 
 const MOVE_TOLERANCE = 10
-const WHEEL_LINE_PIXELS = 16
-const WHEEL_PAGE_PIXELS = 800
 
 export interface PointerOptions {
   canvas: HTMLCanvasElement
   toTile(clientX: number, clientY: number): Cell
   onTap(tile: Cell): void
-  /** Normalized vertical wheel/trackpad delta in pixels; positive zooms in. */
-  onWheelZoom?(delta: number): void
   /** Distance ratio between two frames of a two-finger pinch. */
   onPinchZoom?(scale: number): void
 }
@@ -131,19 +127,6 @@ export class Pointer {
     }
   }
 
-  private readonly onWheel = (event: WheelEvent): void => {
-    if (!this.options.onWheelZoom || event.deltaY === 0) return
-    event.preventDefault()
-    const unit = event.deltaMode === 1
-      ? WHEEL_LINE_PIXELS
-      : event.deltaMode === 2
-        ? WHEEL_PAGE_PIXELS
-        : 1
-    // Trackpad pinch arrives as ctrl+wheel and uses the opposite zoom sign.
-    const delta = event.ctrlKey ? event.deltaY : -event.deltaY
-    this.options.onWheelZoom(delta * unit)
-  }
-
   private readonly onContextMenu = (event: MouseEvent): void => {
     event.preventDefault()
   }
@@ -154,7 +137,6 @@ export class Pointer {
     options.canvas.addEventListener('pointerup', this.onPointerUp)
     options.canvas.addEventListener('pointercancel', this.onPointerCancel)
     options.canvas.addEventListener('contextmenu', this.onContextMenu)
-    options.canvas.addEventListener('wheel', this.onWheel, { passive: false })
   }
 
   destroy(): void {
@@ -163,6 +145,5 @@ export class Pointer {
     this.options.canvas.removeEventListener('pointerup', this.onPointerUp)
     this.options.canvas.removeEventListener('pointercancel', this.onPointerCancel)
     this.options.canvas.removeEventListener('contextmenu', this.onContextMenu)
-    this.options.canvas.removeEventListener('wheel', this.onWheel)
   }
 }

@@ -1,12 +1,12 @@
 {
-  "revision": 999,
+  "revision": 1240,
   "content": {
     "format": "codefun-user@1",
     "uid": "1",
     "name": "Dev local",
     "role": "god",
     "createdAt": "2026-12-08T11:22:41.237Z",
-    "lastSeenAt": "2026-12-25T14:43:30.432Z",
+    "lastSeenAt": "2026-12-26T09:41:14.289Z",
     "appearance": {
       "set": "pipoya",
       "layers": {
@@ -19,7 +19,7 @@
       }
     },
     "settings": {
-      "musicVolume": 0.33,
+      "musicVolume": 0.08,
       "soundVolume": 0.6,
       "darkenTileEdges": true
     },

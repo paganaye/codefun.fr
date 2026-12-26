@@ -1,8 +1,6 @@
 import {
   CAMERA_FOLLOW_SMOOTHING,
   PLAYER_ZOOM_DEFAULT,
-  PLAYER_ZOOM_MAX,
-  PLAYER_ZOOM_MIN,
   VIEW_H,
   VIEW_W,
 } from '@/AppConsts'
@@ -52,9 +50,7 @@ export class Camera {
   }
 
   setZoom(zoom: number): void {
-    const next = Number.isFinite(zoom)
-      ? Math.max(PLAYER_ZOOM_MIN, Math.min(PLAYER_ZOOM_MAX, zoom))
-      : PLAYER_ZOOM_DEFAULT
+    const next = Number.isFinite(zoom) && zoom > 0 ? zoom : PLAYER_ZOOM_DEFAULT
     if (next === this.zoom) return
     const centerX = this.x + this.viewW / 2
     const centerY = this.y + this.viewH / 2
