@@ -93,3 +93,11 @@
 - Licence indiquée sur OpenGameArt : **GPL 3.0 et GPL 2.0**. Les sons sont basés sur des
   sons de pdsounds.org. La démo est open source : cette licence est acceptée pour ses assets.
   Conserver l'attribution et la source.
+
+## Signal - ordonnancement MIDI
+
+- Auteur : ryohey - https://github.com/ryohey/signal
+- Licence : **MIT**.
+- Le player MIDI local (`src/game/midiPlayer.ts`) s'inspire de la logique
+  d'ordonnancement de signal (look-ahead, boucle, seek). Aucun code de signal n'est
+  vendu ni copié dans le dépôt.

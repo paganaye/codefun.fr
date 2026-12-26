@@ -1,17 +1,16 @@
-import { Player } from '@signal-app/player'
-import type {
-  IEventSource,
-  PlayerEvent,
-  SendableEvent,
-  SynthOutput,
-} from '@signal-app/player'
 import type { MIDIController } from 'spessasynth_core'
 import { WorkletSynthesizer } from 'spessasynth_lib'
 import processorUrl from 'spessasynth_lib/dist/spessasynth_processor.min.js?url'
 import type { GameAudioAsset } from './api'
+import { MidiPlayer } from './midiPlayer'
+import type {
+  MidiOutput,
+  MidiPlayerSource,
+  MidiSendableEvent,
+} from './midiPlayer'
 import { parseMidiSequence, type MidiEvent, type MidiSequence } from '../../shared/midi.ts'
 
-/** SoundFont used by signal's web player, loaded from the same pinned CDN copy. */
+/** SoundFont used for web MIDI playback, loaded from a pinned CDN copy. */
 const SOUNDFONT_URL =
   'https://cdn.jsdelivr.net/gh/ryohey/signal@4569a31/public/A320U.sf2'
 
@@ -82,14 +81,14 @@ function tempoAtTick(sequence: MidiSequence, targetTick: number): number {
   return 60000000 / usPerBeat
 }
 
-function withoutTick(event: PlayerEvent): Omit<PlayerEvent, 'tick'> {
+function withoutTick(event: MidiEvent): Omit<MidiEvent, 'tick'> {
   const { tick, ...rest } = event
   void tick
-  return rest as Omit<PlayerEvent, 'tick'>
+  return rest as Omit<MidiEvent, 'tick'>
 }
 
-/** Event source consumed by signal's Player, backed by our parsed sequence. */
-class MidiEventSource implements IEventSource {
+/** Event source consumed by the MIDI player, backed by our parsed sequence. */
+class MidiEventSource implements MidiPlayerSource {
   sequence: MidiSequence | null = null
   private cachedSequence: MidiSequence | null = null
   private cachedTempo: SetTempoEvent[] = []
@@ -102,16 +101,16 @@ class MidiEventSource implements IEventSource {
     return this.sequence?.endOfSong ?? 0
   }
 
-  getEvents(startTick: number, endTick: number): PlayerEvent[] {
+  getEvents(startTick: number, endTick: number): MidiEvent[] {
     const sequence = this.sequence
     if (!sequence) return []
     return sequence.events.filter((event) => event.tick >= startTick && event.tick < endTick)
   }
 
-  getCurrentStateEvents(tick: number): Omit<PlayerEvent, 'tick'>[] {
+  getCurrentStateEvents(tick: number): Omit<MidiEvent, 'tick'>[] {
     const sequence = this.sequence
     if (!sequence) return []
-    const latest = new Map<string, PlayerEvent>()
+    const latest = new Map<string, MidiEvent>()
     const tempo = this.tempoAt(tick)
     if (tempo) latest.set('tempo', tempo)
     for (const event of sequence.events) {
@@ -145,7 +144,7 @@ class MidiEventSource implements IEventSource {
 }
 
 /** Realtime SoundFont output with its own master gain for game and user volumes. */
-class MidiSynth implements SynthOutput {
+class MidiSynth implements MidiOutput {
   private readonly context = new AudioContext()
   private synth: WorkletSynthesizer | null = null
   private gainNode: GainNode | null = null
@@ -203,7 +202,7 @@ class MidiSynth implements SynthOutput {
   }
 
   sendEvent(
-    event: SendableEvent,
+    event: MidiSendableEvent,
     delayTime: number = 0,
     _timestampNow: number = performance.now(),
     _trackId?: number,
@@ -274,13 +273,13 @@ export interface MidiStartOptions {
 }
 
 /**
- * Plays one MIDI music asset at a time through signal's Player and a
+ * Plays one MIDI music asset at a time through the local MIDI player and a
  * SoundFont synthesizer. All MIDI assets share one AudioContext and synth.
  */
 export class MidiMusicPlayback {
   private readonly source = new MidiEventSource()
   private synth: MidiSynth | null = null
-  private player: Player | null = null
+  private player: MidiPlayer | null = null
   private pending: PendingStart | null = null
   private currentId = ''
   private sequence: MidiSequence | null = null
@@ -393,8 +392,8 @@ export class MidiMusicPlayback {
     this.synth = null
   }
 
-  private createPlayer(synth: MidiSynth): Player {
-    const player = new Player(synth, this.source)
+  private createPlayer(synth: MidiSynth): MidiPlayer {
+    const player = new MidiPlayer(synth, this.source)
     player.onIsPlayingChanged.subscribe(() => {
       if (this.player === player && !player.isPlaying) {
         this.pending = null

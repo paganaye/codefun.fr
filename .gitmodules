@@ -1,3 +1,0 @@
-[submodule "vendor/signal"]
-	path = vendor/signal
-	url = https://github.com/ryohey/signal.git
