@@ -941,6 +941,16 @@ export interface SaveListItem {
   updatedAt: string
 }
 
+export interface HealthInfo {
+  ok: boolean
+  games?: number
+  startedAt?: string
+}
+
+export async function loadHealth(): Promise<HealthInfo | null> {
+  return fetchJson<HealthInfo>('/api/health', { cache: 'no-store' })
+}
+
 export async function loadSaves(): Promise<SaveListItem[]> {
   const body = await fetchJson<{ saves?: SaveListItem[] }>('/api/saves', {
     headers: authHeaders(),

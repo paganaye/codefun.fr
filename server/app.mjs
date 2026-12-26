@@ -463,7 +463,11 @@ async function handleApi(
   if (pathname === '/api/health') {
     if (req.method !== 'GET') return methodNotAllowed(res, 'GET')
     const games = await store.list()
-    return sendJson(res, 200, { ok: true, games: games.length })
+    return sendJson(res, 200, {
+      ok: true,
+      games: games.length,
+      startedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(),
+    })
   }
 
   // Bibliothèque de personnages : jeu courant puis ses librairies.

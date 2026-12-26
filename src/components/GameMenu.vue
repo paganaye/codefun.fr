@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { currentRoute, navigate } from '@/routing'
-import type { SaveListItem, GameMeta } from '@/game/api'
+import { loadHealth, type SaveListItem, type GameMeta } from '@/game/api'
 import { GameData } from '@/game/gameData'
 import { bootDone, bootProgress, traceBootPhase } from '@/boot'
 import { appEnvironmentName, setAppTitle } from '@/pageTitle'
@@ -27,6 +27,7 @@ const screen = computed<GameMenuScreen>(() => {
   return 'home'
 })
 const environmentName = appEnvironmentName()
+const serverStartedAt = ref('')
 
 function openScreen(target: 'play' | 'code'): void {
   navigate({ kind: 'menu', screen: target })
@@ -156,14 +157,18 @@ async function refresh(): Promise<void> {
   error.value = ''
   notice.value = ''
   bootProgress(62, 'Loading saves…')
-  const [loadedSaves, loadedGames, loadedMyGames] = await Promise.all([
+  const [loadedSaves, loadedGames, loadedMyGames, health] = await Promise.all([
     traceBootPhase('Loading saves', GameData.loadSavesList()),
     traceBootPhase('Loading games', GameData.loadGamesList()),
     traceBootPhase('Loading owned games', GameData.loadGamesList(true)),
+    loadHealth().catch(() => null),
   ])
   saves.value = loadedSaves
   games.value = loadedGames
   myGames.value = loadedMyGames
+  if (health?.startedAt) {
+    serverStartedAt.value = new Date(health.startedAt).toLocaleString()
+  }
   loading.value = false
   bootDone()
 }
@@ -271,6 +276,9 @@ onMounted(() => {
         <header class="game-menu-home">
           <h1>Welcome</h1>
           <p class="game-menu-env">{{ environmentName }}</p>
+          <p v-if="serverStartedAt" class="game-menu-server">
+            Server started {{ serverStartedAt }}
+          </p>
         </header>
         <div class="game-menu-actions">
           <button type="button" class="game-menu-action" @click="openScreen('play')">Play</button>
@@ -497,6 +505,13 @@ onMounted(() => {
   font-size: calc(12px * var(--editor-text-scale, 1));
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+.game-menu-server {
+  margin: 4px 0 0;
+  color: var(--ed-text-muted);
+  font-size: calc(10px * var(--editor-text-scale, 1));
+  opacity: 0.7;
 }
 
 .game-menu-actions {
