@@ -674,7 +674,7 @@ export class GameStore {
       game: id,
       id: 'm1',
       version: 1,
-      name,
+      name: `${name} initial map`,
       size,
       spawn: { x: Math.floor(size.x / 2), y: Math.floor(size.y / 2), floor: 0 },
       cells: {},
@@ -1596,7 +1596,6 @@ export class GameStore {
     )
     const updated = {
       ...game,
-      name: mapId === game.defaultMap ? map.name : game.name,
       maps,
       updatedAt: new Date().toISOString(),
       version: (Number.isInteger(game.version) ? game.version : 0) + 1,
