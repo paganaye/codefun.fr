@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
-import type { SaveListItem, GameMeta, GameVersion } from '@/game/api'
+import { computed, onMounted, ref } from 'vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import { currentRoute, navigate } from '@/routing'
+import type { SaveListItem, GameMeta } from '@/game/api'
 import { GameData } from '@/game/gameData'
 import { bootDone, bootProgress, traceBootPhase } from '@/boot'
 import { appEnvironmentName, setAppTitle } from '@/pageTitle'
 
-const DEFAULT_GAME_ID = 'g2'
 const loading = ref(true)
 const creating = ref(false)
 const openingIde = ref(false)
@@ -18,19 +19,103 @@ const error = ref('')
 const notice = ref('')
 const saves = ref<SaveListItem[]>([])
 const games = ref<GameMeta[]>([])
-const gameId = ref(DEFAULT_GAME_ID)
-const versions = ref<GameVersion[]>([])
-const selectedVersion = ref<number | null>(null)
-const loadingVersions = ref(false)
-const joinUrl = ref('')
-type GameMenuTab = 'code' | 'play'
-const activeTab = ref<GameMenuTab>('play')
+type GameMenuScreen = 'home' | 'play' | 'code'
+const screen = computed<GameMenuScreen>(() => {
+  const route = currentRoute.value
+  if (route.kind === 'menu' && route.screen !== 'welcome') return route.screen
+  return 'home'
+})
 const environmentName = appEnvironmentName()
-const welcomeTitle = computed(() => `Welcome to ${environmentName}`)
+
+function openScreen(target: 'play' | 'code'): void {
+  navigate({ kind: 'menu', screen: target })
+}
+
+function goHome(): void {
+  navigate({ kind: 'menu', screen: 'welcome' })
+}
 
 const sortedSaves = computed(() =>
   [...saves.value].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))),
 )
+
+function gameName(id: string): string {
+  return games.value.find((game) => game.id === id)?.name ?? id
+}
+
+const newGameOpen = ref(false)
+
+type DeleteTarget =
+  | { kind: 'save'; id: string; name: string; date: string }
+  | { kind: 'game'; id: string; name: string }
+
+const deleteTarget = ref<DeleteTarget | null>(null)
+const deleting = ref(false)
+
+function formatDate(value: string): string {
+  return new Date(value).toLocaleString()
+}
+
+const deleteMessage = computed(() => {
+  const target = deleteTarget.value
+  if (!target) return ''
+  if (target.kind === 'save') {
+    return `Delete the save of "${target.name}" from ${target.date}?`
+  }
+  return `Delete the game "${target.name}"? Its saves and published versions will also be deleted.`
+})
+
+function askDeleteSave(save: SaveListItem): void {
+  deleteTarget.value = {
+    kind: 'save',
+    id: save.id,
+    name: gameName(save.game),
+    date: formatDate(save.updatedAt),
+  }
+}
+
+function askDeleteGame(game: GameMeta): void {
+  deleteTarget.value = { kind: 'game', id: game.id, name: game.name }
+}
+
+function cancelDelete(): void {
+  if (deleting.value) return
+  deleteTarget.value = null
+}
+
+async function confirmDelete(): Promise<void> {
+  const target = deleteTarget.value
+  if (!target || deleting.value) return
+  deleting.value = true
+  error.value = ''
+  const deleted = target.kind === 'save'
+    ? await GameData.deleteSaveFor(target.id)
+    : await GameData.deleteGameFor(target.id)
+  deleting.value = false
+  deleteTarget.value = null
+  if (!deleted) {
+    error.value = target.kind === 'save'
+      ? 'Could not delete the save.'
+      : 'Could not delete the game.'
+    return
+  }
+  await refresh()
+  notice.value = target.kind === 'save' ? 'Save deleted.' : 'Game deleted.'
+}
+
+async function startNewGame(targetGame: string): Promise<void> {
+  if (creating.value) return
+  creating.value = true
+  error.value = ''
+  const save = await GameData.createSaveFor(targetGame)
+  creating.value = false
+  if (!save) {
+    error.value = 'Could not create the save.'
+    return
+  }
+  newGameOpen.value = false
+  openSave(save.id)
+}
 
 function savePath(id: string): string {
   const match = /^([A-Za-z_][A-Za-z0-9_]*)_p(\d+)_g(\d+)$/.exec(id)
@@ -38,35 +123,9 @@ function savePath(id: string): string {
   return `/g${match[1].slice(1)}/p${match[2]}/s${match[3]}`
 }
 
-function saveUrl(id: string, version = selectedVersion.value): string {
-  const base = savePath(id)
-  return version && version > 0 ? `${base}?version=${version}` : base
+function saveUrl(id: string): string {
+  return savePath(id)
 }
-
-async function refreshVersions(): Promise<void> {
-  const target = gameId.value
-  if (!target) {
-    versions.value = []
-    selectedVersion.value = null
-    return
-  }
-  loadingVersions.value = true
-  const loaded = await GameData.loadGameVersionsFor(target)
-  if (gameId.value !== target) return
-  versions.value = loaded
-  if (
-    selectedVersion.value !== null &&
-    !loaded.some((entry) => entry.version === selectedVersion.value)
-  ) {
-    selectedVersion.value = null
-  }
-  loadingVersions.value = false
-}
-
-watch(gameId, () => {
-  selectedVersion.value = null
-  void refreshVersions()
-})
 
 function openSave(id: string): void {
   window.location.href = saveUrl(id)
@@ -83,16 +142,11 @@ async function refresh(): Promise<void> {
   ])
   saves.value = loadedSaves
   games.value = loadedGames
-  if (loadedGames.length && !loadedGames.some((game) => game.id === gameId.value)) {
-    gameId.value = loadedGames.find((game) => game.id === DEFAULT_GAME_ID)?.id ?? loadedGames[0]!.id
-  }
   loading.value = false
-  void refreshVersions()
   bootDone()
 }
 
-async function openIde(): Promise<void> {
-  const targetGame = gameId.value
+async function openIde(targetGame: string): Promise<void> {
   if (!targetGame || openingIde.value) return
   openingIde.value = true
   error.value = ''
@@ -115,18 +169,6 @@ async function openIde(): Promise<void> {
   } finally {
     openingIde.value = false
   }
-}
-
-async function create(): Promise<void> {
-  creating.value = true
-  error.value = ''
-  const save = await GameData.createSaveFor(gameId.value)
-  creating.value = false
-  if (!save) {
-    error.value = 'Could not create the save.'
-    return
-  }
-  openSave(save.id)
 }
 
 function openCreateGame(): void {
@@ -157,21 +199,9 @@ async function submitCreateGame(): Promise<void> {
     }
     createGameOpen.value = false
     await refresh()
-    gameId.value = created.id
     notice.value = `Game "${created.name}" created.`
   } finally {
     creatingGame.value = false
-  }
-}
-
-function join(): void {
-  const value = joinUrl.value.trim()
-  if (!value) return
-  try {
-    const url = new URL(value, window.location.origin)
-    window.location.href = url.pathname
-  } catch {
-    error.value = 'Invalid URL.'
   }
 }
 
@@ -215,143 +245,90 @@ onMounted(() => {
 <template>
   <main class="game-menu">
     <div class="game-menu-shell">
-      <header class="game-menu-hero">
-        <div class="game-menu-hero-copy">
-          <p class="game-menu-eyebrow">Code / Play / Create</p>
-          <h1>{{ welcomeTitle }}</h1>
-          <p class="game-menu-intro">
-            Pick a game below, then open it in the IDE or jump straight into a save.
-          </p>
+      <template v-if="screen === 'home'">
+        <header class="game-menu-home">
+          <h1>Welcome</h1>
+          <p class="game-menu-env">{{ environmentName }}</p>
+        </header>
+        <div class="game-menu-actions">
+          <button type="button" class="game-menu-action" @click="openScreen('play')">Play</button>
+          <button type="button" class="game-menu-action" @click="openScreen('code')">Code</button>
         </div>
-        <button type="button" class="game-menu-refresh" :disabled="loading" @click="refresh">
-          {{ loading ? 'Loading…' : 'Refresh' }}
-        </button>
-      </header>
+      </template>
 
-      <section class="game-menu-card">
+      <section v-else class="game-menu-card">
+        <header class="game-menu-panel-header">
+          <button type="button" class="game-menu-back" @click="goHome()">Back</button>
+          <h2>{{ screen === 'play' ? 'Play' : 'Code' }}</h2>
+        </header>
+
         <p v-if="error" class="game-menu-error" role="alert">{{ error }}</p>
         <p v-else-if="notice" class="game-menu-notice">{{ notice }}</p>
 
-        <div class="game-menu-game">
-          <label for="game-select">Game</label>
-          <select id="game-select" v-model="gameId" :disabled="creating || openingIde || !games.length">
-            <option v-for="game in games" :key="game.id" :value="game.id">
-              {{ game.name }} ({{ game.id }})
-            </option>
-          </select>
-        </div>
-
-        <div class="game-menu-tabs" role="tablist" aria-label="Game tools">
-          <button
-            id="game-menu-tab-code"
-            type="button"
-            class="game-menu-tab"
-            role="tab"
-            :aria-selected="activeTab === 'code'"
-            aria-controls="game-menu-panel-code"
-            @click="activeTab = 'code'"
-          >
-            Code
-          </button>
-          <button
-            id="game-menu-tab-play"
-            type="button"
-            class="game-menu-tab"
-            role="tab"
-            :aria-selected="activeTab === 'play'"
-            aria-controls="game-menu-panel-play"
-            @click="activeTab = 'play'"
-          >
-            Play
-          </button>
-        </div>
-
-        <section
-          v-if="activeTab === 'code'"
-          id="game-menu-panel-code"
-          class="game-menu-tab-panel"
-          role="tabpanel"
-          aria-labelledby="game-menu-tab-code"
-        >
-          <div class="game-menu-panel-heading">
-            <h2>Code</h2>
-            <p>Open the selected game in the editor, or create a new game from a library.</p>
-          </div>
-          <div class="game-menu-create-row">
-            <button
-              type="button"
-              class="game-menu-ide game-menu-primary"
-              :disabled="creating || openingIde || !games.length"
-              title="Open the latest save in the IDE"
-              @click="openIde"
-            >
-              {{ openingIde ? 'Opening…' : 'Open IDE' }}
-            </button>
-            <button
-              type="button"
-              class="game-menu-create-game"
-              :disabled="creatingGame || loading"
-              @click="openCreateGame"
-            >
-              + Create game
-            </button>
-          </div>
-        </section>
-
-        <section
-          v-else
-          id="game-menu-panel-play"
-          class="game-menu-tab-panel"
-          role="tabpanel"
-          aria-labelledby="game-menu-tab-play"
-        >
-          <div class="game-menu-panel-heading">
-            <h2>Play</h2>
-            <p>Pick a version, start a new save, or continue an existing one.</p>
-          </div>
-
-          <div class="game-menu-game">
-            <label for="game-version">Game version</label>
-            <select
-              id="game-version"
-              v-model="selectedVersion"
-              :disabled="loading || creating || loadingVersions || !games.length"
-            >
-              <option :value="null">Development</option>
-              <option v-for="version in versions" :key="version.version" :value="version.version">
-                Version {{ version.version }}
-              </option>
-            </select>
-          </div>
-
-          <div class="game-menu-create-row">
-            <button type="button" class="game-menu-create" :disabled="creating || !games.length" @click="create">
-              {{ creating ? 'Creating…' : '+ New save' }}
-            </button>
-          </div>
-
-          <h2>Saves</h2>
+        <section v-if="screen === 'code'" class="game-menu-tab-panel">
           <p v-if="loading" class="game-menu-empty">Loading…</p>
-          <p v-else-if="!sortedSaves.length" class="game-menu-empty">
-            No saves yet.
-          </p>
           <ul v-else class="game-menu-list">
-            <li v-for="save in sortedSaves" :key="save.id">
-              <button type="button" @click="openSave(save.id)">
-                <strong>{{ save.id }}</strong>
-                <span>{{ save.players.length }} {{ save.players.length === 1 ? 'player' : 'players' }}</span>
-                <small>{{ new Date(save.updatedAt).toLocaleString() }}</small>
+            <li v-for="game in games" :key="game.id" class="game-menu-item">
+              <button
+                type="button"
+                class="game-menu-item-main"
+                :disabled="openingIde || creating"
+                @click="openIde(game.id)"
+              >
+                <strong>{{ game.name }}</strong>
+              </button>
+              <button
+                type="button"
+                class="game-menu-item-delete"
+                :aria-label="`Delete game ${game.name}`"
+                :disabled="deleting"
+                @click="askDeleteGame(game)"
+              >
+                ×
               </button>
             </li>
           </ul>
+          <button
+            type="button"
+            class="game-menu-new"
+            :disabled="creatingGame || loading"
+            @click="openCreateGame"
+          >
+            Create game
+          </button>
+        </section>
 
-          <form class="game-menu-join" @submit.prevent="join">
-            <label for="join-url">Join by URL</label>
-            <div>
-              <input id="join-url" v-model="joinUrl" type="text" placeholder="/g1/p1/s1" />
-              <button type="submit">Join</button>
-            </div>
-          </form>
+        <section v-else class="game-menu-tab-panel">
+          <h2>Started games</h2>
+          <p v-if="loading" class="game-menu-empty">Loading…</p>
+          <p v-else-if="!sortedSaves.length" class="game-menu-empty">No games started yet.</p>
+          <ul v-else class="game-menu-list">
+            <li v-for="save in sortedSaves" :key="save.id" class="game-menu-item">
+              <button type="button" class="game-menu-item-main" @click="openSave(save.id)">
+                <strong>{{ gameName(save.game) }}</strong>
+                <small>{{ formatDate(save.updatedAt) }}</small>
+              </button>
+              <button
+                type="button"
+                class="game-menu-item-delete"
+                :aria-label="`Delete save of ${gameName(save.game)}`"
+                :disabled="deleting"
+                @click="askDeleteSave(save)"
+              >
+                ×
+              </button>
+            </li>
+          </ul>
+          <div class="game-menu-create-row">
+            <button
+              type="button"
+              class="game-menu-new"
+              :disabled="creating || !games.length"
+              @click="newGameOpen = true"
+            >
+              Start a new game
+            </button>
+          </div>
         </section>
       </section>
     </div>
@@ -403,15 +380,59 @@ onMounted(() => {
           </div>
         </form>
       </div>
+      <div
+        v-if="newGameOpen"
+        class="game-create-backdrop"
+        @click.self="newGameOpen = false"
+      >
+        <div
+          class="game-create-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Start a new game"
+        >
+          <header>
+            <h2>Start a new game</h2>
+            <button
+              type="button"
+              class="game-create-close"
+              aria-label="Close"
+              @click="newGameOpen = false"
+            >
+              ×
+            </button>
+          </header>
+          <ul class="game-menu-list">
+            <li v-for="game in games" :key="game.id" class="game-menu-item">
+              <button
+                type="button"
+                class="game-menu-item-main"
+                :disabled="creating"
+                @click="startNewGame(game.id)"
+              >
+                <strong>{{ game.name }}</strong>
+              </button>
+            </li>
+          </ul>
+        </div>
+      </div>
+      <ConfirmDialog
+        :open="deleteTarget !== null"
+        :title="deleteTarget?.kind === 'game' ? 'Delete game?' : 'Delete save?'"
+        :message="deleteMessage"
+        confirm-label="Delete"
+        danger
+        @confirm="confirmDelete"
+        @cancel="cancelDelete"
+      />
     </Teleport>
   </main>
 </template>
 
 <style scoped>
 .game-menu {
-  display: grid;
-  min-height: 100vh;
-  place-items: center;
+  height: 100%;
+  overflow-y: auto;
   padding: 36px 20px;
   background:
     radial-gradient(circle at 50% 0%, var(--ed-menu-glow) 0%, transparent 55%),
@@ -424,45 +445,55 @@ onMounted(() => {
 .game-menu-shell {
   display: flex;
   width: min(720px, 100%);
+  min-height: 100%;
+  margin: auto;
   flex-direction: column;
+  justify-content: center;
   gap: 18px;
 }
 
-.game-menu-hero {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 4px 4px 0;
+.game-menu-home {
+  text-align: center;
 }
 
-.game-menu-hero-copy {
-  min-width: 0;
-}
-
-.game-menu-eyebrow {
-  margin: 0 0 8px;
-  color: var(--ed-accent);
-  font-size: calc(11px * var(--editor-text-scale, 1));
-  font-weight: 700;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-}
-
-.game-menu-hero h1 {
+.game-menu-home h1 {
   margin: 0;
   color: var(--ed-text);
-  font-size: clamp(32px, 6vw, 46px);
+  font-size: clamp(40px, 9vw, 72px);
   letter-spacing: -0.03em;
   line-height: 1.04;
 }
 
-.game-menu-intro {
-  max-width: 52ch;
-  margin: 10px 0 0;
+.game-menu-env {
+  margin: 8px 0 0;
   color: var(--ed-text-muted);
-  font-size: calc(14px * var(--editor-text-scale, 1));
-  line-height: 1.5;
+  font-size: calc(12px * var(--editor-text-scale, 1));
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.game-menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(320px, 100%);
+  margin: 12px auto 0;
+}
+
+.game-menu-action {
+  min-height: 64px;
+  border: 2px solid var(--ed-border-accent);
+  border-radius: 12px;
+  background: var(--ed-surface-1);
+  color: var(--ed-accent);
+  font-size: calc(22px * var(--editor-text-scale, 1));
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+.game-menu-action:hover {
+  background: var(--ed-button-bg);
 }
 
 .game-menu-card {
@@ -497,57 +528,28 @@ select {
   font: inherit;
 }
 
-.game-menu-game {
+.game-menu-panel-header {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
-.game-menu-game label {
-  color: var(--ed-text-muted);
-  font-size: calc(12px * var(--editor-text-scale, 1));
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.game-menu-panel-header h2 {
+  margin: 0;
+  color: var(--ed-text);
+  font-size: calc(18px * var(--editor-text-scale, 1));
+  letter-spacing: 0;
+  text-transform: none;
 }
 
-.game-menu-game select {
-  flex: 1;
-  min-height: 38px;
-  padding: 0 10px;
+.game-menu-back {
+  min-height: 32px;
+  padding: 0 12px;
   border: 1px solid var(--ed-border-accent);
   border-radius: 5px;
   background: var(--ed-surface-3);
   color: var(--ed-text);
-}
-
-.game-menu-tabs {
-  display: flex;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--ed-border);
-  border-radius: 10px;
-  background: var(--ed-bg-deep);
-}
-
-.game-menu-tab {
-  min-height: 36px;
-  flex: 1;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--ed-text-muted);
-  font-weight: 700;
   cursor: pointer;
-}
-
-.game-menu-tab:hover {
-  color: var(--ed-text);
-}
-
-.game-menu-tab[aria-selected='true'] {
-  background: var(--ed-button-bg);
-  color: var(--ed-accent);
-  box-shadow: inset 0 0 0 1px var(--ed-border-accent);
 }
 
 .game-menu-tab-panel {
@@ -556,70 +558,25 @@ select {
   gap: 14px;
 }
 
-.game-menu-panel-heading {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.game-menu-panel-heading h2 {
-  margin: 0;
-  color: var(--ed-text);
-  font-size: calc(16px * var(--editor-text-scale, 1));
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.game-menu-panel-heading p {
-  margin: 0;
-  font-size: calc(12px * var(--editor-text-scale, 1));
-  line-height: 1.45;
-}
-
-.game-menu-refresh,
-.game-menu-create,
-.game-menu-join button {
-  min-height: 38px;
-  padding: 0 14px;
-  border: 1px solid var(--ed-border-accent);
-  border-radius: 5px;
-  background: var(--ed-button-bg);
-  color: var(--ed-accent);
-  cursor: pointer;
-}
-
 .game-menu-create-row {
   display: flex;
   gap: 8px;
 }
 
-.game-menu-create {
-  flex: 1;
-  font-weight: 700;
-}
-
-.game-menu-create-game,
-.game-menu-ide {
-  min-height: 38px;
-  padding: 0 14px;
-  border: 1px solid var(--ed-border-accent);
-  border-radius: 5px;
+.game-menu-new {
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 12px;
+  border: 1px solid var(--ed-border);
+  border-radius: 6px;
   background: var(--ed-surface-3);
-  color: var(--ed-text);
+  color: var(--ed-accent);
+  font-weight: 700;
   cursor: pointer;
 }
 
-.game-menu-create-game:hover,
-.game-menu-ide:hover {
+.game-menu-new:hover {
   border-color: var(--ed-accent);
-  color: var(--ed-accent);
-}
-
-.game-menu-primary {
-  flex: 1;
-  border-color: var(--ed-accent);
-  color: var(--ed-accent);
-  font-weight: 700;
 }
 
 .game-menu-notice {
@@ -737,12 +694,17 @@ button:disabled {
   list-style: none;
 }
 
-.game-menu-list button {
+.game-menu-item {
+  position: relative;
+}
+
+.game-menu-item-main {
   display: grid;
   width: 100%;
+  min-height: 56px;
   grid-template-columns: 1fr auto;
   gap: 2px 12px;
-  padding: 10px 12px;
+  padding: 10px 46px 10px 12px;
   border: 1px solid var(--ed-border);
   border-radius: 6px;
   background: var(--ed-surface-3);
@@ -751,8 +713,31 @@ button:disabled {
   cursor: pointer;
 }
 
-.game-menu-list button:hover {
+.game-menu-item-main:hover {
   border-color: var(--ed-accent);
+}
+
+.game-menu-item-delete {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ed-text-muted);
+  font-size: calc(18px * var(--editor-text-scale, 1));
+  line-height: 1;
+  cursor: pointer;
+}
+
+.game-menu-item-delete:hover {
+  background: #2a1014;
+  color: var(--ed-danger);
 }
 
 .game-menu-list strong {
@@ -782,38 +767,4 @@ button:disabled {
   color: var(--ed-danger);
 }
 
-.game-menu-join {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  margin-top: 8px;
-  color: var(--ed-text-muted);
-  font-size: calc(11px * var(--editor-text-scale, 1));
-}
-
-.game-menu-join > div {
-  display: flex;
-  gap: 6px;
-}
-
-.game-menu-join input {
-  min-width: 0;
-  min-height: 38px;
-  flex: 1;
-  padding: 0 10px;
-  border: 1px solid var(--ed-border-control);
-  border-radius: 5px;
-  background: var(--ed-bg-deep);
-  color: var(--ed-text);
-}
-
-@media (max-width: 560px) {
-  .game-menu-hero {
-    flex-direction: column;
-  }
-
-  .game-menu-refresh {
-    align-self: flex-start;
-  }
-}
 </style>

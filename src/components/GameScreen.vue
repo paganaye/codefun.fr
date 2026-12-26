@@ -188,7 +188,7 @@ function currentIdeLocationRoute(): IdeRoute | null {
 }
 
 function currentAppRoute(): AppRoute {
-  if (!saveIdent.value) return { kind: 'menu' }
+  if (!saveIdent.value) return { kind: 'menu', screen: 'welcome' }
   return {
     kind: 'game',
     ident: saveIdent.value,

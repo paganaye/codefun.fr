@@ -399,6 +399,15 @@ export async function saveGameLibraries(
   return body?.game ?? null
 }
 
+/** Supprime un jeu avec ses versions publiées et ses sauvegardes. */
+export async function deleteGame(id: string): Promise<boolean> {
+  return sendOk(
+    `/api/games/${encodeURIComponent(id)}`,
+    { method: 'DELETE', headers: authHeaders() },
+    { refused: '[api] suppression de jeu refusée', failed: '[api] jeu impossible à supprimer' },
+  )
+}
+
 /** Enregistre les réglages du jeu. null si l'API refuse ou ne répond pas. */
 export async function saveGame(
   id: string,
@@ -935,6 +944,14 @@ export async function loadSaves(): Promise<SaveListItem[]> {
     cache: 'no-store',
   })
   return body && Array.isArray(body.saves) ? body.saves : []
+}
+
+export async function deleteSave(id: string): Promise<boolean> {
+  return sendOk(
+    `/api/saves/${encodeURIComponent(id)}`,
+    { method: 'DELETE', headers: authHeaders() },
+    { refused: '[api] suppression de sauvegarde refusée', failed: '[api] sauvegarde impossible à supprimer' },
+  )
 }
 
 export async function createSave(game: string): Promise<SaveView | null> {

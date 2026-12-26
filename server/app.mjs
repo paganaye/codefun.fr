@@ -420,6 +420,16 @@ async function handleApi(
       if (!view) return sendJson(res, 404, { error: 'save not found' })
       return sendJson(res, 200, { save: view })
     }
+    if (req.method === 'DELETE') {
+      const data = await saves.get(saveId)
+      if (!data) return sendJson(res, 404, { error: 'save not found' })
+      if (data.owner !== `p${player.uid}` && player.role !== 'god') {
+        return sendJson(res, 403, { error: 'save not deletable' })
+      }
+      const deleted = await saves.delete(saveId, player.uid, player.role === 'god')
+      if (!deleted) return sendJson(res, 404, { error: 'save not found' })
+      return sendJson(res, 200, { ok: true })
+    }
     if (req.method === 'PUT') {
       const body = await readBody(req)
       const saved = await saves.save(saveId, player.uid, body)
@@ -440,7 +450,7 @@ async function handleApi(
         saved: saved.saved,
       })
     }
-    return methodNotAllowed(res, 'GET, PUT')
+    return methodNotAllowed(res, 'GET, PUT, DELETE')
   }
 
   if (pathname === '/api/health') {
@@ -1291,7 +1301,18 @@ async function handleApi(
       const body = await readBody(req)
       return sendJson(res, 200, { game: await store.saveGame(id, body) })
     }
-    return methodNotAllowed(res, 'GET, PUT')
+    if (req.method === 'DELETE') {
+      if (!player) return sendJson(res, 401, { error: 'token required' })
+      const found = await store.get(id)
+      if (!found) return sendJson(res, 404, { error: 'game not found' })
+      if (!canEditGame(found.game, player)) {
+        return sendJson(res, 403, { error: 'game not editable' })
+      }
+      if (saves) await saves.deleteForGame(id)
+      await store.deleteGame(id)
+      return sendJson(res, 200, { ok: true })
+    }
+    return methodNotAllowed(res, 'GET, PUT, DELETE')
   }
 
   return sendJson(res, 404, { error: 'unknown route' })

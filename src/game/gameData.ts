@@ -3,6 +3,8 @@ import {
   createGame as createGameApi,
   createMap as createMapApi,
   createSave as createSaveApi,
+  deleteGame as deleteGameApi,
+  deleteSave as deleteSaveApi,
   deleteCharset as deleteCharsetApi,
   deleteItem as deleteItemApi,
   deleteMap as deleteMapApi,
@@ -394,6 +396,14 @@ export class GameData {
 
   static async loadSavesList(): Promise<SaveListItem[]> {
     return loadSaves()
+  }
+
+  static async deleteSaveFor(id: string): Promise<boolean> {
+    return deleteSaveApi(id)
+  }
+
+  static async deleteGameFor(id: string): Promise<boolean> {
+    return deleteGameApi(id)
   }
 
   static async createCharsetFor(

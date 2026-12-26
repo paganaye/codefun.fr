@@ -1300,6 +1300,24 @@ export class DeltaStore {
     return this.listSnapshotsUnlocked(scope)
   }
 
+  /** Deletes every snapshot published for one scope. */
+  async deleteSnapshots(scope: string): Promise<number> {
+    const clean = normalizeSnapshotScope(scope)
+    return this.withWriteLock(async () => {
+      const snapshots = this.snapshots()
+      const entries = (await this.allSnapshotManifestsUnlocked())
+        .filter((entry) => entry.manifest.scope === clean)
+      for (const entry of entries) {
+        try {
+          await snapshots.removeTree(`${entry.key}/v${entry.manifest.version}`)
+        } catch (error) {
+          if ((error as DeltaStoreError).code !== 'not_found') throw error
+        }
+      }
+      return entries.length
+    })
+  }
+
   async getSnapshot(scope: string, version: number): Promise<DeltaStoreSnapshotDirectory | null> {
     const clean = normalizeSnapshotScope(scope)
     if (!Number.isInteger(version) || version < 1) {

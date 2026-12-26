@@ -1503,6 +1503,28 @@ export class GameStore {
     return { game: updated, map }
   }
 
+  /** Deletes a game, its published versions, its translations and its assets. */
+  async deleteGame(id) {
+    if (!isGameId(id)) throw new ValidationError('invalid game id')
+    await this.readGame(id).catch((error) => {
+      if (error.code === 'ENOENT') throw new ValidationError('game not found')
+      throw error
+    })
+    await this.deltaStore.removeTree(`games/${id}`)
+    await this.deltaStore.deleteSnapshots(`games/${id}`)
+    try {
+      await this.deltaStore.deleteJson(this.publicationRelative(id))
+    } catch (error) {
+      if (error.code !== 'not_found' && error.code !== 'ENOENT') throw error
+    }
+    try {
+      await this.deltaStore.removeTree(`i18n/${id}`)
+    } catch (error) {
+      if (error.code !== 'not_found' && error.code !== 'ENOENT') throw error
+    }
+    return true
+  }
+
   /** Supprime une carte du manifeste et son fichier. La dernière est protégée. */
   async deleteMap(id, mapId) {
     const { game, entry } = await this.mapEntry(id, mapId)

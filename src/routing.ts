@@ -34,12 +34,14 @@ export type IdeRoute =
   | { screen: 'image'; assetId: string }
   | { screen: 'effect'; effectId: string }
 
+export type MenuScreen = 'welcome' | 'play' | 'code'
+
 export type AppRoute =
-  | { kind: 'menu' }
+  | { kind: 'menu'; screen: MenuScreen }
   | { kind: 'deltastore' }
   | { kind: 'game'; ident: SaveIdent; ide: IdeRoute | null; version?: number }
 
-export const currentRoute = ref<AppRoute>({ kind: 'menu' })
+export const currentRoute = ref<AppRoute>({ kind: 'menu', screen: 'welcome' })
 
 const SAVE_ID = /^g(\d+)_p(\d+)_g(\d+)$/
 const GAME_SEGMENT = /^g(\d+)$/
@@ -90,7 +92,7 @@ export function buildIdePath(ide: IdeRoute): string {
 }
 
 export function buildAppUrl(route: AppRoute): string {
-  if (route.kind === 'menu') return '/'
+  if (route.kind === 'menu') return route.screen === 'welcome' ? '/' : `/${route.screen}`
   if (route.kind === 'deltastore') return '/deltastore'
   const base = saveBasePath(route.ident)
   const path = route.ide ? `${base}${buildIdePath(route.ide)}` : base
@@ -193,7 +195,13 @@ function parseLocation(pathname: string, search = ''): { route: AppRoute; canoni
   if (parts.length === 1 && parts[0] === 'deltastore') {
     return { route: { kind: 'deltastore' }, canonicalUrl: null }
   }
-  if (parts.length < 3) return { route: { kind: 'menu' }, canonicalUrl: null }
+  if (parts.length === 1 && (parts[0] === 'play' || parts[0] === 'code')) {
+    return {
+      route: { kind: 'menu', screen: parts[0] },
+      canonicalUrl: null,
+    }
+  }
+  if (parts.length < 3) return { route: { kind: 'menu', screen: 'welcome' }, canonicalUrl: null }
 
   let ident: SaveIdent | null = null
   if (GAME_SEGMENT.test(parts[0]!) && PLAYER_SEGMENT.test(parts[1]!) && SAVE_SEGMENT.test(parts[2]!)) {
@@ -220,14 +228,14 @@ function parseLocation(pathname: string, search = ''): { route: AppRoute; canoni
     }
   }
 
-  if (!ident) return { route: { kind: 'menu' }, canonicalUrl: null }
+  if (!ident) return { route: { kind: 'menu', screen: 'welcome' }, canonicalUrl: null }
 
   const remainder = parts.slice(3)
   let ide: IdeRoute | null = null
   if (remainder.length > 0) {
-    if (remainder[0] !== 'ide') return { route: { kind: 'menu' }, canonicalUrl: null }
+    if (remainder[0] !== 'ide') return { route: { kind: 'menu', screen: 'welcome' }, canonicalUrl: null }
     const parsed = parseIdeRoute(remainder.slice(1))
-    if (!parsed) return { route: { kind: 'menu' }, canonicalUrl: null }
+    if (!parsed) return { route: { kind: 'menu', screen: 'welcome' }, canonicalUrl: null }
     const rawView = params.get('view')
     ide = parsed.screen === 'map'
       ? { ...parsed, view: isMapDocumentView(rawView) ? rawView : 'design' }

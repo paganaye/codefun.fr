@@ -474,6 +474,38 @@ export class SaveStore {
     })
   }
 
+  /** Deletes a save owned by the given player. */
+  async delete(id, uid, force = false) {
+    return this.withLock(id, async () => {
+      const data = await this.get(id)
+      if (!data || (!force && data.owner !== playerId(uid))) return false
+      await this.deltaStore.deleteJson(this.path(id))
+      return true
+    })
+  }
+
+  /** Deletes every save of a game, whichever player owns it. */
+  async deleteForGame(gameId) {
+    const listing = await this.deltaStore.listDirectory('saves').catch((error) => {
+      if (error.code === 'not_found') return { entries: [] }
+      throw error
+    })
+    let deleted = 0
+    for (const entry of listing.entries) {
+      if (entry.kind !== 'file' || !entry.name.endsWith('.json')) continue
+      let data
+      try {
+        data = (await this.deltaStore.getJson(entry.path)).content
+      } catch {
+        continue
+      }
+      if (data?.game !== gameId) continue
+      await this.deltaStore.deleteJson(entry.path)
+      deleted += 1
+    }
+    return deleted
+  }
+
   async write(data) {
     await this.deltaStore.setJson(this.path(data.id), data)
   }
