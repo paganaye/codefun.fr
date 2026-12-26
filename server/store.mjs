@@ -1522,6 +1522,8 @@ export class GameStore {
     } catch (error) {
       if (error.code !== 'not_found' && error.code !== 'ENOENT') throw error
     }
+    // Other games may use this one as a library: drop their asset catalogs.
+    await invalidateAssetCatalogs(this)
     return true
   }
 
@@ -2065,9 +2067,12 @@ export class GameAssetStore {
   /** Métadonnées complètes des assets, pour le cache du jeu. */
   async listFull(id) {
     const cached = await readAssetCatalog(this.store, id)
-    if (cached) return cached
+    if (cached && cached.length > 0) return cached
     const assets = await buildAssetCatalog(this.store, id)
-    if (typeof this.store.deltaStore.setJson === 'function') {
+    if (
+      typeof this.store.deltaStore.setJson === 'function' &&
+      (assets.length > 0 || !cached)
+    ) {
       try {
         await writeAssetCatalog(this.store, id, assets)
       } catch (error) {
