@@ -6,6 +6,7 @@ import { GameAssetStore, GameAudioStore, GameStore, ValidationError } from './st
 import { bearerToken, publicPlayer } from './players.mjs'
 import { handleDeltaStoreApi } from './deltastore.ts'
 import { parseMidiSequence } from '../shared/midi.ts'
+import { handleMcpRequest } from '../mcp/http.mjs'
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -168,6 +169,7 @@ export function createApp({
   players = null,
   saves = null,
   deltastore = null,
+  mcpToken = null,
   distDir = null,
   notifyMapUpdated = null,
   notifyInstancePatch = null,
@@ -197,6 +199,11 @@ export function createApp({
           notifyInstancePatch,
           notifyDeltaStoreUpdated,
         )
+        return
+      }
+
+      if (pathname === '/mcp') {
+        await handleMcpRequest(req, res, { store, token: mcpToken })
         return
       }
 

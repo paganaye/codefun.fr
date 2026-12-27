@@ -1,0 +1,10 @@
+- insert:
+    - id: codefun-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: codefun
+        transport: stdio
+        command: !!js process.execPath
+        args: ['mcp/server.mjs']
+        cwd: /home/pascal/code/codefun
+        failOnStartupError: true

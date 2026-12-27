@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Codefun MCP server",
+    "description": "Exposes Codefun games, maps, and scripts to the agent over MCP.",
+    "detail": "docs/DETAIL.md"
+  }
+}
