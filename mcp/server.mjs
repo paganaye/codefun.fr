@@ -11,6 +11,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { DeltaStore } from '../server/deltastore.ts'
 import { GameStore } from '../server/store.mjs'
 import { createCodefunServer } from './create-server.mjs'
+import { closePlaySession } from './play.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -32,3 +33,15 @@ const world = await openWorld()
 const server = createCodefunServer({ store: world.store })
 
 await server.connect(new StdioServerTransport())
+
+let closing = false
+async function shutdown() {
+  if (closing) return
+  closing = true
+  await closePlaySession()
+  process.exit(0)
+}
+
+process.once('SIGINT', () => void shutdown())
+process.once('SIGTERM', () => void shutdown())
+process.stdin.once('end', () => void shutdown())

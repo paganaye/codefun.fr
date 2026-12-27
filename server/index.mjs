@@ -9,6 +9,7 @@ import { PlayerStore } from './players.mjs'
 import { SaveStore } from './saves.mjs'
 import { DeltaStore } from './deltastore.ts'
 import { attachDeltaStoreWatch } from './deltastore-watch.ts'
+import { closePlaySession } from '../mcp/play.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -96,7 +97,7 @@ server.listen(PORT, HOST, () => {
 
 function shutdown(signal) {
   console.info(`[serveur] ${signal}, arrêt`)
-  server.close(() => process.exit(0))
+  void closePlaySession().finally(() => server.close(() => process.exit(0)))
   setTimeout(() => process.exit(0), 3000).unref()
 }
 
