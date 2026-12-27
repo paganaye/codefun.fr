@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
+import { isDeepStrictEqual } from 'node:util'
 import { playSession } from './play.mjs'
 import { registerEditorTools } from './editor.mjs'
 
@@ -7,6 +8,22 @@ function libraryNames(game) {
   return (game.libraries ?? [])
     .map((entry) => (typeof entry === 'string' ? entry : entry?.name))
     .filter(Boolean)
+}
+
+/** JSON Merge Patch: plain objects merge, arrays replace, null removes a key. */
+function mergePatch(target, patch) {
+  if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) {
+    return structuredClone(patch)
+  }
+  const result =
+    target && typeof target === 'object' && !Array.isArray(target)
+      ? structuredClone(target)
+      : {}
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === null) delete result[key]
+    else result[key] = mergePatch(result[key], value)
+  }
+  return result
 }
 
 /** Builds an MCP server whose tools act on the given GameStore. */
@@ -351,6 +368,124 @@ export function createCodefunServer({
         const version = saved.map?.version ?? next.version
         notifyMapUpdated?.({ game, map, version })
         return jsonResult({ scope: 'static', game, map, version })
+      } catch (error) {
+        return errorResult(error)
+      }
+    },
+  )
+
+  const mapCellSchema = {
+    game: z.string().min(1).describe('Game id.'),
+    map: z.string().min(1).describe('Map id.'),
+    version: z.number().int().nonnegative().describe('Current map version, as returned by map_read.'),
+    x: z.number().int().nonnegative().describe('Cell x.'),
+    y: z.number().int().nonnegative().describe('Cell y.'),
+    floor: z.number().int().optional().describe('Cell floor; defaults to 0.'),
+  }
+
+  async function updateMapCell(game, map, version, edit, extra = {}) {
+    const found = await store.getMap(game, map).catch(() => null)
+    if (!found) throw new Error(`Map not found: ${game}/${map}`)
+    const currentVersion = Number(found.map.version) || 0
+    if (version !== currentVersion) {
+      throw new Error(`Map version mismatch: current version is ${currentVersion}, got ${version}. Read the map again before writing.`)
+    }
+    const next = structuredClone(found.map)
+    const changed = edit(next)
+    if (!changed) {
+      return { scope: 'static', game, map, version: currentVersion, changed: false, ...extra }
+    }
+    const beforeContent = structuredClone(found.map)
+    delete beforeContent.version
+    const afterContent = structuredClone(next)
+    delete afterContent.version
+    if (isDeepStrictEqual(beforeContent, afterContent)) {
+      return { scope: 'static', game, map, version: currentVersion, changed: false, ...extra }
+    }
+    next.version = currentVersion + 1
+    const saved = await store.saveMap(game, map, next)
+    if (!saved) throw new Error(`Map not found: ${game}/${map}`)
+    const nextVersion = saved.map?.version ?? next.version
+    notifyMapUpdated?.({ game, map, version: nextVersion })
+    return { scope: 'static', game, map, version: nextVersion, changed: true, ...extra }
+  }
+
+  server.registerTool(
+    'map_cell_set',
+    {
+      title: 'Set map cell',
+      description: 'Replace one cell of a map without touching the rest of the document. Requires the current map version and returns the new version.',
+      inputSchema: {
+        ...mapCellSchema,
+        cell: z.record(z.string(), z.unknown()).describe('Full cell object.'),
+      },
+    },
+    async ({ game, map, version, x, y, floor = 0, cell }) => {
+      try {
+        const key = `${x},${y},${floor}`
+        const result = await updateMapCell(game, map, version, (next) => {
+          next.cells = next.cells ?? {}
+          next.cells[key] = structuredClone(cell)
+          return true
+        }, { cell: key })
+        return jsonResult(result)
+      } catch (error) {
+        return errorResult(error)
+      }
+    },
+  )
+
+  server.registerTool(
+    'map_cell_patch',
+    {
+      title: 'Patch map cell',
+      description: 'Merge fields into one cell without touching the rest of the document. Objects merge, arrays replace, and null removes a field; an empty cell is removed. Requires the current map version and returns the new version.',
+      inputSchema: {
+        ...mapCellSchema,
+        patch: z.record(z.string(), z.unknown()).describe('JSON Merge Patch for the cell.'),
+      },
+    },
+    async ({ game, map, version, x, y, floor = 0, patch }) => {
+      try {
+        const key = `${x},${y},${floor}`
+        const result = await updateMapCell(game, map, version, (next) => {
+          next.cells = next.cells ?? {}
+          const current = next.cells[key]
+          const merged = mergePatch(
+            current && typeof current === 'object' && !Array.isArray(current) ? current : {},
+            patch,
+          )
+          const empty =
+            merged && typeof merged === 'object' && !Array.isArray(merged)
+              ? Object.keys(merged).length === 0
+              : false
+          if (empty) delete next.cells[key]
+          else next.cells[key] = merged
+          return true
+        }, { cell: key })
+        return jsonResult(result)
+      } catch (error) {
+        return errorResult(error)
+      }
+    },
+  )
+
+  server.registerTool(
+    'map_cell_delete',
+    {
+      title: 'Delete map cell',
+      description: 'Delete one cell from a map without touching the rest of the document. Requires the current map version and returns the new version.',
+      inputSchema: mapCellSchema,
+    },
+    async ({ game, map, version, x, y, floor = 0 }) => {
+      try {
+        const key = `${x},${y},${floor}`
+        const result = await updateMapCell(game, map, version, (next) => {
+          if (!next.cells || !(key in next.cells)) return false
+          delete next.cells[key]
+          return true
+        }, { cell: key })
+        return jsonResult(result)
       } catch (error) {
         return errorResult(error)
       }

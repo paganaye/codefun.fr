@@ -1,5 +1,6 @@
 import type { GameAudioKind } from '@/game/api'
 import { SOUND_VOLUME_MAX } from '@/AppConsts'
+import { ZZFX_DEFAULT_PARAMS } from '../../shared/zzfxDefaults.mjs'
 
 /** Payload échangé entre l'éditeur ZzFX et les assets audio du jeu. */
 export interface ZzfxSavePayload {
@@ -32,19 +33,19 @@ export interface ZzfxParamDef {
 
 /** Ordre des arguments de `ZZFX.buildSamples(...)`. */
 export const ZZFX_PARAMS: ZzfxParamDef[] = [
-  { id: 'volume', label: 'Volume', min: 0, max: SOUND_VOLUME_MAX, step: 0.05, defaultValue: 1 },
-  { id: 'randomness', label: 'Randomness', min: 0, max: 1, step: 0.01, defaultValue: 0.05, group: 'Pitch' },
-  { id: 'frequency', label: 'Frequency', min: 0, max: 2000, step: 1, defaultValue: 220, group: 'Pitch' },
-  { id: 'attack', label: 'Attack', min: 0, max: 1, step: 0.01, defaultValue: 0 },
-  { id: 'sustain', label: 'Sustain', min: 0, max: 1, step: 0.01, defaultValue: 0 },
-  { id: 'release', label: 'Release', min: 0, max: 1, step: 0.01, defaultValue: 0.1 },
+  { id: 'volume', label: 'Volume', min: 0, max: SOUND_VOLUME_MAX, step: 0.05, defaultValue: ZZFX_DEFAULT_PARAMS[0]! },
+  { id: 'randomness', label: 'Randomness', min: 0, max: 1, step: 0.01, defaultValue: ZZFX_DEFAULT_PARAMS[1]!, group: 'Pitch' },
+  { id: 'frequency', label: 'Frequency', min: 0, max: 2000, step: 1, defaultValue: ZZFX_DEFAULT_PARAMS[2]!, group: 'Pitch' },
+  { id: 'attack', label: 'Attack', min: 0, max: 1, step: 0.01, defaultValue: ZZFX_DEFAULT_PARAMS[3]! },
+  { id: 'sustain', label: 'Sustain', min: 0, max: 1, step: 0.01, defaultValue: ZZFX_DEFAULT_PARAMS[4]! },
+  { id: 'release', label: 'Release', min: 0, max: 1, step: 0.01, defaultValue: ZZFX_DEFAULT_PARAMS[5]! },
   {
     id: 'shape',
     label: 'Wave shape',
     min: 0,
     max: 5,
     step: 1,
-    defaultValue: 0,
+    defaultValue: ZZFX_DEFAULT_PARAMS[6]!,
     group: 'Waveform',
     type: 'select',
     options: [
@@ -56,23 +57,23 @@ export const ZZFX_PARAMS: ZzfxParamDef[] = [
       { value: 5, label: 'Square' },
     ],
   },
-  { id: 'shapeCurve', label: 'Shape curve', min: 0, max: 4, step: 0.1, defaultValue: 1, group: 'Waveform' },
-  { id: 'slide', label: 'Slide', min: -1000, max: 1000, step: 0.1, defaultValue: 0, group: 'Pitch' },
-  { id: 'deltaSlide', label: 'Delta slide', min: -1000, max: 1000, step: 0.1, defaultValue: 0, group: 'Pitch' },
-  { id: 'pitchJump', label: 'Pitch jump', min: -1000, max: 5000, step: 1, defaultValue: 0, group: 'Pitch' },
-  { id: 'pitchJumpTime', label: 'Pitch jump time', min: 0, max: 3, step: 0.01, defaultValue: 0, group: 'Pitch' },
-  { id: 'repeatTime', label: 'Repeat time', min: 0, max: 3, step: 0.01, defaultValue: 0, group: 'Effects' },
-  { id: 'noise', label: 'Noise', min: 0, max: 1, step: 0.01, defaultValue: 0, group: 'Waveform' },
-  { id: 'modulation', label: 'Modulation', min: -1000, max: 1000, step: 1, defaultValue: 0, group: 'Pitch' },
-  { id: 'bitCrush', label: 'Bit crush', min: 0, max: 1, step: 0.01, defaultValue: 0, group: 'Waveform' },
-  { id: 'delay', label: 'Delay', min: 0, max: 1, step: 0.01, defaultValue: 0, group: 'Effects' },
-  { id: 'sustainVolume', label: 'Sustain volume', min: 0, max: SOUND_VOLUME_MAX, step: 0.1, defaultValue: 1 },
-  { id: 'decay', label: 'Decay', min: 0, max: 1, step: 0.01, defaultValue: 0 },
-  { id: 'tremolo', label: 'Tremolo', min: 0, max: 1, step: 0.01, defaultValue: 0, group: 'Effects' },
-  { id: 'filter', label: 'Filter', min: -2000, max: 2000, step: 1, defaultValue: 0, group: 'Effects' },
+  { id: 'shapeCurve', label: 'Shape curve', min: 0, max: 4, step: 0.1, defaultValue: ZZFX_DEFAULT_PARAMS[7]!, group: 'Waveform' },
+  { id: 'slide', label: 'Slide', min: -1000, max: 1000, step: 0.1, defaultValue: ZZFX_DEFAULT_PARAMS[8]!, group: 'Pitch' },
+  { id: 'deltaSlide', label: 'Delta slide', min: -1000, max: 1000, step: 0.1, defaultValue: ZZFX_DEFAULT_PARAMS[9]!, group: 'Pitch' },
+  { id: 'pitchJump', label: 'Pitch jump', min: -1000, max: 5000, step: 1, defaultValue: ZZFX_DEFAULT_PARAMS[10]!, group: 'Pitch' },
+  { id: 'pitchJumpTime', label: 'Pitch jump time', min: 0, max: 3, step: 0.01, defaultValue: ZZFX_DEFAULT_PARAMS[11]!, group: 'Pitch' },
+  { id: 'repeatTime', label: 'Repeat time', min: 0, max: 3, step: 0.01, defaultValue: ZZFX_DEFAULT_PARAMS[12]!, group: 'Effects' },
+  { id: 'noise', label: 'Noise', min: 0, max: 1, step: 0.01, defaultValue: ZZFX_DEFAULT_PARAMS[13]!, group: 'Waveform' },
+  { id: 'modulation', label: 'Modulation', min: -1000, max: 1000, step: 1, defaultValue: ZZFX_DEFAULT_PARAMS[14]!, group: 'Pitch' },
+  { id: 'bitCrush', label: 'Bit crush', min: 0, max: 1, step: 0.01, defaultValue: ZZFX_DEFAULT_PARAMS[15]!, group: 'Waveform' },
+  { id: 'delay', label: 'Delay', min: 0, max: 1, step: 0.01, defaultValue: ZZFX_DEFAULT_PARAMS[16]!, group: 'Effects' },
+  { id: 'sustainVolume', label: 'Sustain volume', min: 0, max: SOUND_VOLUME_MAX, step: 0.1, defaultValue: ZZFX_DEFAULT_PARAMS[17]! },
+  { id: 'decay', label: 'Decay', min: 0, max: 1, step: 0.01, defaultValue: ZZFX_DEFAULT_PARAMS[18]! },
+  { id: 'tremolo', label: 'Tremolo', min: 0, max: 1, step: 0.01, defaultValue: ZZFX_DEFAULT_PARAMS[19]!, group: 'Effects' },
+  { id: 'filter', label: 'Filter', min: -2000, max: 2000, step: 1, defaultValue: ZZFX_DEFAULT_PARAMS[20]!, group: 'Effects' },
 ]
 
-export const ZZFX_DEFAULT_PARAMS = ZZFX_PARAMS.map((param) => param.defaultValue)
+export { ZZFX_DEFAULT_PARAMS }
 
 /** Complète les paramètres manquants (anciens assets) avec les valeurs par défaut. */
 export function normalizeZzfxParams(

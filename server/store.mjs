@@ -9,6 +9,7 @@ import {
 } from '../shared/tileMeta.ts'
 import { extractCharLayerColors } from './charLayerColors.mjs'
 import { extractImageColors } from './imageColors.mjs'
+import { blankCharacterSheet, charsetDefinition } from './charset.mjs'
 
 /** Un identifiant de jeu ne doit jamais ressembler à un chemin. */
 
@@ -882,6 +883,55 @@ export class GameStore {
       }
     }
     return null
+  }
+
+  async createCharset(id, input) {
+    const charsetId = typeof input?.id === 'string' ? input.id.trim() : ''
+    const name = typeof input?.name === 'string' ? input.name.trim().slice(0, 80) : ''
+    const frameWidth = Number(input?.frameWidth)
+    const frameHeight = Number(input?.frameHeight)
+    const animationFrames = input?.animationFrames === undefined ? 3 : Number(input.animationFrames)
+    assert(CHAR_SET.test(charsetId), 'charset: invalid id')
+    assert(name.length > 0, 'charset: name required')
+    assert(
+      Number.isInteger(frameWidth) && Number.isInteger(frameHeight) &&
+      frameWidth >= 8 && frameWidth <= 128 && frameHeight >= 8 && frameHeight <= 128,
+      'charset: invalid dimensions',
+    )
+    assert(
+      Number.isInteger(animationFrames) && animationFrames >= 1 && animationFrames <= 8,
+      'charset: invalid frame count',
+    )
+    await this.readGame(id)
+    for (const worldId of await this.gameChain(id)) {
+      if (await this.deltaStore.exists(`games/${worldId}/chars/${charsetId}`)) {
+        throw new ValidationError(`charset already exists: ${charsetId}`)
+      }
+    }
+    const charset = charsetDefinition({
+      id: charsetId,
+      name,
+      frameWidth,
+      frameHeight,
+      animationFrames,
+    })
+    await this.deltaStore.setJson(`games/${id}/chars/${charsetId}/charset.json`, charset)
+    await this.deltaStore.putFile(
+      `games/${id}/chars/${charsetId}/00Skin/base.png`,
+      blankCharacterSheet(frameWidth, frameHeight, animationFrames),
+    )
+    return { id: charsetId, name, frameWidth, frameHeight }
+  }
+
+  async deleteCharset(id, charsetId) {
+    assert(CHAR_SET.test(charsetId), 'charset: invalid id')
+    try {
+      await this.deltaStore.removeTree(`games/${id}/chars/${charsetId}`)
+      return true
+    } catch (error) {
+      if (error.code === 'not_found') return false
+      throw error
+    }
   }
 
   async listCharSets(id) {
