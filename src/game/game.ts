@@ -74,6 +74,7 @@ import { Inventory } from './ui/inventory'
 import { Menu } from './ui/menu'
 import { buildTiles3D, disposeTiles3D } from './render/three/tiles3d'
 import { createMapPreviewRenderer } from './mapPreviewRenderer'
+import { createMapPreviewActorSync } from './mapPreviewActors'
 import { loadCharacterPortrait, loadPlayerFrames, releasePlayerFrames } from './render/three/player3d'
 import { createGame3D, type Tile3DMap } from './render/three/game3d'
 import type { IdeLayerVisibility } from './ideVisibility'
@@ -6045,33 +6046,17 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     previewMap: GameMap,
     previewTiles: Tile3DMap,
   ): MapViewRenderer {
-    const previewNpcIds = new Set<string>()
+    const actorSync = createMapPreviewActorSync({
+      map: previewMap,
+      gameId: previewMap.data.game,
+      getNpcType: (id) => gameData.npcs?.find((npc) => npc.id === id),
+    })
     return createMapPreviewRenderer(canvas, previewMap, previewTiles, {
       floor: () => editorFloor.value,
       wallsVisible: () => ideWallsVisible,
       tileConsumers: previewTilesConsumers,
       renderers: mapPreviewRenderers,
-      syncActors: (preview, renderedMap) => {
-        if (renderedMap !== map) return
-        const active = new Set<string>()
-        for (const [id, visual] of npcVisuals) {
-          active.add(id)
-          if (!previewNpcIds.has(id)) {
-            preview.addRemotePlayer(id, visual.frames, player.scaleX, player.scaleY)
-            previewNpcIds.add(id)
-          }
-          const home = visual.home
-          const px = (home.x + 0.5) * TILE
-          const py = map.standY(home.x, home.y, home.floor)
-          const dz = map.dzAtPoint(px, py, home.floor)
-          preview.setRemotePlayer(id, px, py, home.floor, dz, 'down', 1)
-        }
-        for (const id of [...previewNpcIds]) {
-          if (active.has(id)) continue
-          preview.removeRemotePlayer(id)
-          previewNpcIds.delete(id)
-        }
-      },
+      syncActors: actorSync.sync,
     })
   }
 

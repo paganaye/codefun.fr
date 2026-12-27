@@ -10,6 +10,7 @@ import type { CellData, CellSides, DzValue, FlipMode, MapData, MapLayer, TileOff
 import type { GameAsset, GameAssetKind } from '@/game/GameMap'
 import { buildTiles3D, disposeTiles3D } from '@/game/render/three/tiles3d'
 import { createMapPreviewRenderer as createStandaloneMapPreviewRenderer } from '@/game/mapPreviewRenderer'
+import { createMapPreviewActorSync } from '@/game/mapPreviewActors'
 import { createEditorOnlyGame } from '@/game/editorOnlyGame'
 import { summarizeGameEffects } from '@/game/ui/screenEffects'
 import { DEBUG, EDIT_FLOORS, FLOOR_HEIGHT, TILE, WALL_WIDTH } from '@/AppConsts'
@@ -425,6 +426,7 @@ const previewLayerVisibility = reactive<Record<MapVisibleLayer, boolean>>({
   wallInt: false,
   wallExt: false,
   roof: false,
+  actors: true,
 })
 const previewMapLayers = computed<IdeLayerVisibility>(() => ({
   ground: previewLayerVisibility.ground,
@@ -433,6 +435,7 @@ const previewMapLayers = computed<IdeLayerVisibility>(() => ({
   wallInt: previewLayerVisibility.wallInt,
   wallExt: previewLayerVisibility.wallExt,
   roof: previewLayerVisibility.roof,
+  actors: previewLayerVisibility.actors,
   floors: previewLayerVisibility.ground && previewLayerVisibility.surface,
   walls: previewLayerVisibility.wallInt && previewLayerVisibility.wallExt,
   decorations: previewLayerVisibility.decor,
@@ -445,7 +448,7 @@ const mapPreviewLayers = computed(() =>
 function previewLayersForTool(
   tool: EditTool,
   side: 'ext' | 'int',
-): Record<MapVisibleLayer, boolean> | null {
+): Partial<Record<MapVisibleLayer, boolean>> | null {
   if (tool === 'ground') {
     return { ground: true, surface: false, decor: false, wallInt: false, wallExt: false, roof: false }
   }
@@ -779,10 +782,16 @@ async function createMapPreviewRendererForMap(
   previewMap.setTileMetas(store.getTileMetas())
   const tiles3d = await buildTiles3D(store.tiles)
   const tileConsumers = new Set<{ setTiles(next: typeof tiles3d): void }>()
+  const actorSync = createMapPreviewActorSync({
+    map: previewMap,
+    gameId: previewMap.data.game,
+    getNpcType: (id) => store.npcs?.find((npc) => npc.id === id),
+  })
   const renderer = createStandaloneMapPreviewRenderer(canvas, previewMap, tiles3d, {
     floor: () => editorFloor.value,
     wallsVisible: () => wallsVisible.value,
     tileConsumers,
+    syncActors: actorSync.sync,
   })
   let currentTiles3d = tiles3d
   let disposed = false

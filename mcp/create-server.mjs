@@ -38,7 +38,7 @@ export function createCodefunServer({
     name: 'codefun',
     version: '0.1.0',
     instructions: [
-      'Codefun MCP tools are grouped by purpose: games and manifests (list_games, game_manifest_get, game_manifest_set, game_libraries_set, game_check, game_open), maps (map_read, map_write, map_create, map_delete, map_resize, map_script_get, map_script_set, map_check, map_cells_patch, map_cells_search, map_fill), tiles/charsets/effects/audio (image_list, image_create, image_update, image_delete, charset_create, charset_delete, effect_create, effect_update, effect_delete, audio_list, audio_create, audio_upload, audio_update, audio_delete), NPCs and items (npc_list, npc_save, npc_delete, item_list, item_save, item_delete), scripts (game_script_get, game_script_set, map_script_get, map_script_set), runtime and saves (game_state, game_view, game_screen, game_walk_to, game_interact, game_advance, game_choose, game_type, game_wait, game_save_get, game_save_checkpoint, game_save_restore).',
+      'Codefun MCP tools use regular prefixes: game_* (manifests, checks, runtime, saves), map_* and map_cells_* (maps, cells, scripts), npc_* and item_* (catalogs), image_*, charset_*, effect_* and audio_* (assets), map_script_* and game_script_* (scripts).',
       'Map coordinates use the south-west origin: x grows east, y grows north (north = y+1, south = y-1). Tile refs are "asset" or "asset@variant" (0-based variant, not rotation).',
     ].join(' '),
   })
@@ -416,7 +416,7 @@ export function createCodefunServer({
     'map_cells_search',
     {
       title: 'Search map cells',
-      description: `Search cells without returning the whole map. Scope "static" (default) searches the shared source map; scope "local" searches only the agent save's tile overrides and requires game_open first. Bounds are inclusive and reversed corners are normalized; floor bounds are inclusive. hasScript counts both cell.scripts and npc.interact/npc.movement. hasNpc/hasScript: true requires presence, false requires absence; omitted means no filter. text matches case-insensitively script lines in cell.scripts and npc.interact/npc.movement, and reports the matching lines. hasNpc, hasScript and text are static-only and return an error in local scope. limit defaults to 100 (maximum 1000); total and truncated describe the full result. ${MAP_COORDINATES} ${LOCAL_MAP_SHAPE}`,
+      description: `Search map cells without returning the whole map. scope="static" (default) searches the shared map; scope="local" searches only the agent save's tile overrides and requires game_open. Bounds and floors are inclusive with reversed corners normalized. hasNpc/hasScript: true requires presence, false requires absence; hasScript counts cell and NPC scripts. text matches case-insensitively cell.scripts and npc.interact/npc.movement and returns the matching lines. hasNpc, hasScript and text are static-only. limit defaults to 100 (max 1000); total and truncated describe the full result. Local entry shape: see map_read. ${MAP_COORDINATES}`,
       inputSchema: {
         game: z.string().min(1).describe('Game id.'),
         map: z.string().min(1).describe('Map id.'),
@@ -518,7 +518,7 @@ export function createCodefunServer({
     'map_write',
     {
       title: 'Write map',
-      description: `Write a map. With scope "static", data is the full game map document. Set data.version to the current version to let the write increment it; the write fails with a version error and changes nothing when data.version is present and is neither the current version nor current+1. With scope "local", data is the complete local map entry; the whole entry is replaced. ${MAP_COORDINATES} ${LOCAL_MAP_SHAPE} For partial edits prefer map_cells_patch.`,
+      description: `Write a map. With scope "static", data is the full game map document. Set data.version to the current version to let the write increment it; the write fails with a version error and changes nothing when data.version is present and is neither the current version nor current+1. With scope "local", data is the complete local map entry whose shape is documented in map_read; the whole entry is replaced. ${MAP_COORDINATES} For partial edits prefer map_cells_patch.`,
       inputSchema: {
         game: z.string().min(1).describe('Game id.'),
         map: z.string().min(1).describe('Map id.'),
@@ -668,7 +668,7 @@ export function createCodefunServer({
     'map_fill',
     {
       title: 'Fill map rectangle',
-      description: `Apply the same JSON Merge Patch to every cell in an inclusive rectangle on one floor. Objects merge, arrays replace, and null removes a field; an empty cell is removed. The map version is read and incremented automatically; no version parameter is needed. ${MAP_COORDINATES} ${MAP_CELL_FIELDS} ${MAP_FILL_EXAMPLE}`,
+      description: `Apply the same JSON Merge Patch to every cell in an inclusive rectangle on one floor. Same cell format, merge rules and validation as map_cells_patch; an empty cell is removed. The map version is read and incremented automatically; no version parameter is needed. ${MAP_COORDINATES} ${MAP_FILL_EXAMPLE}`,
       inputSchema: {
         game: z.string().min(1).describe('Game id.'),
         map: z.string().min(1).describe('Map id.'),

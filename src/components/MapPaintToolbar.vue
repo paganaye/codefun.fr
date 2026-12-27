@@ -78,6 +78,7 @@ const PREVIEW_LAYER_CHOICES: Array<{ key: MapVisibleLayer; label: string }> = [
   { key: 'decor', label: 'Decor' },
   { key: 'surface', label: 'Surface' },
   { key: 'ground', label: 'Floor' },
+  { key: 'actors', label: 'Actors' },
 ]
 
 function setAllPreviewLayers(visible: boolean): void {

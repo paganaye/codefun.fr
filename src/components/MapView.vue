@@ -106,6 +106,7 @@ const viewLayers = reactive<IdeLayerVisibility>({
   walls: true,
   decorations: true,
   floors: true,
+  actors: true,
 })
 const viewOpen = ref(false)
 const hoverCell = ref<{ x: number; y: number } | null>(null)
@@ -550,6 +551,10 @@ onBeforeUnmount(() => {
           <label class="map-preview-view-item">
             <input v-model="viewLayers.floors" type="checkbox" />
             Floors
+          </label>
+          <label class="map-preview-view-item">
+            <input v-model="viewLayers.actors" type="checkbox" />
+            Actors
           </label>
         </div>
       </div>

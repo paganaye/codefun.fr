@@ -27,7 +27,7 @@
         "map": "m1"
       },
       "uiTheme": {
-        "windowBackgroulogsnd": "linear-gradient(180deg, rgba(78,104,190,.96) 0%, rgba(32,48,118,.97) 34%, rgba(14,24,68,.98) 72%, rgba(7,13,42,.99) 100%)",
+        "windowBackground": "linear-gradient(180deg, rgba(78,104,190,.96) 0%, rgba(32,48,118,.97) 34%, rgba(14,24,68,.98) 72%, rgba(7,13,42,.99) 100%)",
         "windowBorder": "1px solid #f4f7ff",
         "windowShadow": "inset 0 0 0 1px #7e9bff, inset 0 0 0 2px rgba(7,12,36,.9), inset 0 1px 0 rgba(255,255,255,.25), 2px 2px 0 rgba(0,0,0,.55)",
         "windowRadius": "3px",

@@ -370,6 +370,7 @@ export function createGame3D(
     walls: true,
     decorations: true,
     floors: true,
+    actors: true,
   }
   let geometries: THREE.BufferGeometry[] = []
   let materials: THREE.MeshBasicMaterial[] = []
@@ -1613,6 +1614,9 @@ export function createGame3D(
       remote.material.needsUpdate = true
     }
     remote.shadowMaterial.opacity = SHADOW_OPACITY * opacity
+    const actorsVisible = ideLayersVisible.actors !== false
+    remote.mesh.visible = actorsVisible
+    remote.shadowMesh.visible = DEBUG.SHADOW && actorsVisible
     const tiltRadians = -(remote.tilt * Math.PI) / 180
     remote.mesh.rotation.z = tiltRadians
     const halfWidth = (remote.frames.frameWidth * remote.scaleX) / 2
@@ -1706,11 +1710,13 @@ export function createGame3D(
         ideLayersVisible.decor === layers.decor &&
         ideLayersVisible.wallExt === layers.wallExt &&
         ideLayersVisible.wallInt === layers.wallInt &&
-        ideLayersVisible.roof === layers.roof
+        ideLayersVisible.roof === layers.roof &&
+        ideLayersVisible.actors === layers.actors
       ) {
         return
       }
       ideLayersVisible = { ...layers }
+      for (const remote of remotePlayers.values()) applyRemotePlayer(remote)
       dirty = true
     },
     setCheckerboardBackground(enabled: boolean): void {

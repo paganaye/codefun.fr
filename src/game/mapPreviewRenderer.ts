@@ -11,7 +11,7 @@ interface TileConsumer {
 export interface MapPreviewRendererDeps {
   floor: () => number
   wallsVisible: () => boolean
-  syncActors?: (preview: Game3D, map: GameMap) => void
+  syncActors?: (preview: Game3D, map: GameMap, requestRender: () => void) => void
   tileConsumers?: Set<TileConsumer>
   renderers?: Set<MapViewRenderer>
 }
@@ -40,7 +40,9 @@ export function createMapPreviewRenderer(
     render(): void {
       if (!dirty) return
       dirty = false
-      deps.syncActors?.(preview, previewMap)
+      deps.syncActors?.(preview, previewMap, () => {
+        dirty = true
+      })
       preview.setViewport(previewMap.gameW, previewMap.gameH)
       preview.setCenter(previewMap.gameW / 2, previewMap.gameH / 2, deps.floor() * FLOOR_HEIGHT)
       preview.markDirty()

@@ -921,40 +921,23 @@ export function registerEditorTools(server, {
   server.registerTool(
     'game_check',
     {
-      title: 'Check game',
-      description: 'Validate the current state of a game without writing: map schema, script syntax for game/map/cell/NPC scripts, tile references and variants, NPC references. Optionally restrict to one map.',
+      title: 'Check game or map',
+      description: 'Validate without writing: the whole game, one current map, or a candidate map document. Checks map schema, script syntax for game/map/cell/NPC scripts, tile references and variants, and NPC references. Pass data (with map) to validate a candidate map before map_write.',
       inputSchema: {
         game: ID,
         map: ID.optional(),
-      },
-      annotations: { readOnlyHint: true },
-    },
-    async ({ game, map }) => {
-      try {
-        if (!assets) return errorResult(new Error('Asset store unavailable'))
-        return jsonResult(await checkGameState({ store, assets, gameId: game, onlyMap: map }))
-      } catch (error) {
-        return errorResult(error)
-      }
-    },
-  )
-
-  server.registerTool(
-    'map_check',
-    {
-      title: 'Check map document',
-      description: 'Validate a candidate map document without writing it: schema, script syntax, tile references and variants, NPC references. Use before map_write.',
-      inputSchema: {
-        game: ID,
-        map: ID,
-        data: RECORD.describe('Candidate map document.'),
+        data: RECORD.optional().describe('Candidate map document to validate; requires map.'),
       },
       annotations: { readOnlyHint: true },
     },
     async ({ game, map, data }) => {
       try {
         if (!assets) return errorResult(new Error('Asset store unavailable'))
-        return jsonResult(await checkMapDocument({ store, assets, gameId: game, mapId: map, data }))
+        if (data !== undefined) {
+          if (!map) return errorResult(new Error('map is required when data is provided'))
+          return jsonResult(await checkMapDocument({ store, assets, gameId: game, mapId: map, data }))
+        }
+        return jsonResult(await checkGameState({ store, assets, gameId: game, onlyMap: map }))
       } catch (error) {
         return errorResult(error)
       }
