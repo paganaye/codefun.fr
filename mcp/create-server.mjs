@@ -339,7 +339,7 @@ export function createCodefunServer({
     'map_write',
     {
       title: 'Write map',
-      description: 'Write a map. With scope "static", data is the full game map document and increments the map version when the supplied version is the current one. With scope "local", data is the instance map entry (vars, tiles, npcs) for the agent dedicated save. Cell keys are x,y,floor and use the south-west origin: x grows east, y grows north (north = y+1, south = y-1). For single-cell edits prefer map_cell_patch.',
+      description: 'Write a map. With scope "static", data is the full game map document. Set data.version to the current version to let the write increment it; the write fails with a version error and changes nothing when data.version is present and is neither the current version nor current+1. With scope "local", data is the instance map entry (vars, tiles, npcs) for the agent dedicated save. Cell keys are x,y,floor and use the south-west origin: x grows east, y grows north (north = y+1, south = y-1). For single-cell edits prefer map_cell_patch.',
       inputSchema: {
         game: z.string().min(1).describe('Game id.'),
         map: z.string().min(1).describe('Map id.'),
@@ -374,56 +374,65 @@ export function createCodefunServer({
     },
   )
 
+  const MAP_COORDINATES = 'Coordinates use the south-west origin: x grows east, y grows north (north = y+1, south = y-1).'
+  const MAP_CELL_FIELDS = `Cell fields match map_read: ground, surface, wallS, wallN, roof and decor are tile refs like "grass_01" or "fence_01@0"; npc is a placement such as { "char": "gardener", "interact": ["say('Hello')"] }; scripts is { "walk"?: string[], "interact"?: string[] }; indoor, category, tags and custom are metadata.`
+  const MAP_CELL_PATCH_EXAMPLE = `Example patch: { "ground": "grass_01", "decor": "fence_01@0" } or { "npc": { "char": "gardener", "interact": ["say('Hello')"] } }.`
+  const MAP_CELLS_PATCH_EXAMPLE = `Example: cells: [{ "x": 12, "y": 7, "floor": 0, "patch": { "ground": "grass_01", "decor": "fence_01@0" } }, { "x": 12, "y": 8, "floor": 0, "patch": { "npc": { "char": "gardener", "interact": ["say('Hello')"] } } }]. The second cell is north of the first.`
+
   const mapCellSchema = {
     game: z.string().min(1).describe('Game id.'),
     map: z.string().min(1).describe('Map id.'),
-    version: z.number().int().nonnegative().describe('Current map version, as returned by map_read.'),
     x: z.number().int().nonnegative().describe('Cell x; x grows east.'),
     y: z.number().int().nonnegative().describe('Cell y; y grows north (north = y+1, south = y-1).'),
     floor: z.number().int().optional().describe('Cell floor; defaults to 0.'),
   }
 
-  async function updateMapCell(game, map, version, edit, extra = {}) {
-    const found = await store.getMap(game, map).catch(() => null)
-    if (!found) throw new Error(`Map not found: ${game}/${map}`)
-    const currentVersion = Number(found.map.version) || 0
-    if (version !== currentVersion) {
-      throw new Error(`Map version mismatch: current version is ${currentVersion}, got ${version}. Read the map again before writing.`)
+  async function updateMapCell(game, map, edit, extra = {}) {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const found = await store.getMap(game, map).catch(() => null)
+      if (!found) throw new Error(`Map not found: ${game}/${map}`)
+      const currentVersion = Number(found.map.version) || 0
+      const next = structuredClone(found.map)
+      const changed = edit(next)
+      if (!changed) {
+        return { scope: 'static', game, map, version: currentVersion, changed: false, ...extra }
+      }
+      const beforeContent = structuredClone(found.map)
+      delete beforeContent.version
+      const afterContent = structuredClone(next)
+      delete afterContent.version
+      if (isDeepStrictEqual(beforeContent, afterContent)) {
+        return { scope: 'static', game, map, version: currentVersion, changed: false, ...extra }
+      }
+      next.version = currentVersion + 1
+      try {
+        const saved = await store.saveMap(game, map, next)
+        if (!saved) throw new Error(`Map not found: ${game}/${map}`)
+        const nextVersion = saved.map?.version ?? next.version
+        notifyMapUpdated?.({ game, map, version: nextVersion })
+        return { scope: 'static', game, map, version: nextVersion, changed: true, ...extra }
+      } catch (error) {
+        if (error && error.status === 409 && attempt < 2) continue
+        throw error
+      }
     }
-    const next = structuredClone(found.map)
-    const changed = edit(next)
-    if (!changed) {
-      return { scope: 'static', game, map, version: currentVersion, changed: false, ...extra }
-    }
-    const beforeContent = structuredClone(found.map)
-    delete beforeContent.version
-    const afterContent = structuredClone(next)
-    delete afterContent.version
-    if (isDeepStrictEqual(beforeContent, afterContent)) {
-      return { scope: 'static', game, map, version: currentVersion, changed: false, ...extra }
-    }
-    next.version = currentVersion + 1
-    const saved = await store.saveMap(game, map, next)
-    if (!saved) throw new Error(`Map not found: ${game}/${map}`)
-    const nextVersion = saved.map?.version ?? next.version
-    notifyMapUpdated?.({ game, map, version: nextVersion })
-    return { scope: 'static', game, map, version: nextVersion, changed: true, ...extra }
+    throw new Error(`Map changed concurrently: ${game}/${map}. Try again.`)
   }
 
   server.registerTool(
     'map_cell_set',
     {
       title: 'Set map cell',
-      description: 'Replace one cell of a map without touching the rest of the document. Requires the current map version and returns the new version. Coordinates use the south-west origin: x grows east, y grows north (north = y+1, south = y-1).',
+      description: `Replace one cell of a map without touching the rest of the document. The map version is read and incremented automatically; no version parameter is needed. ${MAP_COORDINATES} ${MAP_CELL_FIELDS}`,
       inputSchema: {
         ...mapCellSchema,
-        cell: z.record(z.string(), z.unknown()).describe('Full cell object.'),
+        cell: z.record(z.string(), z.unknown()).describe('Full cell object; fields are described in the tool description.'),
       },
     },
-    async ({ game, map, version, x, y, floor = 0, cell }) => {
+    async ({ game, map, x, y, floor = 0, cell }) => {
       try {
         const key = `${x},${y},${floor}`
-        const result = await updateMapCell(game, map, version, (next) => {
+        const result = await updateMapCell(game, map, (next) => {
           next.cells = next.cells ?? {}
           next.cells[key] = structuredClone(cell)
           return true
@@ -439,16 +448,16 @@ export function createCodefunServer({
     'map_cell_patch',
     {
       title: 'Patch map cell',
-      description: 'Merge fields into one cell without touching the rest of the document. Objects merge, arrays replace, and null removes a field; an empty cell is removed. Requires the current map version and returns the new version. Coordinates use the south-west origin: x grows east, y grows north (north = y+1, south = y-1); to place something north of an NPC, use y+1.',
+      description: `Merge fields into one cell without touching the rest of the document. Objects merge, arrays replace, and null removes a field; an empty cell is removed. The map version is read and incremented automatically; no version parameter is needed. ${MAP_COORDINATES} ${MAP_CELL_FIELDS} ${MAP_CELL_PATCH_EXAMPLE}`,
       inputSchema: {
         ...mapCellSchema,
-        patch: z.record(z.string(), z.unknown()).describe('JSON Merge Patch for the cell.'),
+        patch: z.record(z.string(), z.unknown()).describe('JSON Merge Patch for the cell; example and fields are in the tool description.'),
       },
     },
-    async ({ game, map, version, x, y, floor = 0, patch }) => {
+    async ({ game, map, x, y, floor = 0, patch }) => {
       try {
         const key = `${x},${y},${floor}`
-        const result = await updateMapCell(game, map, version, (next) => {
+        const result = await updateMapCell(game, map, (next) => {
           next.cells = next.cells ?? {}
           const current = next.cells[key]
           const merged = mergePatch(
@@ -474,13 +483,13 @@ export function createCodefunServer({
     'map_cell_delete',
     {
       title: 'Delete map cell',
-      description: 'Delete one cell from a map without touching the rest of the document. Requires the current map version and returns the new version. Coordinates use the south-west origin: x grows east, y grows north (north = y+1, south = y-1).',
+      description: `Delete one cell from a map without touching the rest of the document. The map version is read and incremented automatically; no version parameter is needed. ${MAP_COORDINATES}`,
       inputSchema: mapCellSchema,
     },
-    async ({ game, map, version, x, y, floor = 0 }) => {
+    async ({ game, map, x, y, floor = 0 }) => {
       try {
         const key = `${x},${y},${floor}`
-        const result = await updateMapCell(game, map, version, (next) => {
+        const result = await updateMapCell(game, map, (next) => {
           if (!next.cells || !(key in next.cells)) return false
           delete next.cells[key]
           return true
@@ -496,11 +505,10 @@ export function createCodefunServer({
     'map_cells_patch',
     {
       title: 'Patch several map cells',
-      description: 'Apply JSON Merge Patches to several cells in one atomic read-modify-write. Objects merge, arrays replace, and null removes a field. A patch of null deletes the cell; an empty resulting cell is deleted. Requires the current map version, validates the whole map once and increments the version once. Coordinates use the south-west origin: x grows east, y grows north (north = y+1, south = y-1).',
+      description: `Apply JSON Merge Patches to several cells in one atomic read-modify-write. Objects merge, arrays replace, and null removes a field. A patch of null deletes the cell; an empty resulting cell is deleted. Duplicate x,y,floor entries are applied in list order and the last one wins. The map version is read and incremented automatically; no version parameter is needed. ${MAP_COORDINATES} ${MAP_CELL_FIELDS} ${MAP_CELLS_PATCH_EXAMPLE}`,
       inputSchema: {
         game: z.string().min(1).describe('Game id.'),
         map: z.string().min(1).describe('Map id.'),
-        version: z.number().int().nonnegative().describe('Current map version, as returned by map_read.'),
         cells: z.array(z.object({
           x: z.number().int().nonnegative().describe('Cell x; x grows east.'),
           y: z.number().int().nonnegative().describe('Cell y; y grows north (north = y+1, south = y-1).'),
@@ -509,7 +517,7 @@ export function createCodefunServer({
         })).min(1),
       },
     },
-    async ({ game, map, version, cells }) => {
+    async ({ game, map, cells }) => {
       try {
         const targets = cells.map((entry) => ({
           x: entry.x,
@@ -518,7 +526,7 @@ export function createCodefunServer({
           key: `${entry.x},${entry.y},${entry.floor ?? 0}`,
           patch: entry.patch,
         }))
-        const result = await updateMapCell(game, map, version, (next) => {
+        const result = await updateMapCell(game, map, (next) => {
           next.cells = next.cells ?? {}
           let changed = false
           for (const target of targets) {
