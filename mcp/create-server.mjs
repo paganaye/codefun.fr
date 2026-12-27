@@ -38,7 +38,7 @@ export function createCodefunServer({
     name: 'codefun',
     version: '0.1.0',
     instructions: [
-      'Codefun MCP tools are grouped by purpose: games and manifests (list_games, game_manifest_get, game_manifest_set, game_libraries_set, game_check, game_open), maps (map_read, map_write, map_create, map_delete, map_resize, map_script_get, map_script_set, map_check, map_cell_set, map_cell_patch, map_cells_patch, map_cell_delete, map_fill), tiles/charsets/effects/audio (image_list, image_create, image_update, image_delete, charset_create, charset_delete, effect_create, effect_update, effect_delete, audio_list, audio_create, audio_upload, audio_update, audio_delete), NPCs and items (npc_list, npc_save, npc_delete, item_list, item_save, item_delete), scripts (game_script_get, game_script_set, map_script_get, map_script_set), runtime and saves (game_state, game_view, game_screen, game_walk_to, game_interact, game_advance, game_choose, game_type, game_wait, game_save_get, game_save_checkpoint, game_save_restore).',
+      'Codefun MCP tools are grouped by purpose: games and manifests (list_games, game_manifest_get, game_manifest_set, game_libraries_set, game_check, game_open), maps (map_read, map_write, map_create, map_delete, map_resize, map_script_get, map_script_set, map_check, map_cells_patch, map_cells_search, map_fill), tiles/charsets/effects/audio (image_list, image_create, image_update, image_delete, charset_create, charset_delete, effect_create, effect_update, effect_delete, audio_list, audio_create, audio_upload, audio_update, audio_delete), NPCs and items (npc_list, npc_save, npc_delete, item_list, item_save, item_delete), scripts (game_script_get, game_script_set, map_script_get, map_script_set), runtime and saves (game_state, game_view, game_screen, game_walk_to, game_interact, game_advance, game_choose, game_type, game_wait, game_save_get, game_save_checkpoint, game_save_restore).',
       'Map coordinates use the south-west origin: x grows east, y grows north (north = y+1, south = y-1). Tile refs are "asset" or "asset@variant" (0-based variant, not rotation).',
     ].join(' '),
   })
@@ -319,10 +319,72 @@ export function createCodefunServer({
 
   const MAP_COORDINATES = 'Coordinates use the south-west origin: x grows east, y grows north (north = y+1, south = y-1).'
   const MAP_CELL_FIELDS = `Cell fields match map_read: ground, surface, wallS, wallN, roof and decor are tile refs. "asset" means variant 0; "asset@N" selects the 0-based variant N (a different drawn variant, not a rotation). npc is a placement such as { "char": "gardener", "interact": ["say('Hello')"] }; scripts is { "walk"?: string[], "interact"?: string[] }; indoor, category, tags and custom are metadata. Invalid tile refs, variants, NPC ids or scripts are refused before writing, with the cell and field in the error.`
-  const MAP_CELL_PATCH_EXAMPLE = `Example patch: { "ground": "grass_01", "decor": "fence_01@0" } or { "npc": { "char": "gardener", "interact": ["say('Hello')"] } }.`
   const MAP_CELLS_PATCH_EXAMPLE = `Example: cells: [{ "x": 12, "y": 7, "floor": 0, "patch": { "ground": "grass_01", "decor": "fence_01@0" } }, { "x": 12, "y": 8, "floor": 0, "patch": { "npc": { "char": "gardener", "interact": ["say('Hello')"] } } }]. The second cell is north of the first.`
   const MAP_FILL_EXAMPLE = 'Example: x1=10, y1=4, x2=14, y2=6, patch: { "ground": "grass_01" } paints a 5x3 rectangle. Bounds are inclusive; reversed corners are normalized.'
-  const LOCAL_MAP_SHAPE = `Scope "local" is the agent save's delta, not the shared source map: { "vars": { name: value }, "tiles": { "x,y,floor": { ground?, groundVariant?, surface?, surfaceVariant?, decor?, decorVariant?, decorTint?, decorFlip?, decorOffset?, data? } }, "npcs": { [key]: { ...vars } } }. Tile overrides sit over the source map, and ground/surface/decor may be null to remove a tile. NPC keys are the People character id for kind "char", or the mob runtime key (placement id, or "npc:<mapId>:<x>,<y>,<floor>"). map_cell_* and map_fill edit only the shared source map.`
+  const LOCAL_MAP_SHAPE = `Scope "local" is the agent save's delta, not the shared source map: { "vars": { name: value }, "tiles": { "x,y,floor": { ground?, groundVariant?, surface?, surfaceVariant?, decor?, decorVariant?, decorTint?, decorFlip?, decorOffset?, data? } }, "npcs": { [key]: { ...vars } } }. Tile overrides sit over the source map, and ground/surface/decor may be null to remove a tile. NPC keys are the People character id for kind "char", or the mob runtime key (placement id, or "npc:<mapId>:<x>,<y>,<floor>"). map_cells_patch and map_fill edit only the shared source map.`
+
+  function normalizedRange(min, max) {
+    const lower = min ?? -Infinity
+    const upper = max ?? Infinity
+    return lower <= upper ? [lower, upper] : [upper, lower]
+  }
+
+  function cellKeyParts(key) {
+    const [x, y, floor] = key.split(',').map(Number)
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(floor)) return null
+    return { x, y, floor }
+  }
+
+  function scriptLinesOf(value) {
+    if (Array.isArray(value)) return value
+    if (typeof value === 'string') return value.split('\n')
+    return null
+  }
+
+  function cellHasScript(cell) {
+    if (!cell || typeof cell !== 'object') return false
+    if (
+      cell.scripts &&
+      typeof cell.scripts === 'object' &&
+      Object.values(cell.scripts).some(
+        (lines) => Array.isArray(lines) && lines.some((line) => typeof line === 'string' && line.length > 0),
+      )
+    ) return true
+    if (cell.npc && typeof cell.npc === 'object') {
+      for (const field of ['interact', 'movement']) {
+        const lines = scriptLinesOf(cell.npc[field])
+        if (lines?.some((line) => typeof line === 'string' && line.length > 0)) return true
+      }
+    }
+    return false
+  }
+
+  function cellScriptMatches(cell, needle) {
+    if (!cell || typeof cell !== 'object') return []
+    const matches = []
+    if (cell.scripts && typeof cell.scripts === 'object') {
+      for (const [event, lines] of Object.entries(cell.scripts)) {
+        if (!Array.isArray(lines)) continue
+        lines.forEach((line, index) => {
+          if (typeof line === 'string' && line.toLowerCase().includes(needle)) {
+            matches.push({ field: `scripts.${event}`, line: index + 1, text: line })
+          }
+        })
+      }
+    }
+    if (cell.npc && typeof cell.npc === 'object') {
+      for (const field of ['interact', 'movement']) {
+        const lines = scriptLinesOf(cell.npc[field])
+        if (!lines) continue
+        lines.forEach((line, index) => {
+          if (typeof line === 'string' && line.toLowerCase().includes(needle)) {
+            matches.push({ field: `npc.${field}`, line: index + 1, text: line })
+          }
+        })
+      }
+    }
+    return matches
+  }
 
   server.registerTool(
     'map_read',
@@ -351,10 +413,112 @@ export function createCodefunServer({
   )
 
   server.registerTool(
+    'map_cells_search',
+    {
+      title: 'Search map cells',
+      description: `Search cells without returning the whole map. Scope "static" (default) searches the shared source map; scope "local" searches only the agent save's tile overrides and requires game_open first. Bounds are inclusive and reversed corners are normalized; floor bounds are inclusive. hasScript counts both cell.scripts and npc.interact/npc.movement. hasNpc/hasScript: true requires presence, false requires absence; omitted means no filter. text matches case-insensitively script lines in cell.scripts and npc.interact/npc.movement, and reports the matching lines. hasNpc, hasScript and text are static-only and return an error in local scope. limit defaults to 100 (maximum 1000); total and truncated describe the full result. ${MAP_COORDINATES} ${LOCAL_MAP_SHAPE}`,
+      inputSchema: {
+        game: z.string().min(1).describe('Game id.'),
+        map: z.string().min(1).describe('Map id.'),
+        scope: z.enum(['static', 'local']).optional().describe('Which map layer to search; defaults to static.'),
+        xmin: z.number().int().nonnegative().optional().describe('Minimum x, inclusive.'),
+        xmax: z.number().int().nonnegative().optional().describe('Maximum x, inclusive.'),
+        ymin: z.number().int().nonnegative().optional().describe('Minimum y, inclusive.'),
+        ymax: z.number().int().nonnegative().optional().describe('Maximum y, inclusive.'),
+        floormin: z.number().int().optional().describe('Minimum floor, inclusive.'),
+        floormax: z.number().int().optional().describe('Maximum floor, inclusive.'),
+        hasNpc: z.boolean().optional().describe('Require an NPC (true) or require no NPC (false).'),
+        hasScript: z.boolean().optional().describe('Require a cell or NPC script (true) or require none (false).'),
+        text: z.string().min(1).optional().describe('Case-insensitive text searched in cell and NPC scripts.'),
+        limit: z.number().int().min(1).max(1000).optional().describe('Maximum cells to return; defaults to 100.'),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ game, map, scope = 'static', xmin, xmax, ymin, ymax, floormin, floormax, hasNpc, hasScript, text, limit = 100 }) => {
+      try {
+        const [xlo, xhi] = normalizedRange(xmin, xmax)
+        const [ylo, yhi] = normalizedRange(ymin, ymax)
+        const [flo, fhi] = normalizedRange(floormin, floormax)
+        if (scope === 'local') {
+          if (hasNpc !== undefined || hasScript !== undefined || text !== undefined) {
+            return errorResult(new Error('hasNpc, hasScript and text are only supported with scope "static"'))
+          }
+          const local = await playSession.readLocalMap(game, map)
+          const entries = []
+          for (const [key, override] of Object.entries(local.data?.tiles ?? {})) {
+            const position = cellKeyParts(key)
+            if (!position) continue
+            if (
+              position.x < xlo || position.x > xhi ||
+              position.y < ylo || position.y > yhi ||
+              position.floor < flo || position.floor > fhi
+            ) continue
+            entries.push({ key, ...position, data: override })
+          }
+          entries.sort((a, b) => a.floor - b.floor || a.y - b.y || a.x - b.x)
+          const selected = entries.slice(0, limit)
+          return jsonResult({
+            scope: 'local',
+            game,
+            map,
+            saveId: local.saveId,
+            total: entries.length,
+            returned: selected.length,
+            truncated: entries.length > selected.length,
+            cells: Object.fromEntries(selected.map((entry) => [entry.key, entry.data])),
+          })
+        }
+
+        const found = await store.getMap(game, map).catch(() => null)
+        if (!found) return errorResult(new Error(`Map not found: ${game}/${map}`))
+        const needle = text?.toLowerCase()
+        const entries = []
+        for (const [key, cell] of Object.entries(found.map.cells ?? {})) {
+          const position = cellKeyParts(key)
+          if (!position) continue
+          if (
+            position.x < xlo || position.x > xhi ||
+            position.y < ylo || position.y > yhi ||
+            position.floor < flo || position.floor > fhi
+          ) continue
+          const npcPresent = Boolean(cell?.npc && typeof cell.npc === 'object')
+          if (hasNpc !== undefined && npcPresent !== hasNpc) continue
+          if (hasScript !== undefined && cellHasScript(cell) !== hasScript) continue
+          let matches
+          if (needle !== undefined) {
+            matches = cellScriptMatches(cell, needle)
+            if (!matches.length) continue
+          }
+          entries.push({ key, ...position, cell, matches })
+        }
+        entries.sort((a, b) => a.floor - b.floor || a.y - b.y || a.x - b.x)
+        const selected = entries.slice(0, limit)
+        const result = {
+          scope: 'static',
+          game,
+          map,
+          version: found.map.version ?? 0,
+          total: entries.length,
+          returned: selected.length,
+          truncated: entries.length > selected.length,
+          cells: Object.fromEntries(selected.map((entry) => [entry.key, entry.cell])),
+        }
+        if (needle !== undefined) {
+          result.matches = selected.flatMap((entry) =>
+            (entry.matches ?? []).map((match) => ({ cell: entry.key, ...match })))
+        }
+        return jsonResult(result)
+      } catch (error) {
+        return errorResult(error)
+      }
+    },
+  )
+
+  server.registerTool(
     'map_write',
     {
       title: 'Write map',
-      description: `Write a map. With scope "static", data is the full game map document. Set data.version to the current version to let the write increment it; the write fails with a version error and changes nothing when data.version is present and is neither the current version nor current+1. With scope "local", data is the complete local map entry; the whole entry is replaced. ${MAP_COORDINATES} ${LOCAL_MAP_SHAPE} For single-cell edits prefer map_cell_patch.`,
+      description: `Write a map. With scope "static", data is the full game map document. Set data.version to the current version to let the write increment it; the write fails with a version error and changes nothing when data.version is present and is neither the current version nor current+1. With scope "local", data is the complete local map entry; the whole entry is replaced. ${MAP_COORDINATES} ${LOCAL_MAP_SHAPE} For partial edits prefer map_cells_patch.`,
       inputSchema: {
         game: z.string().min(1).describe('Game id.'),
         map: z.string().min(1).describe('Map id.'),
@@ -388,14 +552,6 @@ export function createCodefunServer({
       }
     },
   )
-
-  const mapCellSchema = {
-    game: z.string().min(1).describe('Game id.'),
-    map: z.string().min(1).describe('Map id.'),
-    x: z.number().int().nonnegative().describe('Cell x; x grows east.'),
-    y: z.number().int().nonnegative().describe('Cell y; y grows north (north = y+1, south = y-1).'),
-    floor: z.number().int().optional().describe('Cell floor; defaults to 0.'),
-  }
 
   async function updateMapCell(game, map, edit, extra = {}, keys = null) {
     for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -460,84 +616,10 @@ export function createCodefunServer({
   }
 
   server.registerTool(
-    'map_cell_set',
-    {
-      title: 'Set map cell',
-      description: `Replace one cell of a map without touching the rest of the document. The map version is read and incremented automatically; no version parameter is needed. ${MAP_COORDINATES} ${MAP_CELL_FIELDS}`,
-      inputSchema: {
-        ...mapCellSchema,
-        cell: z.record(z.string(), z.unknown()).describe('Full cell object; fields are described in the tool description.'),
-      },
-    },
-    async ({ game, map, x, y, floor = 0, cell }) => {
-      try {
-        const key = `${x},${y},${floor}`
-        const result = await updateMapCell(game, map, (next) => {
-          next.cells = next.cells ?? {}
-          next.cells[key] = structuredClone(cell)
-          return true
-        }, { cell: key }, [key])
-        return jsonResult(result)
-      } catch (error) {
-        return errorResult(error)
-      }
-    },
-  )
-
-  server.registerTool(
-    'map_cell_patch',
-    {
-      title: 'Patch map cell',
-      description: `Merge fields into one cell without touching the rest of the document. Objects merge, arrays replace, and null removes a field; an empty cell is removed. The map version is read and incremented automatically; no version parameter is needed. ${MAP_COORDINATES} ${MAP_CELL_FIELDS} ${MAP_CELL_PATCH_EXAMPLE}`,
-      inputSchema: {
-        ...mapCellSchema,
-        patch: z.record(z.string(), z.unknown()).describe('JSON Merge Patch for the cell; example and fields are in the tool description.'),
-      },
-    },
-    async ({ game, map, x, y, floor = 0, patch }) => {
-      try {
-        const key = `${x},${y},${floor}`
-        const result = await updateMapCell(
-          game,
-          map,
-          (next) => patchCell(next, key, patch),
-          { cell: key },
-          [key],
-        )
-        return jsonResult(result)
-      } catch (error) {
-        return errorResult(error)
-      }
-    },
-  )
-
-  server.registerTool(
-    'map_cell_delete',
-    {
-      title: 'Delete map cell',
-      description: `Delete one cell from a map without touching the rest of the document. The map version is read and incremented automatically; no version parameter is needed. ${MAP_COORDINATES}`,
-      inputSchema: mapCellSchema,
-    },
-    async ({ game, map, x, y, floor = 0 }) => {
-      try {
-        const key = `${x},${y},${floor}`
-        const result = await updateMapCell(game, map, (next) => {
-          if (!next.cells || !(key in next.cells)) return false
-          delete next.cells[key]
-          return true
-        }, { cell: key })
-        return jsonResult(result)
-      } catch (error) {
-        return errorResult(error)
-      }
-    },
-  )
-
-  server.registerTool(
     'map_cells_patch',
     {
-      title: 'Patch several map cells',
-      description: `Apply JSON Merge Patches to several cells in one atomic read-modify-write. Objects merge, arrays replace, and null removes a field. A patch of null deletes the cell; an empty resulting cell is deleted. Duplicate x,y,floor entries are applied in list order and the last one wins. The map version is read and incremented automatically; no version parameter is needed. ${MAP_COORDINATES} ${MAP_CELL_FIELDS} ${MAP_CELLS_PATCH_EXAMPLE}`,
+      title: 'Patch map cells',
+      description: `Use this tool to set, patch or delete one or several cells in one atomic read-modify-write. Objects merge, arrays replace, and null removes a field. A patch of null deletes the cell; an empty resulting cell is deleted. Duplicate x,y,floor entries are applied in list order and the last one wins. The map version is read and incremented automatically; no version parameter is needed. ${MAP_COORDINATES} ${MAP_CELL_FIELDS} ${MAP_CELLS_PATCH_EXAMPLE}`,
       inputSchema: {
         game: z.string().min(1).describe('Game id.'),
         map: z.string().min(1).describe('Map id.'),
