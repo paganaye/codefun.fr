@@ -2423,7 +2423,7 @@ async function openIde(_initialScreen = 'workspace'): Promise<void> {
   if (!game) return
   if (props.version && saveIdent.value) {
     // Une version publiée est en lecture seule : l'IDE travaille toujours sur dev.
-    window.location.href = `${saveBasePath(saveIdent.value)}/ide`
+    window.location.href = `${saveBasePath(saveIdent.value)}/code`
     return
   }
   const editorMapId = runtimeGame?.getCurrentMap() ?? codeMap.value

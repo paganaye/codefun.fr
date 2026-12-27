@@ -80,7 +80,7 @@ Navigation principale :
 Le bouton **Play / Stop** est séparé des onglets : il rend les commandes au
 joueur sans fermer l'IDE.
 
-Chaque partie de l'IDE a une URL sous `/g<jeu>/p<joueur>/s<sauvegarde>/ide` :
+Chaque partie de l'IDE a une URL sous `/g<jeu>/p<joueur>/s<sauvegarde>/code` :
 pages Game, éditeurs de map et de script, personnages, objets, bibliothèque,
 éditeurs d'images et de sons, éditeur bitmap et éditeur de couche. La carte,
 l'étage, la case et l'élément ouvert sont conservés dans l'URL quand ils sont

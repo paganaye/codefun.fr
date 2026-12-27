@@ -62,5 +62,5 @@ export function idePageTitle(
       ? `${name} - ${options.documentKind} - ${gameName}`
       : `${name} - ${gameName}`
   }
-  return `IDE - ${gameName}`
+  return `Code - ${gameName}`
 }

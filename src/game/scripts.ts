@@ -20,7 +20,7 @@ interface CompiledWorld {
   libraries: Array<{ name: string; as: string }>
   /** Fonctions déclarées dans les scripts du monde. */
   ownFunctions: Map<string, ScriptFunction>
-  /** Cache des fonctions visibles : propres + librairies déclarées. */
+  /** Cache des fonctions visibles : propres + librairies atteignables. */
   visibleFunctions?: Map<string, ScriptFunction>
 }
 
@@ -177,21 +177,40 @@ export class ScriptRunner {
     return order
   }
 
-  /** Fonctions visibles depuis un monde : les siennes, puis ses librairies. */
+  /**
+   * Fonctions visibles depuis un monde : les siennes, puis celles de ses
+   * librairies et de leurs propres librairies, récursivement, sans doublon.
+   */
   private visibleFunctions(worldId: string): Map<string, ScriptFunction> {
     const world = this.worlds.get(worldId)
     if (!world) return new Map()
     if (world.visibleFunctions) return world.visibleFunctions
-    const visible = new Map<string, ScriptFunction>()
+    return this.rebuildVisibleFunctions(worldId, new Set())
+  }
+
+  /** Recalcule en place les fonctions visibles d'un monde et de sa chaîne. */
+  private rebuildVisibleFunctions(
+    worldId: string,
+    visiting: Set<string>,
+  ): Map<string, ScriptFunction> {
+    const world = this.worlds.get(worldId)
+    if (!world) return new Map()
+    let visible = world.visibleFunctions
+    if (!visible) {
+      visible = new Map()
+      world.visibleFunctions = visible
+    }
+    if (visiting.has(worldId)) return visible
+    visiting.add(worldId)
+    visible.clear()
     for (const [name, fn] of world.ownFunctions) visible.set(name, fn)
     for (const ref of world.libraries) {
-      const library = this.worlds.get(ref.name)
-      if (!library) continue
-      for (const [name, fn] of library.ownFunctions) {
+      const libraryVisible = this.rebuildVisibleFunctions(ref.name, visiting)
+      for (const [name, fn] of libraryVisible) {
         if (!visible.has(name)) visible.set(name, fn)
       }
     }
-    world.visibleFunctions = visible
+    visiting.delete(worldId)
     return visible
   }
 
@@ -213,17 +232,7 @@ export class ScriptRunner {
     world.ownFunctions.set(name, fn)
     for (const target of this.worlds.values()) {
       if (!target.visibleFunctions) continue
-      const visible = new Map<string, ScriptFunction>()
-      for (const [key, value] of target.ownFunctions) visible.set(key, value)
-      for (const ref of target.libraries) {
-        const library = this.worlds.get(ref.name)
-        if (!library) continue
-        for (const [key, value] of library.ownFunctions) {
-          if (!visible.has(key)) visible.set(key, value)
-        }
-      }
-      target.visibleFunctions.clear()
-      for (const [key, value] of visible) target.visibleFunctions.set(key, value)
+      this.rebuildVisibleFunctions(target.id, new Set())
     }
   }
 

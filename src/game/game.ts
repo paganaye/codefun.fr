@@ -2080,8 +2080,16 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
   }
 
   function worldLibraryChain(worldId: string): string[] {
-    const refs = program.worlds[worldId]?.libraries ?? []
-    return [worldId, ...refs.map((ref) => ref.name)]
+    const chain: string[] = []
+    const seen = new Set<string>()
+    const visit = (id: string): void => {
+      if (seen.has(id)) return
+      seen.add(id)
+      chain.push(id)
+      for (const ref of program.worlds[id]?.libraries ?? []) visit(ref.name)
+    }
+    visit(worldId)
+    return chain
   }
 
   function findUnqualifiedVar(

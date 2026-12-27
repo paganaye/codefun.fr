@@ -58,8 +58,8 @@ const emit = defineEmits<{
       </svg>
     </UiBarButton>
     <UiBarButton
-      :label="fullscreen ? 'Show IDE' : 'Fullscreen'"
-      :title="fullscreen ? 'Return to the IDE' : 'Hide the IDE and fill the page with the game'"
+      :label="fullscreen ? 'Show code' : 'Fullscreen'"
+      :title="fullscreen ? 'Return to the code' : 'Hide the code and fill the page with the game'"
       @click="emit('toggleFullscreen')"
     >
       <svg v-if="fullscreen" viewBox="0 0 24 24" aria-hidden="true">

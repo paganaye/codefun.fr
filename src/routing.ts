@@ -77,17 +77,17 @@ function decodeSegment(value: string): string {
 export function buildIdePath(ide: IdeRoute): string {
   switch (ide.screen) {
     case 'workspace':
-      return '/ide'
+      return '/code'
     case 'list':
-      return `/ide/${ide.list}`
+      return `/code/${ide.list}`
     case 'character':
-      return `/ide/${ide.list}/${encodeURIComponent(ide.id)}`
+      return `/code/${ide.list}/${encodeURIComponent(ide.id)}`
     case 'map':
-      return `/ide/maps/${encodeURIComponent(ide.mapId)}`
+      return `/code/maps/${encodeURIComponent(ide.mapId)}`
     case 'image':
-      return `/ide/images/${encodeURIComponent(ide.assetId)}`
+      return `/code/images/${encodeURIComponent(ide.assetId)}`
     case 'effect':
-      return `/ide/effects/${encodeURIComponent(ide.effectId)}`
+      return `/code/effects/${encodeURIComponent(ide.effectId)}`
   }
 }
 
@@ -233,7 +233,7 @@ function parseLocation(pathname: string, search = ''): { route: AppRoute; canoni
   const remainder = parts.slice(3)
   let ide: IdeRoute | null = null
   if (remainder.length > 0) {
-    if (remainder[0] !== 'ide') return { route: { kind: 'menu', screen: 'welcome' }, canonicalUrl: null }
+    if (remainder[0] !== 'code') return { route: { kind: 'menu', screen: 'welcome' }, canonicalUrl: null }
     const parsed = parseIdeRoute(remainder.slice(1))
     if (!parsed) return { route: { kind: 'menu', screen: 'welcome' }, canonicalUrl: null }
     const rawView = params.get('view')

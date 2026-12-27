@@ -24,6 +24,9 @@ The manifest format is strictly `{ name, as }`. The legacy string format
 - `as` is the local alias used to qualify accesses in scripts.
 - The order of the array is the fallback order for unqualified names in scripts
   owned by that world.
+- Libraries are reachable recursively: a world also sees the libraries declared
+  by its libraries, each library and its own dependencies before the next
+  declared library, without duplicates.
 - Libraries are a game-level declaration. There is no `import` syntax in the
   script language.
 
@@ -73,7 +76,7 @@ For code owned by the game:
 
 ```text
 1. game variables/functions
-2. libraries declared by the game, in order
+2. libraries reachable from the game, recursively, in declaration order
 3. map variables, then player variables (variables only)
 ```
 
@@ -81,7 +84,7 @@ For code owned by library B:
 
 ```text
 1. B's own variables/functions
-2. libraries declared by B, in order
+2. libraries reachable from B, recursively, in declaration order
 3. map variables, then player variables (variables only)
 ```
 
@@ -90,6 +93,10 @@ both. B only sees A if B declares A in its own `libraries`. For unqualified
 names, a library does not automatically see the host game's own `gamevars`.
 `game.x` and `player.x` are different: they always target the host game's
 gamevars and the current player's variables, not the library's own scope.
+
+Transitive reachability does not expose siblings. If the host game imports A
+and B, and A imports C, the host game sees A, C and B in that order, while B
+only sees its own declarations unless it imports C itself.
 
 The first matching name wins. An unqualified name that matches nothing is an
 unknown identifier.
@@ -299,10 +306,10 @@ variable map.
 The imported libraries page is available at:
 
 ```text
-/g2/p1/s1/ide/library/libraries
+/g2/p1/s1/code/library/libraries
 ```
 
-The shorter URL `/g2/p1/s1/ide/library` redirects to it.
+The shorter URL `/g2/p1/s1/code/library` redirects to it.
 
 The page lists the imported libraries in resolution order and allows:
 

@@ -184,15 +184,15 @@ async function openIde(targetGame: string): Promise<void> {
       .filter((save) => save.game === targetGame)
       .sort((left, right) => String(right.updatedAt).localeCompare(String(left.updatedAt)))[0]
     if (existing) {
-      window.location.href = `${savePath(existing.id)}/ide`
+      window.location.href = `${savePath(existing.id)}/code`
       return
     }
     const save = await GameData.createSaveFor(targetGame)
     if (!save) {
-      error.value = `Could not open the IDE for ${targetGame}.`
+      error.value = `Could not open Code for ${targetGame}.`
       return
     }
-    window.location.href = `${saveUrl(save.id)}/ide`
+    window.location.href = `${saveUrl(save.id)}/code`
   } finally {
     openingIde.value = false
   }

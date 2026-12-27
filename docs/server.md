@@ -30,7 +30,7 @@ deltastore/store/
 Une partie a un identifiant stable de la forme `g2_p1_g1`. L'URL canonique
 est `/g2/p1/s1` ; le format court `/2/1/1` est redirigé vers elle. Le numéro
 final est attribué par couple jeu/propriétaire. Les vues de l'IDE s'ajoutent
-sous `/ide/...` avec le même préfixe de partie.
+sous `/code/...` avec le même préfixe de partie.
 
 Un jeu peut déclarer `"libraries": ["g1"]` dans `game.json`. La résolution
 des assets (tuiles, effets, personnages, icônes UI) cherche d'abord dans le
