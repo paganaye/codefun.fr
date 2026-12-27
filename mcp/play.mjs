@@ -53,6 +53,101 @@ function readBrowserState() {
   }
 }
 
+function readBrowserView(size) {
+  const game = window.codefun
+  const map = game.mapObject
+  const snapshot = game.snapshot()
+  const player = snapshot.player
+  const floor = player.floor
+  const mapId = map.data.id
+
+  const npcQueries = new Set()
+  map.forEachNpc((x, y, npcFloor, npc) => {
+    const query = npc?.char || npc?.npc || npc?.id || npc?.name
+    if (query) npcQueries.add(String(query))
+  })
+  const actorsById = new Map()
+  for (const query of npcQueries) {
+    const found = game.getActor(query)
+    const actors = Array.isArray(found) ? found : found ? [found] : []
+    for (const actor of actors) {
+      if (!actor || actor.map !== mapId || actor.floor !== floor) continue
+      actorsById.set(actor.id, {
+        id: actor.id,
+        name: actor.name,
+        x: actor.x,
+        y: actor.y,
+      })
+    }
+  }
+  const actors = [...actorsById.values()]
+
+  const tileRef = (asset, variant) => asset
+    ? (variant ? `${asset}@${variant}` : asset)
+    : undefined
+  const originX = player.x - Math.floor(size / 2)
+  const originY = player.y - Math.floor((size - 1) / 2)
+  const rows = []
+  for (let row = 0; row < size; row++) {
+    const y = originY + size - 1 - row
+    const cells = []
+    for (let column = 0; column < size; column++) {
+      const x = originX + column
+      if (!map.isInside(x, y)) {
+        cells.push(null)
+        continue
+      }
+      const cell = {
+        x,
+        y,
+        walkable: map.isWalkableTile(x, y, floor),
+      }
+      const ground = map.groundIdAt(x, y, floor)
+      if (ground) cell.ground = tileRef(ground, map.groundVariantAt(x, y, floor))
+      const surface = map.surfaceAt(x, y, floor)
+      if (surface) cell.surface = tileRef(surface, map.surfaceVariantAt(x, y, floor))
+      const wallS = map.wallExtAt(x, y, floor)
+      if (wallS) cell.wallS = tileRef(wallS, map.wallExtVariantAt(x, y, floor))
+      const wallN = map.wallIntAt(x, y, floor)
+      if (wallN) cell.wallN = tileRef(wallN, map.wallIntVariantAt(x, y, floor))
+      const roof = map.roofAt(x, y, floor)
+      if (roof) cell.roof = tileRef(roof, map.roofVariantAt(x, y, floor))
+      const decor = map.decorAt(x, y, floor)
+      if (decor) {
+        cell.decor = tileRef(decor, map.decorVariantAt(x, y, floor))
+        const tint = map.decorTintAt(x, y, floor)
+        if (tint) cell.decorTint = tint
+        const flip = map.decorFlipAt(x, y, floor)
+        if (flip) cell.decorFlip = flip
+        const offset = map.decorOffsetAt(x, y, floor)
+        if (offset && (offset.x || offset.y)) cell.decorOffset = offset
+      }
+      const cellNpcs = actors.filter((actor) => actor.x === x && actor.y === y)
+      if (cellNpcs.length) cell.npcs = cellNpcs
+      if (player.x === x && player.y === y) cell.player = true
+      cells.push(cell)
+    }
+    rows.push(cells)
+  }
+  return {
+    map: mapId,
+    floor,
+    size,
+    player: {
+      x: player.x,
+      y: player.y,
+      facing: player.facing,
+    },
+    region: {
+      minX: originX,
+      maxX: originX + size - 1,
+      minY: originY,
+      maxY: originY + size - 1,
+    },
+    rows,
+  }
+}
+
 function identityScript({ origin, identity }) {
   return `(() => {
   try {
@@ -117,6 +212,7 @@ class PlaySession {
     this.statePath = resolve(
       process.env.CODEFUN_PLAY_STATE ?? DEFAULT_STATE_PATH,
     )
+    this.checkpointsPath = `${this.statePath}.checkpoints.json`
     this.saved = null
     this.browser = null
     this.current = null
@@ -140,6 +236,28 @@ class PlaySession {
   async saveState() {
     await mkdir(dirname(this.statePath), { recursive: true })
     await writeFile(this.statePath, JSON.stringify(this.saved, null, 2), { mode: 0o600 })
+  }
+
+  async loadCheckpoints() {
+    try {
+      const checkpoints = JSON.parse(await readFile(this.checkpointsPath, 'utf8'))
+      if (!checkpoints || typeof checkpoints !== 'object' || Array.isArray(checkpoints)) {
+        throw new Error(`Invalid checkpoints file: ${this.checkpointsPath}`)
+      }
+      return checkpoints
+    } catch (error) {
+      if (error.code === 'ENOENT') return {}
+      throw error
+    }
+  }
+
+  async saveCheckpoints(checkpoints) {
+    await mkdir(dirname(this.checkpointsPath), { recursive: true })
+    await writeFile(
+      this.checkpointsPath,
+      JSON.stringify(checkpoints, null, 2),
+      { mode: 0o600 },
+    )
   }
 
   async api(path, { method = 'GET', body } = {}) {
@@ -211,6 +329,51 @@ class PlaySession {
     }
   }
 
+  async findSave(gameId) {
+    const state = await this.loadState()
+    const listed = await this.api('/api/saves')
+    const saves = Array.isArray(listed?.saves) ? listed.saves : []
+    return saves.find((entry) => entry.id === state.saves[gameId])
+      ?? saves.find((entry) => entry.game === gameId)
+      ?? null
+  }
+
+  async readLocalMap(gameId, mapId) {
+    await this.ensureReady()
+    const save = await this.findSave(gameId)
+    if (!save) throw new Error(`No agent save for ${gameId}; call game_open first.`)
+    const loaded = await this.api(`/api/saves/${encodeURIComponent(save.id)}`)
+    const data = loaded?.save?.shared?.maps?.[mapId]
+      ?? { vars: {}, tiles: {}, npcs: {} }
+    return { scope: 'local', game: gameId, map: mapId, saveId: save.id, data }
+  }
+
+  async writeLocalMap(gameId, mapId, data) {
+    await this.ensureReady()
+    const save = await this.findSave(gameId)
+    if (!save) throw new Error(`No agent save for ${gameId}; call game_open first.`)
+    const state = await this.loadState()
+    state.saves[gameId] = save.id
+    await this.saveState()
+    const loaded = await this.api(`/api/saves/${encodeURIComponent(save.id)}`)
+    const current = loaded?.save
+    if (!current?.shared) throw new Error('Unable to read the current save')
+    const maps = { ...(current.shared.maps ?? {}), [mapId]: data }
+    const batchId = `mcp-map-${Date.now()}-${randomBytes(4).toString('hex')}`
+    const response = await this.api(`/api/saves/${encodeURIComponent(save.id)}/instance`, {
+      method: 'PATCH',
+      body: { batchId, patch: { replace: { maps } } },
+    })
+    return {
+      scope: 'local',
+      game: gameId,
+      map: mapId,
+      saveId: save.id,
+      batchId,
+      instanceRevision: response?.revision ?? null,
+    }
+  }
+
   async open(gameId) {
     await this.ensureReady()
     const save = await this.ensureSave(gameId)
@@ -246,6 +409,85 @@ class PlaySession {
     )
     this.current = { game: save.game, save: save.id, url, baseUrl: this.baseUrl }
     return this.state()
+  }
+
+  async readCurrentSave() {
+    await this.requireOpen()
+    // Let pending instance patches reach the server; player state is overlaid
+    // from the live runtime below.
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    const live = await this.state()
+    const loaded = await this.api(`/api/saves/${encodeURIComponent(this.current.save)}`)
+    const save = loaded?.save
+    if (!save?.shared || !save.player?.playervars) {
+      throw new Error('Unable to read the current save')
+    }
+    const playervars = {
+      ...save.player.playervars,
+      ...live.playervars,
+      player: live.player,
+      inventory: live.bag?.items ?? live.playervars?.inventory ?? [],
+    }
+    return {
+      game: save.game,
+      saveId: save.id,
+      shared: save.shared,
+      player: { playervars },
+    }
+  }
+
+  async getSave() {
+    return this.readCurrentSave()
+  }
+
+  async captureCheckpoint(name) {
+    const document = await this.readCurrentSave()
+    const checkpoints = await this.loadCheckpoints()
+    const createdAt = new Date().toISOString()
+    checkpoints[name] = {
+      game: document.game,
+      saveId: document.saveId,
+      createdAt,
+      shared: document.shared,
+      player: document.player,
+    }
+    await this.saveCheckpoints(checkpoints)
+    return {
+      name,
+      game: document.game,
+      saveId: document.saveId,
+      createdAt,
+    }
+  }
+
+  async restoreCheckpoint(name, scope = 'both') {
+    const checkpoints = await this.loadCheckpoints()
+    const checkpoint = checkpoints[name]
+    if (!checkpoint) {
+      const names = Object.keys(checkpoints)
+      throw new Error(
+        `Unknown checkpoint: ${name}`
+          + (names.length ? ` (available: ${names.join(', ')})` : ' (none saved)'),
+      )
+    }
+    if (!['both', 'instance', 'player'].includes(scope)) {
+      throw new Error(`Invalid restore scope: ${scope}`)
+    }
+    await this.close()
+    await this.ensureReady()
+    const save = await this.ensureSave(checkpoint.game)
+    const loaded = await this.api(`/api/saves/${encodeURIComponent(save.id)}`)
+    const current = loaded?.save
+    if (!current?.shared || !current.player) {
+      throw new Error('Unable to read the current save')
+    }
+    const shared = scope === 'player' ? current.shared : checkpoint.shared
+    const player = scope === 'instance' ? current.player : checkpoint.player
+    await this.api(`/api/saves/${encodeURIComponent(save.id)}`, {
+      method: 'PUT',
+      body: { shared, player },
+    })
+    return this.open(checkpoint.game)
   }
 
   async requireOpen() {
@@ -289,6 +531,17 @@ class PlaySession {
     const result = await this.browser.send('Page.captureScreenshot', { format: 'png' })
     if (!result?.data) throw new Error('Chrome returned an empty screenshot')
     return result.data
+  }
+
+  async view(size) {
+    await this.requireOpen()
+    try {
+      const view = await this.browser.evaluate(`(${readBrowserView.toString()})(${size})`)
+      if (!view) throw new Error('Game runtime did not expose a view')
+      return view
+    } catch (error) {
+      throw new Error(`Unable to read game view: ${errorMessage(error)}`)
+    }
   }
 
   async walkTo({ x, y, floor }) {

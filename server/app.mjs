@@ -203,7 +203,7 @@ export function createApp({
       }
 
       if (pathname === '/mcp') {
-        await handleMcpRequest(req, res, { store, token: mcpToken })
+        await handleMcpRequest(req, res, { store, token: mcpToken, notifyMapUpdated })
         return
       }
 

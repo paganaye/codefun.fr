@@ -24,7 +24,7 @@ function sameToken(left, right) {
  * Stateless Streamable HTTP endpoint. Each POST gets a fresh server and
  * transport; no session id is issued, so any request can hit any instance.
  */
-export async function handleMcpRequest(req, res, { store, token }) {
+export async function handleMcpRequest(req, res, { store, token, notifyMapUpdated = null }) {
   if (!token) {
     return sendJson(
       res,
@@ -50,7 +50,7 @@ export async function handleMcpRequest(req, res, { store, token }) {
   }
 
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined })
-  const server = createCodefunServer({ store })
+  const server = createCodefunServer({ store, notifyMapUpdated })
   await server.connect(transport)
   res.on('close', () => {
     transport.close()

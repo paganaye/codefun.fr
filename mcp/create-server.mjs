@@ -9,7 +9,7 @@ function libraryNames(game) {
 }
 
 /** Builds an MCP server whose tools act on the given GameStore. */
-export function createCodefunServer({ store }) {
+export function createCodefunServer({ store, notifyMapUpdated = null }) {
   const server = new McpServer({ name: 'codefun', version: '0.1.0' })
 
   const errorResult = (error) => ({
@@ -75,6 +75,31 @@ export function createCodefunServer({ store }) {
     async () => {
       try {
         return jsonResult(await playSession.state())
+      } catch (error) {
+        return errorResult(error)
+      }
+    },
+  )
+
+  server.registerTool(
+    'game_view',
+    {
+      title: 'Game view',
+      description: 'Read a square window around the player on the same floor as JSON: effective map layers, walkability, and current NPC positions. Scripts are not included. Rows are ordered from north (max y) to south; cells include absolute x and y.',
+      inputSchema: {
+        size: z
+          .number()
+          .int()
+          .min(1)
+          .max(32)
+          .optional()
+          .describe('Window width and height; defaults to 8.'),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ size }) => {
+      try {
+        return jsonResult(await playSession.view(size ?? 8))
       } catch (error) {
         return errorResult(error)
       }
@@ -196,6 +221,130 @@ export function createCodefunServer({ store }) {
     async ({ ms }) => {
       try {
         return jsonResult(await playSession.wait(ms))
+      } catch (error) {
+        return errorResult(error)
+      }
+    },
+  )
+
+  const checkpointName = z
+    .string()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/)
+    .describe('Checkpoint name: 1-64 letters, digits, underscores or hyphens.')
+
+  server.registerTool(
+    'game_save_get',
+    {
+      title: 'Get full save',
+      description: 'Read the current agent save as JSON: shared instance state plus the live player state.',
+      annotations: { readOnlyHint: true },
+    },
+    async () => {
+      try {
+        return jsonResult(await playSession.getSave())
+      } catch (error) {
+        return errorResult(error)
+      }
+    },
+  )
+
+  server.registerTool(
+    'game_save_checkpoint',
+    {
+      title: 'Save checkpoint',
+      description: 'Store the current agent save (instance and player) as a named checkpoint on the MCP server.',
+      inputSchema: { name: checkpointName },
+    },
+    async ({ name }) => {
+      try {
+        return jsonResult(await playSession.captureCheckpoint(name))
+      } catch (error) {
+        return errorResult(error)
+      }
+    },
+  )
+
+  server.registerTool(
+    'game_save_restore',
+    {
+      title: 'Restore checkpoint',
+      description: 'Restore a named checkpoint into the agent save and reopen the game. Scope "both" restores instance and player; "instance" or "player" restores only that part.',
+      inputSchema: {
+        name: checkpointName,
+        scope: z
+          .enum(['both', 'instance', 'player'])
+          .optional()
+          .describe('What to restore; defaults to both.'),
+      },
+    },
+    async ({ name, scope }) => {
+      try {
+        return jsonResult(await playSession.restoreCheckpoint(name, scope))
+      } catch (error) {
+        return errorResult(error)
+      }
+    },
+  )
+
+  server.registerTool(
+    'map_read',
+    {
+      title: 'Read map',
+      description: 'Read a map. Scope "static" returns the shared game map document. Scope "local" returns the instance map entry (vars, tiles, npcs) of the agent dedicated save.',
+      inputSchema: {
+        game: z.string().min(1).describe('Game id.'),
+        map: z.string().min(1).describe('Map id.'),
+        scope: z.enum(['static', 'local']).describe('Which map layer to read.'),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ game, map, scope }) => {
+      try {
+        const found = await store.getMap(game, map).catch(() => null)
+        if (!found) return errorResult(new Error(`Map not found: ${game}/${map}`))
+        if (scope === 'static') {
+          return jsonResult({ scope: 'static', game, map, data: found.map })
+        }
+        return jsonResult(await playSession.readLocalMap(game, map))
+      } catch (error) {
+        return errorResult(error)
+      }
+    },
+  )
+
+  server.registerTool(
+    'map_write',
+    {
+      title: 'Write map',
+      description: 'Write a map. With scope "static", data is the full game map document and increments the map version when the supplied version is the current one. With scope "local", data is the instance map entry (vars, tiles, npcs) for the agent dedicated save.',
+      inputSchema: {
+        game: z.string().min(1).describe('Game id.'),
+        map: z.string().min(1).describe('Map id.'),
+        scope: z.enum(['static', 'local']).describe('Which map layer to write.'),
+        data: z.record(z.string(), z.unknown()).describe('Map document for static, instance entry for local.'),
+      },
+    },
+    async ({ game, map, scope, data }) => {
+      try {
+        const found = await store.getMap(game, map).catch(() => null)
+        if (!found) return errorResult(new Error(`Map not found: ${game}/${map}`))
+        if (scope === 'local') {
+          return jsonResult(await playSession.writeLocalMap(game, map, data))
+        }
+        const currentVersion = Number(found.map.version) || 0
+        const next = structuredClone(data)
+        if (next.version === undefined || next.version === currentVersion) {
+          next.version = currentVersion + 1
+        } else if (next.version !== currentVersion + 1) {
+          return errorResult(
+            new Error(`Expected map version ${currentVersion + 1}, got ${String(next.version)}`),
+          )
+        }
+        const saved = await store.saveMap(game, map, next)
+        if (!saved) return errorResult(new Error(`Map not found: ${game}/${map}`))
+        const version = saved.map?.version ?? next.version
+        notifyMapUpdated?.({ game, map, version })
+        return jsonResult({ scope: 'static', game, map, version })
       } catch (error) {
         return errorResult(error)
       }
