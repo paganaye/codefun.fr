@@ -150,10 +150,10 @@ export function createCodefunServer({
     'game_walk_to',
     {
       title: 'Walk to cell',
-      description: 'Walk the player to a cell on the current floor, then return the JSON game state. Fails while a dialogue or UI is open.',
+      description: 'Walk the player to a cell on the current floor, then return the JSON game state. Fails while a dialogue or UI is open. Coordinates use the south-west origin: x grows east, y grows north (north = y+1, south = y-1).',
       inputSchema: {
-        x: z.number().int().min(0).describe('Target cell x.'),
-        y: z.number().int().min(0).describe('Target cell y.'),
+        x: z.number().int().min(0).describe('Target cell x; x grows east.'),
+        y: z.number().int().min(0).describe('Target cell y; y grows north (north = y+1, south = y-1).'),
         floor: z.number().int().min(0).optional().describe('Current floor; omit to use the player floor.'),
       },
     },
@@ -313,7 +313,7 @@ export function createCodefunServer({
     'map_read',
     {
       title: 'Read map',
-      description: 'Read a map. Scope "static" returns the shared game map document. Scope "local" returns the instance map entry (vars, tiles, npcs) of the agent dedicated save.',
+      description: 'Read a map. Scope "static" returns the shared game map document. Scope "local" returns the instance map entry (vars, tiles, npcs) of the agent dedicated save. Cell keys are x,y,floor with the south-west origin: x grows east, y grows north (north = y+1, south = y-1).',
       inputSchema: {
         game: z.string().min(1).describe('Game id.'),
         map: z.string().min(1).describe('Map id.'),
@@ -339,7 +339,7 @@ export function createCodefunServer({
     'map_write',
     {
       title: 'Write map',
-      description: 'Write a map. With scope "static", data is the full game map document and increments the map version when the supplied version is the current one. With scope "local", data is the instance map entry (vars, tiles, npcs) for the agent dedicated save.',
+      description: 'Write a map. With scope "static", data is the full game map document and increments the map version when the supplied version is the current one. With scope "local", data is the instance map entry (vars, tiles, npcs) for the agent dedicated save. Cell keys are x,y,floor and use the south-west origin: x grows east, y grows north (north = y+1, south = y-1). For single-cell edits prefer map_cell_patch.',
       inputSchema: {
         game: z.string().min(1).describe('Game id.'),
         map: z.string().min(1).describe('Map id.'),
@@ -378,8 +378,8 @@ export function createCodefunServer({
     game: z.string().min(1).describe('Game id.'),
     map: z.string().min(1).describe('Map id.'),
     version: z.number().int().nonnegative().describe('Current map version, as returned by map_read.'),
-    x: z.number().int().nonnegative().describe('Cell x.'),
-    y: z.number().int().nonnegative().describe('Cell y.'),
+    x: z.number().int().nonnegative().describe('Cell x; x grows east.'),
+    y: z.number().int().nonnegative().describe('Cell y; y grows north (north = y+1, south = y-1).'),
     floor: z.number().int().optional().describe('Cell floor; defaults to 0.'),
   }
 
@@ -414,7 +414,7 @@ export function createCodefunServer({
     'map_cell_set',
     {
       title: 'Set map cell',
-      description: 'Replace one cell of a map without touching the rest of the document. Requires the current map version and returns the new version.',
+      description: 'Replace one cell of a map without touching the rest of the document. Requires the current map version and returns the new version. Coordinates use the south-west origin: x grows east, y grows north (north = y+1, south = y-1).',
       inputSchema: {
         ...mapCellSchema,
         cell: z.record(z.string(), z.unknown()).describe('Full cell object.'),
@@ -439,7 +439,7 @@ export function createCodefunServer({
     'map_cell_patch',
     {
       title: 'Patch map cell',
-      description: 'Merge fields into one cell without touching the rest of the document. Objects merge, arrays replace, and null removes a field; an empty cell is removed. Requires the current map version and returns the new version.',
+      description: 'Merge fields into one cell without touching the rest of the document. Objects merge, arrays replace, and null removes a field; an empty cell is removed. Requires the current map version and returns the new version. Coordinates use the south-west origin: x grows east, y grows north (north = y+1, south = y-1); to place something north of an NPC, use y+1.',
       inputSchema: {
         ...mapCellSchema,
         patch: z.record(z.string(), z.unknown()).describe('JSON Merge Patch for the cell.'),
@@ -474,7 +474,7 @@ export function createCodefunServer({
     'map_cell_delete',
     {
       title: 'Delete map cell',
-      description: 'Delete one cell from a map without touching the rest of the document. Requires the current map version and returns the new version.',
+      description: 'Delete one cell from a map without touching the rest of the document. Requires the current map version and returns the new version. Coordinates use the south-west origin: x grows east, y grows north (north = y+1, south = y-1).',
       inputSchema: mapCellSchema,
     },
     async ({ game, map, version, x, y, floor = 0 }) => {
@@ -485,6 +485,71 @@ export function createCodefunServer({
           delete next.cells[key]
           return true
         }, { cell: key })
+        return jsonResult(result)
+      } catch (error) {
+        return errorResult(error)
+      }
+    },
+  )
+
+  server.registerTool(
+    'map_cells_patch',
+    {
+      title: 'Patch several map cells',
+      description: 'Apply JSON Merge Patches to several cells in one atomic read-modify-write. Objects merge, arrays replace, and null removes a field. A patch of null deletes the cell; an empty resulting cell is deleted. Requires the current map version, validates the whole map once and increments the version once. Coordinates use the south-west origin: x grows east, y grows north (north = y+1, south = y-1).',
+      inputSchema: {
+        game: z.string().min(1).describe('Game id.'),
+        map: z.string().min(1).describe('Map id.'),
+        version: z.number().int().nonnegative().describe('Current map version, as returned by map_read.'),
+        cells: z.array(z.object({
+          x: z.number().int().nonnegative().describe('Cell x; x grows east.'),
+          y: z.number().int().nonnegative().describe('Cell y; y grows north (north = y+1, south = y-1).'),
+          floor: z.number().int().optional().describe('Cell floor; defaults to 0.'),
+          patch: z.union([z.record(z.string(), z.unknown()), z.null()]).describe('JSON Merge Patch for the cell; null deletes the cell.'),
+        })).min(1),
+      },
+    },
+    async ({ game, map, version, cells }) => {
+      try {
+        const targets = cells.map((entry) => ({
+          x: entry.x,
+          y: entry.y,
+          floor: entry.floor ?? 0,
+          key: `${entry.x},${entry.y},${entry.floor ?? 0}`,
+          patch: entry.patch,
+        }))
+        const result = await updateMapCell(game, map, version, (next) => {
+          next.cells = next.cells ?? {}
+          let changed = false
+          for (const target of targets) {
+            if (target.patch === null) {
+              if (target.key in next.cells) {
+                delete next.cells[target.key]
+                changed = true
+              }
+              continue
+            }
+            const current = next.cells[target.key]
+            const before = current && typeof current === 'object' && !Array.isArray(current)
+              ? current
+              : {}
+            const merged = mergePatch(before, target.patch)
+            const empty =
+              merged && typeof merged === 'object' && !Array.isArray(merged)
+                ? Object.keys(merged).length === 0
+                : false
+            if (empty) {
+              if (target.key in next.cells) {
+                delete next.cells[target.key]
+                changed = true
+              }
+            } else if (!isDeepStrictEqual(current, merged)) {
+              next.cells[target.key] = merged
+              changed = true
+            }
+          }
+          return changed
+        }, { cells: targets.map(({ x, y, floor }) => ({ x, y, floor })) })
         return jsonResult(result)
       } catch (error) {
         return errorResult(error)
