@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { isDeepStrictEqual } from 'node:util'
 import { playSession } from './play.mjs'
 import { registerEditorTools } from './editor.mjs'
+import { checkMapCells } from './check.mjs'
 
 function libraryNames(game) {
   return (game.libraries ?? [])
@@ -33,7 +34,14 @@ export function createCodefunServer({
   audio = null,
   notifyMapUpdated = null,
 }) {
-  const server = new McpServer({ name: 'codefun', version: '0.1.0' })
+  const server = new McpServer({
+    name: 'codefun',
+    version: '0.1.0',
+    instructions: [
+      'Codefun MCP tools are grouped by purpose: games and manifests (list_games, game_manifest_get, game_manifest_set, game_libraries_set, game_check, game_open), maps (map_read, map_write, map_create, map_delete, map_resize, map_script_get, map_script_set, map_check, map_cell_set, map_cell_patch, map_cells_patch, map_cell_delete, map_fill), tiles/charsets/effects/audio (image_list, image_create, image_update, image_delete, charset_create, charset_delete, effect_create, effect_update, effect_delete, audio_list, audio_create, audio_upload, audio_update, audio_delete), NPCs and items (npc_list, npc_save, npc_delete, item_list, item_save, item_delete), scripts (game_script_get, game_script_set, map_script_get, map_script_set), runtime and saves (game_state, game_view, game_screen, game_walk_to, game_interact, game_advance, game_choose, game_type, game_wait, game_save_get, game_save_checkpoint, game_save_restore).',
+      'Map coordinates use the south-west origin: x grows east, y grows north (north = y+1, south = y-1). Tile refs are "asset" or "asset@variant" (0-based variant, not rotation).',
+    ].join(' '),
+  })
 
   const errorResult = (error) => ({
     isError: true,
@@ -309,11 +317,18 @@ export function createCodefunServer({
     },
   )
 
+  const MAP_COORDINATES = 'Coordinates use the south-west origin: x grows east, y grows north (north = y+1, south = y-1).'
+  const MAP_CELL_FIELDS = `Cell fields match map_read: ground, surface, wallS, wallN, roof and decor are tile refs. "asset" means variant 0; "asset@N" selects the 0-based variant N (a different drawn variant, not a rotation). npc is a placement such as { "char": "gardener", "interact": ["say('Hello')"] }; scripts is { "walk"?: string[], "interact"?: string[] }; indoor, category, tags and custom are metadata. Invalid tile refs, variants, NPC ids or scripts are refused before writing, with the cell and field in the error.`
+  const MAP_CELL_PATCH_EXAMPLE = `Example patch: { "ground": "grass_01", "decor": "fence_01@0" } or { "npc": { "char": "gardener", "interact": ["say('Hello')"] } }.`
+  const MAP_CELLS_PATCH_EXAMPLE = `Example: cells: [{ "x": 12, "y": 7, "floor": 0, "patch": { "ground": "grass_01", "decor": "fence_01@0" } }, { "x": 12, "y": 8, "floor": 0, "patch": { "npc": { "char": "gardener", "interact": ["say('Hello')"] } } }]. The second cell is north of the first.`
+  const MAP_FILL_EXAMPLE = 'Example: x1=10, y1=4, x2=14, y2=6, patch: { "ground": "grass_01" } paints a 5x3 rectangle. Bounds are inclusive; reversed corners are normalized.'
+  const LOCAL_MAP_SHAPE = `Scope "local" is the agent save's delta, not the shared source map: { "vars": { name: value }, "tiles": { "x,y,floor": { ground?, groundVariant?, surface?, surfaceVariant?, decor?, decorVariant?, decorTint?, decorFlip?, decorOffset?, data? } }, "npcs": { [key]: { ...vars } } }. Tile overrides sit over the source map, and ground/surface/decor may be null to remove a tile. NPC keys are the People character id for kind "char", or the mob runtime key (placement id, or "npc:<mapId>:<x>,<y>,<floor>"). map_cell_* and map_fill edit only the shared source map.`
+
   server.registerTool(
     'map_read',
     {
       title: 'Read map',
-      description: 'Read a map. Scope "static" returns the shared game map document. Scope "local" returns the instance map entry (vars, tiles, npcs) of the agent dedicated save. Cell keys are x,y,floor with the south-west origin: x grows east, y grows north (north = y+1, south = y-1).',
+      description: `Read a map. Scope "static" returns the shared game map document. Cell keys are x,y,floor; ${MAP_COORDINATES} ${LOCAL_MAP_SHAPE}`,
       inputSchema: {
         game: z.string().min(1).describe('Game id.'),
         map: z.string().min(1).describe('Map id.'),
@@ -339,7 +354,7 @@ export function createCodefunServer({
     'map_write',
     {
       title: 'Write map',
-      description: 'Write a map. With scope "static", data is the full game map document. Set data.version to the current version to let the write increment it; the write fails with a version error and changes nothing when data.version is present and is neither the current version nor current+1. With scope "local", data is the instance map entry (vars, tiles, npcs) for the agent dedicated save. Cell keys are x,y,floor and use the south-west origin: x grows east, y grows north (north = y+1, south = y-1). For single-cell edits prefer map_cell_patch.',
+      description: `Write a map. With scope "static", data is the full game map document. Set data.version to the current version to let the write increment it; the write fails with a version error and changes nothing when data.version is present and is neither the current version nor current+1. With scope "local", data is the complete local map entry; the whole entry is replaced. ${MAP_COORDINATES} ${LOCAL_MAP_SHAPE} For single-cell edits prefer map_cell_patch.`,
       inputSchema: {
         game: z.string().min(1).describe('Game id.'),
         map: z.string().min(1).describe('Map id.'),
@@ -374,11 +389,6 @@ export function createCodefunServer({
     },
   )
 
-  const MAP_COORDINATES = 'Coordinates use the south-west origin: x grows east, y grows north (north = y+1, south = y-1).'
-  const MAP_CELL_FIELDS = `Cell fields match map_read: ground, surface, wallS, wallN, roof and decor are tile refs like "grass_01" or "fence_01@0"; npc is a placement such as { "char": "gardener", "interact": ["say('Hello')"] }; scripts is { "walk"?: string[], "interact"?: string[] }; indoor, category, tags and custom are metadata.`
-  const MAP_CELL_PATCH_EXAMPLE = `Example patch: { "ground": "grass_01", "decor": "fence_01@0" } or { "npc": { "char": "gardener", "interact": ["say('Hello')"] } }.`
-  const MAP_CELLS_PATCH_EXAMPLE = `Example: cells: [{ "x": 12, "y": 7, "floor": 0, "patch": { "ground": "grass_01", "decor": "fence_01@0" } }, { "x": 12, "y": 8, "floor": 0, "patch": { "npc": { "char": "gardener", "interact": ["say('Hello')"] } } }]. The second cell is north of the first.`
-
   const mapCellSchema = {
     game: z.string().min(1).describe('Game id.'),
     map: z.string().min(1).describe('Map id.'),
@@ -387,7 +397,7 @@ export function createCodefunServer({
     floor: z.number().int().optional().describe('Cell floor; defaults to 0.'),
   }
 
-  async function updateMapCell(game, map, edit, extra = {}) {
+  async function updateMapCell(game, map, edit, extra = {}, keys = null) {
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const found = await store.getMap(game, map).catch(() => null)
       if (!found) throw new Error(`Map not found: ${game}/${map}`)
@@ -404,6 +414,15 @@ export function createCodefunServer({
       if (isDeepStrictEqual(beforeContent, afterContent)) {
         return { scope: 'static', game, map, version: currentVersion, changed: false, ...extra }
       }
+      if (keys?.length) {
+        const checked = await checkMapCells({ store, assets, gameId: game, map: next, keys })
+        if (!checked.ok) {
+          const details = checked.errors
+            .map((error) => `${error.location}: ${error.message}`)
+            .join('; ')
+          throw new Error(`Invalid map cell write: ${details}`)
+        }
+      }
       next.version = currentVersion + 1
       try {
         const saved = await store.saveMap(game, map, next)
@@ -417,6 +436,27 @@ export function createCodefunServer({
       }
     }
     throw new Error(`Map changed concurrently: ${game}/${map}. Try again.`)
+  }
+
+  function patchCell(next, key, patch) {
+    next.cells = next.cells ?? {}
+    const current = next.cells[key]
+    const before = current && typeof current === 'object' && !Array.isArray(current)
+      ? current
+      : {}
+    const merged = mergePatch(before, patch)
+    const empty =
+      merged && typeof merged === 'object' && !Array.isArray(merged)
+        ? Object.keys(merged).length === 0
+        : false
+    if (empty) {
+      if (!(key in next.cells)) return false
+      delete next.cells[key]
+      return true
+    }
+    if (isDeepStrictEqual(current, merged)) return false
+    next.cells[key] = merged
+    return true
   }
 
   server.registerTool(
@@ -436,7 +476,7 @@ export function createCodefunServer({
           next.cells = next.cells ?? {}
           next.cells[key] = structuredClone(cell)
           return true
-        }, { cell: key })
+        }, { cell: key }, [key])
         return jsonResult(result)
       } catch (error) {
         return errorResult(error)
@@ -457,21 +497,13 @@ export function createCodefunServer({
     async ({ game, map, x, y, floor = 0, patch }) => {
       try {
         const key = `${x},${y},${floor}`
-        const result = await updateMapCell(game, map, (next) => {
-          next.cells = next.cells ?? {}
-          const current = next.cells[key]
-          const merged = mergePatch(
-            current && typeof current === 'object' && !Array.isArray(current) ? current : {},
-            patch,
-          )
-          const empty =
-            merged && typeof merged === 'object' && !Array.isArray(merged)
-              ? Object.keys(merged).length === 0
-              : false
-          if (empty) delete next.cells[key]
-          else next.cells[key] = merged
-          return true
-        }, { cell: key })
+        const result = await updateMapCell(
+          game,
+          map,
+          (next) => patchCell(next, key, patch),
+          { cell: key },
+          [key],
+        )
         return jsonResult(result)
       } catch (error) {
         return errorResult(error)
@@ -537,27 +569,57 @@ export function createCodefunServer({
               }
               continue
             }
-            const current = next.cells[target.key]
-            const before = current && typeof current === 'object' && !Array.isArray(current)
-              ? current
-              : {}
-            const merged = mergePatch(before, target.patch)
-            const empty =
-              merged && typeof merged === 'object' && !Array.isArray(merged)
-                ? Object.keys(merged).length === 0
-                : false
-            if (empty) {
-              if (target.key in next.cells) {
-                delete next.cells[target.key]
-                changed = true
-              }
-            } else if (!isDeepStrictEqual(current, merged)) {
-              next.cells[target.key] = merged
-              changed = true
-            }
+            if (patchCell(next, target.key, target.patch)) changed = true
           }
           return changed
-        }, { cells: targets.map(({ x, y, floor }) => ({ x, y, floor })) })
+        }, {
+          cells: targets.map(({ x, y, floor }) => ({ x, y, floor })),
+        }, targets.map((target) => target.key))
+        return jsonResult(result)
+      } catch (error) {
+        return errorResult(error)
+      }
+    },
+  )
+
+  server.registerTool(
+    'map_fill',
+    {
+      title: 'Fill map rectangle',
+      description: `Apply the same JSON Merge Patch to every cell in an inclusive rectangle on one floor. Objects merge, arrays replace, and null removes a field; an empty cell is removed. The map version is read and incremented automatically; no version parameter is needed. ${MAP_COORDINATES} ${MAP_CELL_FIELDS} ${MAP_FILL_EXAMPLE}`,
+      inputSchema: {
+        game: z.string().min(1).describe('Game id.'),
+        map: z.string().min(1).describe('Map id.'),
+        x1: z.number().int().nonnegative().describe('First corner x; x grows east.'),
+        y1: z.number().int().nonnegative().describe('First corner y; y grows north (north = y+1, south = y-1).'),
+        x2: z.number().int().nonnegative().describe('Second corner x; x grows east.'),
+        y2: z.number().int().nonnegative().describe('Second corner y; y grows north (north = y+1, south = y-1).'),
+        floor: z.number().int().optional().describe('Cell floor; defaults to 0.'),
+        patch: z.record(z.string(), z.unknown()).describe('JSON Merge Patch applied to every cell; example and fields are in the tool description.'),
+      },
+    },
+    async ({ game, map, x1, y1, x2, y2, floor = 0, patch }) => {
+      try {
+        const box = {
+          x1: Math.min(x1, x2),
+          y1: Math.min(y1, y2),
+          x2: Math.max(x1, x2),
+          y2: Math.max(y1, y2),
+          floor,
+        }
+        const keys = []
+        for (let y = box.y1; y <= box.y2; y += 1) {
+          for (let x = box.x1; x <= box.x2; x += 1) {
+            keys.push(`${x},${y},${floor}`)
+          }
+        }
+        const result = await updateMapCell(game, map, (next) => {
+          let changed = false
+          for (const key of keys) {
+            if (patchCell(next, key, patch)) changed = true
+          }
+          return changed
+        }, { bounds: box, cellCount: keys.length }, keys)
         return jsonResult(result)
       } catch (error) {
         return errorResult(error)

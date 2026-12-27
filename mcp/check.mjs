@@ -24,64 +24,81 @@ async function catalogs(store, assets, gameId) {
   }
 }
 
+function checkCellContent(cell, key, catalog, report, label) {
+  if (!cell || typeof cell !== 'object' || Array.isArray(cell)) return
+  for (const field of LAYER_FIELDS) {
+    const value = cell[field]
+    if (!value) continue
+    const ref = parseTileRef(value)
+    if (!ref) {
+      report(label(`cell ${key} ${field}`), `invalid tile reference ${JSON.stringify(value)}`)
+      continue
+    }
+    const meta = catalog.metas.get(ref.asset)
+    if (!meta) {
+      report(label(`cell ${key} ${field}`), `unknown tile asset "${ref.asset}"`)
+      continue
+    }
+    const variants = Math.max(1, Math.trunc(meta.variants ?? 1))
+    if (ref.variant >= variants) {
+      report(
+        label(`cell ${key} ${field}`),
+        `variant ${ref.variant} out of range for "${ref.asset}" (${variants})`,
+      )
+    }
+  }
+  if (cell.scripts && typeof cell.scripts === 'object') {
+    for (const [event, lines] of Object.entries(cell.scripts)) {
+      if (!Array.isArray(lines)) {
+        report(label(`cell ${key} ${event}`), 'script lines must be an array')
+        continue
+      }
+      checkScript(lines, label(`cell ${key} ${event}`), report)
+    }
+  }
+  if (cell.npc && typeof cell.npc === 'object') {
+    const id = cell.npc.char || cell.npc.npc
+    if (!id) {
+      report(label(`cell ${key} npc`), 'missing char or npc id')
+    } else if (!catalog.npcIds.has(id)) {
+      report(label(`cell ${key} npc`), `unknown npc "${id}"`)
+    }
+    for (const field of ['interact', 'movement']) {
+      const code = cell.npc[field]
+      if (code === undefined || code === null) continue
+      const lines = Array.isArray(code)
+        ? code
+        : typeof code === 'string'
+          ? code.split('\n')
+          : null
+      if (!lines) {
+        report(label(`cell ${key} npc.${field}`), 'expected string or string[]')
+        continue
+      }
+      checkScript(lines, label(`cell ${key} npc.${field}`), report)
+    }
+  }
+}
+
 function checkMapContent(map, catalog, report, prefix = '') {
   const label = (suffix) => `${prefix}${suffix}`
   checkScript(map.script, label('map script'), report)
   for (const [key, cell] of Object.entries(map.cells ?? {})) {
-    if (!cell || typeof cell !== 'object') continue
-    for (const field of LAYER_FIELDS) {
-      const value = cell[field]
-      if (!value) continue
-      const ref = parseTileRef(value)
-      if (!ref) {
-        report(label(`cell ${key} ${field}`), `invalid tile reference ${JSON.stringify(value)}`)
-        continue
-      }
-      const meta = catalog.metas.get(ref.asset)
-      if (!meta) {
-        report(label(`cell ${key} ${field}`), `unknown tile asset "${ref.asset}"`)
-        continue
-      }
-      const variants = Math.max(1, Math.trunc(meta.variants ?? 1))
-      if (ref.variant >= variants) {
-        report(
-          label(`cell ${key} ${field}`),
-          `variant ${ref.variant} out of range for "${ref.asset}" (${variants})`,
-        )
-      }
-    }
-    if (cell.scripts && typeof cell.scripts === 'object') {
-      for (const [event, lines] of Object.entries(cell.scripts)) {
-        if (!Array.isArray(lines)) {
-          report(label(`cell ${key} ${event}`), 'script lines must be an array')
-          continue
-        }
-        checkScript(lines, label(`cell ${key} ${event}`), report)
-      }
-    }
-    if (cell.npc && typeof cell.npc === 'object') {
-      const id = cell.npc.char || cell.npc.npc
-      if (!id) {
-        report(label(`cell ${key} npc`), 'missing char or npc id')
-      } else if (!catalog.npcIds.has(id)) {
-        report(label(`cell ${key} npc`), `unknown npc "${id}"`)
-      }
-      for (const field of ['interact', 'movement']) {
-        const code = cell.npc[field]
-        if (code === undefined || code === null) continue
-        const lines = Array.isArray(code)
-          ? code
-          : typeof code === 'string'
-            ? code.split('\n')
-            : null
-        if (!lines) {
-          report(label(`cell ${key} npc.${field}`), 'expected string or string[]')
-          continue
-        }
-        checkScript(lines, label(`cell ${key} npc.${field}`), report)
-      }
-    }
+    checkCellContent(cell, key, catalog, report, label)
   }
+}
+
+/** Validates only the given cells of a candidate map. */
+export async function checkMapCells({ store, assets, gameId, map, keys }) {
+  const catalog = await catalogs(store, assets, gameId)
+  const errors = []
+  const report = (location, message) => errors.push({ location, message })
+  const label = (suffix) => suffix
+  for (const key of new Set(keys)) {
+    const cell = map.cells?.[key]
+    if (cell) checkCellContent(cell, key, catalog, report, label)
+  }
+  return { ok: errors.length === 0, errors }
 }
 
 /** Validates every map (or one map) of a game without writing anything. */
