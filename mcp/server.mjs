@@ -9,7 +9,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { DeltaStore } from '../server/deltastore.ts'
-import { GameStore } from '../server/store.mjs'
+import { GameAssetStore, GameAudioStore, GameStore } from '../server/store.mjs'
 import { createCodefunServer } from './create-server.mjs'
 import { closePlaySession } from './play.mjs'
 
@@ -30,7 +30,11 @@ async function openWorld() {
 
 const world = await openWorld()
 
-const server = createCodefunServer({ store: world.store })
+const server = createCodefunServer({
+  store: world.store,
+  assets: new GameAssetStore(world.store),
+  audio: new GameAudioStore(world.store),
+})
 
 await server.connect(new StdioServerTransport())
 

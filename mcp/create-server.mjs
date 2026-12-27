@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { playSession } from './play.mjs'
+import { registerEditorTools } from './editor.mjs'
 
 function libraryNames(game) {
   return (game.libraries ?? [])
@@ -9,7 +10,12 @@ function libraryNames(game) {
 }
 
 /** Builds an MCP server whose tools act on the given GameStore. */
-export function createCodefunServer({ store, notifyMapUpdated = null }) {
+export function createCodefunServer({
+  store,
+  assets = null,
+  audio = null,
+  notifyMapUpdated = null,
+}) {
   const server = new McpServer({ name: 'codefun', version: '0.1.0' })
 
   const errorResult = (error) => ({
@@ -350,6 +356,15 @@ export function createCodefunServer({ store, notifyMapUpdated = null }) {
       }
     },
   )
+
+  registerEditorTools(server, {
+    store,
+    assets,
+    audio,
+    notifyMapUpdated,
+    jsonResult,
+    errorResult,
+  })
 
   return server
 }
