@@ -148,6 +148,8 @@ complète : posséder le token suffit.
 `secret.json` contient aussi l'email de récupération (`email`, unique entre les
 comptes) et les hashes des liens de récupération en cours, valables 30 minutes
 et à usage unique. Consommer un lien ajoute un jeton sans révoquer les anciens.
+Voir [email-and-recovery.md](email-and-recovery.md) pour le flux détaillé et
+la configuration SMTP/DNS de production.
 
 ## Temps réel
 
