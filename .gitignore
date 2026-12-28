@@ -50,4 +50,7 @@ build/
 /deltastore/snapshots/g[0-9][0-9]*/
 /deltastore/store/i18n/g[0-9][0-9]*/
 /deltastore/store/publication/g[0-9][0-9]*.json
-/deltastore/store/saves/g[0-9][0-9]*_*.json
+
+# Users and saves are local runtime data, never repository data.
+/deltastore/store/players/
+/deltastore/store/saves/

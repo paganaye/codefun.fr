@@ -81,9 +81,14 @@ export function attachRealtime(server, playerStore = null, saveStore = null) {
   /** Dernière notification par carte, pour dédupliquer route et watcher. */
   const recentMapUpdates = new Map()
 
-  function isLocalSocket(socket) {
+  function isLoopbackAddress(address) {
+    return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1'
+  }
+
+  function isLocalDevSocket(socket) {
     const host = String(socket.handshake.headers?.host ?? '').split(':')[0]
-    return host === 'localhost' || host === '127.0.0.1' || host === '[::1]'
+    const localHost = host === 'localhost' || host === '127.0.0.1' || host === '[::1]'
+    return localHost && isLoopbackAddress(socket.handshake.address)
   }
   let nextPlayerNumber = 1
 
@@ -178,7 +183,7 @@ export function attachRealtime(server, playerStore = null, saveStore = null) {
           player = await playerStore.login(
             typeof requestedUid === 'string' ? requestedUid : null,
             token,
-            { allowDevOwner: isLocalSocket(socket) },
+            { allowDevOwner: isLocalDevSocket(socket) },
           )
         } catch (error) {
           console.warn('[présence] authentification impossible', error.message)

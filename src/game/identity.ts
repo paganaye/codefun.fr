@@ -31,17 +31,8 @@ export interface Me {
 
 const IDENTITIES_KEY = 'codefun.identities.v1'
 const ACTIVE_KEY = 'codefun.identity.active.v1'
-/** Legacy flag used only by the one-time CodeFun team migration. */
-const EXPLICIT_KEY = 'codefun.identity.explicit.v1'
-const DEV_MIGRATED_KEY = 'codefun.identity.devMigrated.v1'
-/** Dev owner profile available on localhost; its fixed token is never sent remotely. */
-const DEV_OWNER_TOKEN = '00000000-0000-0000-0000-000000000000'
-const LOCAL_OWNER: Identity = {
-  id: 'localhost-owner',
-  label: 'CodeFun team',
-  token: DEV_OWNER_TOKEN,
-  uid: '1',
-}
+/** Local profile id used by the retired shared dev-owner shortcut. */
+const RETIRED_LOCAL_OWNER_ID = 'localhost-owner'
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{8,120}$/
 const SHARE_CODE_PATTERN = /^[0-9a-f]{16}$/
 
@@ -67,18 +58,27 @@ function writeIdentities(identities: Identity[]): void {
   localStorage.setItem(IDENTITIES_KEY, JSON.stringify(identities))
 }
 
-function isLocalDevHost(): boolean {
-  const localHost =
-    window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-  return localHost && window.location.port === '5173'
-}
-
 function readStoredIdentities(): Identity[] {
   try {
     const parsed = JSON.parse(localStorage.getItem(IDENTITIES_KEY) ?? '[]')
     return Array.isArray(parsed) ? parsed.filter(isIdentity) : []
   } catch {
     return []
+  }
+}
+
+/** Removes the retired shared dev-owner profile that used a public token. */
+function removeRetiredLocalOwner(): void {
+  try {
+    const identities = readStoredIdentities()
+    const kept = identities.filter((identity) => identity.id !== RETIRED_LOCAL_OWNER_ID)
+    if (kept.length === identities.length) return
+    writeIdentities(kept)
+    if (localStorage.getItem(ACTIVE_KEY) === RETIRED_LOCAL_OWNER_ID) {
+      localStorage.removeItem(ACTIVE_KEY)
+    }
+  } catch {
+    // localStorage unavailable.
   }
 }
 
@@ -199,7 +199,7 @@ function persistIdentity(
 
 /** Adds (or finds) a profile from a token and returns it; activation is separate. */
 export async function addIdentityByToken(rawToken: string): Promise<AddIdentityResult> {
-  const token = rawToken.trim()
+  const token = rawToken.replace(/\s+/g, '')
   if (!TOKEN_PATTERN.test(token)) return { error: 'invalid-token' }
   const known = listIdentities().find((identity) => identity.token === token)
   if (known) return { identity: known, created: false }
@@ -380,42 +380,4 @@ export async function saveMe(input: {
   }
 }
 
-/**
- * One-time migration: the old localhost build exposed a CodeFun team profile
- * implicitly. Store it as a normal disconnectable profile for existing browsers.
- */
-function migrateLocalDevOwner(): void {
-  if (!isLocalDevHost()) return
-  try {
-    if (localStorage.getItem(DEV_MIGRATED_KEY) === '1') return
-    const hadState =
-      localStorage.getItem(IDENTITIES_KEY) !== null ||
-      localStorage.getItem(ACTIVE_KEY) !== null ||
-      localStorage.getItem(EXPLICIT_KEY) !== null
-    if (hadState) {
-      const identities = readStoredIdentities()
-      let devIdentity = identities.find(
-        (identity) =>
-          identity.id === LOCAL_OWNER.id ||
-          identity.token === LOCAL_OWNER.token ||
-          identity.uid === LOCAL_OWNER.uid,
-      )
-      if (!devIdentity) {
-        devIdentity = { ...LOCAL_OWNER }
-        identities.push(devIdentity)
-        writeIdentities(identities)
-      }
-      const wasExplicit = localStorage.getItem(EXPLICIT_KEY) === '1'
-      const active = localStorage.getItem(ACTIVE_KEY) ?? ''
-      const activeExists = identities.some((identity) => identity.id === active)
-      if (devIdentity && (!wasExplicit || !activeExists)) {
-        localStorage.setItem(ACTIVE_KEY, devIdentity.id)
-      }
-    }
-    localStorage.setItem(DEV_MIGRATED_KEY, '1')
-  } catch {
-    // localStorage unavailable: the login page will show.
-  }
-}
-
-migrateLocalDevOwner()
+removeRetiredLocalOwner()

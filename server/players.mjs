@@ -9,8 +9,10 @@ const UID = /^(0|[1-9][0-9]*)$/
 const PLAYER_DIR = /^p(0|[1-9][0-9]*)$/
 const PLAYER_FORMAT = 'codefun-player@1'
 const SECRET_FORMAT = 'codefun-player-secret@1'
-const DEV_OWNER_TOKEN = '00000000-0000-0000-0000-000000000000'
 const DEV_OWNER_UID = '1'
+/** SHA-256 of the retired public dev token; revoke it from existing data. */
+const RETIRED_DEV_OWNER_TOKEN_HASH =
+  '12b9377cbe7e5c94e8a70d9d23929523d14afa954793130f8a3959c7b849aca8'
 const CHAR_SET = /^[a-z0-9][a-z0-9_-]{0,63}$/
 const CHAR_LAYER = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
 const CHAR_FILE = /^[A-Za-z0-9._-]{1,120}\.(png|json)$/
@@ -69,6 +71,7 @@ export class PlayerStore {
   constructor(deltaStore) {
     this.deltaStore = deltaStore
     this.nextUid = 1
+    this.devOwnerTokenHash = null
     this.createLock = Promise.resolve()
     this.shareLock = Promise.resolve()
     this.loginLocks = new Map()
@@ -126,12 +129,31 @@ export class PlayerStore {
       const match = PLAYER_DIR.exec(entry.name)
       if (match) max = Math.max(max, Number(match[1]))
     }
-    this.nextUid = max + 1
+    // uid 1 is reserved for the local dev owner even before player 1 exists.
+    this.nextUid = Math.max(max + 1, 2)
+    await this.revokeRetiredDevOwnerToken()
   }
 
   tokenHash(token) {
     if (typeof token !== 'string' || !TOKEN.test(token)) return null
     return createHash('sha256').update(token).digest('hex')
+  }
+
+  /** Sets the local-only token that boots player 1 in development. */
+  setDevOwnerToken(token) {
+    const hash = this.tokenHash(token)
+    if (!hash) throw new Error('invalid dev owner token')
+    this.devOwnerTokenHash = hash
+  }
+
+  async revokeRetiredDevOwnerToken() {
+    const secret = await this.readSecret(DEV_OWNER_UID)
+    if (!secret || !Array.isArray(secret.tokenHashes)) return
+    if (!secret.tokenHashes.includes(RETIRED_DEV_OWNER_TOKEN_HASH)) return
+    secret.tokenHashes = secret.tokenHashes.filter(
+      (hash) => hash !== RETIRED_DEV_OWNER_TOKEN_HASH,
+    )
+    await this.deltaStore.setJson(this.secretPath(DEV_OWNER_UID), secret)
   }
 
   /** Serializes share-code creation and redemption. */
@@ -240,6 +262,10 @@ export class PlayerStore {
     }
     if (secretChanged) await this.deltaStore.setJson(this.secretPath(player.uid), secret)
 
+    return this.markSeen(player)
+  }
+
+  async markSeen(player) {
     const seen = Date.parse(player.lastSeenAt ?? '')
     if (!Number.isFinite(seen) || Date.now() - seen > 60_000) {
       player.lastSeenAt = nowIso()
@@ -259,11 +285,12 @@ export class PlayerStore {
       .filter((uid) => UID.test(uid))
   }
 
-  async ensureDevOwner(tokenHashValue) {
+  async ensureDevOwner() {
     const uid = DEV_OWNER_UID
     let player = await this.readPlayer(uid)
     let secret = await this.readSecret(uid)
     const timestamp = nowIso()
+    let changed = false
     if (!player) {
       player = {
         format: PLAYER_FORMAT,
@@ -273,22 +300,23 @@ export class PlayerStore {
         createdAt: timestamp,
         lastSeenAt: timestamp,
       }
-    } else {
+      changed = true
+    } else if (player.role !== 'god') {
       player.role = 'god'
+      changed = true
     }
     if (!secret) {
       secret = {
         format: SECRET_FORMAT,
         uid,
-        tokenHashes: [tokenHashValue],
+        tokenHashes: [],
         passwordHash: null,
         email: null,
         phone: null,
       }
-    } else if (!Array.isArray(secret.tokenHashes) || !secret.tokenHashes.includes(tokenHashValue)) {
-      secret.tokenHashes = [...new Set([...(secret.tokenHashes ?? []), tokenHashValue])]
+      changed = true
     }
-    await this.writePlayerPair(player, secret)
+    if (changed) await this.writePlayerPair(player, secret)
     return player
   }
 
@@ -324,8 +352,19 @@ export class PlayerStore {
   async login(requestedUid, token, options = {}) {
     const hash = this.tokenHash(token)
     if (!hash) return null
-    if (token === DEV_OWNER_TOKEN) {
-      return options.allowDevOwner ? this.ensureDevOwner(hash) : null
+    if (this.devOwnerTokenHash && hash === this.devOwnerTokenHash) {
+      if (!options.allowDevOwner) return null
+      return this.withLoginLock(hash, async () => {
+        let player = await this.readPlayer(DEV_OWNER_UID)
+        let secret = await this.readSecret(DEV_OWNER_UID)
+        if (!player || !secret || player.role !== 'god') {
+          await this.ensureDevOwner()
+          player = await this.readPlayer(DEV_OWNER_UID)
+          secret = await this.readSecret(DEV_OWNER_UID)
+        }
+        if (!player || !secret) return null
+        return this.markSeen(player)
+      })
     }
 
     return this.withLoginLock(hash, async () => {

@@ -185,10 +185,11 @@ export function createApp({
   }
 }
 
-/** Bypass du compte dev local, jamais aux domaines test/prod. */
+/** Local dev owner bypass: requires a loopback peer and a loopback Host. */
 function isLocalDevRequest(req) {
   const host = String(req.headers.host ?? '').split(':')[0]
-  return host === 'localhost' || host === '127.0.0.1' || host === '[::1]'
+  if (host !== 'localhost' && host !== '127.0.0.1' && host !== '[::1]') return false
+  return isLoopbackSocket(req)
 }
 
 function isLoopbackSocket(req) {
@@ -278,7 +279,7 @@ async function handleApi(
   }
 
   if (deltastore && pathname.startsWith('/api/deltastore/')) {
-    const localDev = isLocalDevRequest(req) && isLoopbackSocket(req)
+    const localDev = isLocalDevRequest(req)
     if (!player && !localDev) {
       return sendJson(res, 401, { error: 'token required' })
     }

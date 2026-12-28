@@ -265,7 +265,10 @@ export class SaveStore {
 
   async listForPlayer(uid) {
     const pid = playerId(uid)
-    const listing = await this.deltaStore.listDirectory('saves')
+    const listing = await this.deltaStore.listDirectory('saves').catch((error) => {
+      if (error.code === 'not_found') return { entries: [] }
+      throw error
+    })
     const files = listing.entries.filter((entry) => entry.kind === 'file' && entry.name.endsWith('.json'))
     const saves = []
     for (const entry of files) {

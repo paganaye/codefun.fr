@@ -10,7 +10,7 @@
     "dev": "run-p dev:server dev:web",
     "dev:web": "vite",
     "open:dev": "xdg-open http://localhost:5173",
-    "dev:server": "node --watch server/index.mjs --pretty-json",
+    "dev:server": "node --watch server/index.mjs --pretty-json --dev-owner",
     "start": "node server/index.mjs",
     "prebuild": "pnpm compile:i18n",
     "build": "run-p type-check \"build-only {@}\" --",
