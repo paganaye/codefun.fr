@@ -151,6 +151,26 @@ et à usage unique. Consommer un lien ajoute un jeton sans révoquer les anciens
 Voir [email-and-recovery.md](email-and-recovery.md) pour le flux détaillé et
 la configuration SMTP/DNS de production.
 
+## MCP
+
+`/mcp` utilise le même jeton joueur que l'API REST. Il n'y a plus de jeton MCP
+séparé. `mcp/http.mjs` résout le token avec `PlayerStore.authenticate()`, qui ne
+crée jamais de compte pour un token inconnu.
+
+Le pont stdio `mcp/server.mjs` lit `CODEFUN_TOKEN` ou
+`~/.config/codefun/mcp-token`. Ce fichier doit contenir un token de joueur.
+
+Les outils MCP appliquent les mêmes droits que le site (`server/access.mjs`) :
+
+- `list_games` ne renvoie que les jeux accessibles au joueur ;
+- lire un jeu demande `canPlayGame`, modifier un jeu demande `canEditGame`
+  (propriétaire ou admin) ;
+- les calques locaux (`scope: "local"`) demandent seulement l'accès au jeu ;
+- les outils `game_*` demandent l'accès au jeu ouvert dans la session de test.
+
+La session de jeu lancée par `game_open` garde son propre compte agent et son
+fichier de sauvegarde ; l'accès est contrôlé avec le token de l'appelant MCP.
+
 ## Temps réel
 
 Socket.io écoute sur `/api/socket.io`. Le serveur relaie :
@@ -182,7 +202,6 @@ directement à codefun.fr. Le serveur du dépôt ne tourne que pour codefun.fr.
 | `DELTASTORE_DIR` | `./deltastore` | racine des données |
 | `DELTASTORE_STORE_DIR` | `$DELTASTORE_DIR/store` | fichiers JSON et binaires |
 | `DELTASTORE_SNAPSHOTS_DIR` | `$DELTASTORE_DIR/snapshots` | snapshots |
-| `CODEFUN_MCP_TOKEN` | vide | jeton du point d'entrée `/mcp` |
 | `CODEFUN_SMTP_URL` | vide | URL SMTP complète, prioritaire sur les champs ci-dessous |
 | `CODEFUN_SMTP_HOST` | vide | hôte SMTP ; sans lui, aucun email n'est envoyé |
 | `CODEFUN_SMTP_PORT` | `587` | port SMTP |

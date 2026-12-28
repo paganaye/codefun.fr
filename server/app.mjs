@@ -3,6 +3,7 @@ import { stat } from 'node:fs/promises'
 import { dirname, extname, join, resolve, sep } from 'node:path'
 import { GameAssetStore, GameAudioStore, GameStore, ValidationError } from './store.mjs'
 import { bearerToken, normalizeEmail, publicPlayer } from './players.mjs'
+import { canEditGame, canPlayGame, isAdmin, ownsGame } from './access.mjs'
 import { handleDeltaStoreApi } from './deltastore.ts'
 import { parseMidiSequence } from '../shared/midi.ts'
 import { handleMcpRequest } from '../mcp/http.mjs'
@@ -128,7 +129,6 @@ export function createApp({
   players = null,
   saves = null,
   deltastore = null,
-  mcpToken = null,
   mailer = null,
   publicUrl = null,
   distDir = null,
@@ -170,7 +170,7 @@ export function createApp({
           store,
           assets,
           audio,
-          token: mcpToken,
+          players,
           notifyMapUpdated,
         })
         return
@@ -193,32 +193,6 @@ export function createApp({
 const MAP_CELL_ASSET_KEYS = ['ground', 'surface', 'wallS', 'wallN', 'roof', 'decor']
 /** Champs `custom` d'item qui référencent une tuile chargée à la demande. */
 const ITEM_TILE_CUSTOM_KEYS = ['plantStage', 'plantDecor']
-
-function canEditGame(game, player) {
-  if (!player || !game) return false
-  if (isAdmin(player)) return true
-  const ownerUid = game.ownerUid ?? game.ownerPuid
-  return !ownerUid || ownerUid === 'local' || ownerUid === player.uid
-}
-
-function isAdmin(player) {
-  return player?.role === 'admin'
-}
-
-/** True when the player owns the game record. */
-function ownsGame(game, player) {
-  if (!player || !game) return false
-  const ownerUid = game.ownerUid ?? game.ownerPuid
-  return ownerUid === player.uid
-}
-
-/** Un jeu non publié ou privé reste réservé à son propriétaire et aux gods. */
-function canPlayGame(game, player, publication) {
-  if (!game) return false
-  if (canEditGame(game, player)) return true
-  if (publication && publication.published === false) return false
-  return game.visibility !== 'private'
-}
 
 /** HTTP DeltaStore endpoints are admin-only. Server code calls DeltaStore methods directly. */
 function authorizeDeltaStore({ actor }) {

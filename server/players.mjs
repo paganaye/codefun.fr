@@ -401,26 +401,36 @@ export class PlayerStore {
     return task
   }
 
+  /** Resolves an existing account from a token without creating one. */
+  async authenticate(requestedUid, token) {
+    const hash = this.tokenHash(token)
+    if (!hash) return null
+
+    // L'uid n'est qu'une indication : le token reste la preuve d'identité.
+    // Un uid périmé (reset des données, changement de navigateur) ne doit pas
+    // bloquer l'authentification ni empêcher la création du profil.
+    if (requestedUid && UID.test(String(requestedUid))) {
+      const player = await this.readPlayer(String(requestedUid))
+      const secret = await this.readSecret(String(requestedUid))
+      if (player && this.verifyToken(secret, hash)) return this.touch(player, secret, hash)
+    }
+
+    for (const uid of await this.numericUids()) {
+      const player = await this.readPlayer(uid)
+      const secret = await this.readSecret(uid)
+      if (player && this.verifyToken(secret, hash)) return this.touch(player, secret, hash)
+    }
+    return null
+  }
+
   /** Connexion : uid + token, ou token seul au premier appel. */
   async login(requestedUid, token) {
     const hash = this.tokenHash(token)
     if (!hash) return null
 
     return this.withLoginLock(hash, async () => {
-      // L'uid n'est qu'une indication : le token reste la preuve d'identité.
-      // Un uid périmé (reset des données, changement de navigateur) ne doit pas
-      // bloquer l'authentification ni empêcher la création du profil.
-      if (requestedUid && UID.test(String(requestedUid))) {
-        const player = await this.readPlayer(String(requestedUid))
-        const secret = await this.readSecret(String(requestedUid))
-        if (player && this.verifyToken(secret, hash)) return this.touch(player, secret, hash)
-      }
-
-      for (const uid of await this.numericUids()) {
-        const player = await this.readPlayer(uid)
-        const secret = await this.readSecret(uid)
-        if (player && this.verifyToken(secret, hash)) return this.touch(player, secret, hash)
-      }
+      const found = await this.authenticate(requestedUid, token)
+      if (found) return found
       return this.createPlayer(hash)
     })
   }

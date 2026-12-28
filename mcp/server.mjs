@@ -20,14 +20,16 @@ function tokenPath() {
 }
 
 async function readToken() {
-  const fromEnv = (process.env.CODEFUN_MCP_TOKEN ?? '').trim()
+  const fromEnv = (process.env.CODEFUN_TOKEN ?? '').trim()
   if (fromEnv) return fromEnv
   const path = tokenPath()
   try {
     return (await readFile(path, 'utf8')).trim()
   } catch (error) {
     if (error.code === 'ENOENT') {
-      throw new Error(`Missing MCP token: set CODEFUN_MCP_TOKEN or write ${path}`)
+      throw new Error(
+        `Missing player token: set CODEFUN_TOKEN to a player bearer token or write ${path}`,
+      )
     }
     throw error
   }
@@ -38,7 +40,7 @@ const token = await readToken().catch((error) => {
   process.exit(1)
 })
 if (!TOKEN_PATTERN.test(token)) {
-  console.error('[codefun-mcp] invalid MCP token')
+  console.error('[codefun-mcp] invalid player token')
   process.exit(1)
 }
 

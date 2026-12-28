@@ -4,6 +4,8 @@ import { isDeepStrictEqual } from 'node:util'
 import { playSession } from './play.mjs'
 import { registerEditorTools } from './editor.mjs'
 import { checkMapCells } from './check.mjs'
+import { canPlayGame } from '../server/access.mjs'
+import { guardServerTools } from './access.mjs'
 
 function libraryNames(game) {
   return (game.libraries ?? [])
@@ -32,6 +34,7 @@ export function createCodefunServer({
   store,
   assets = null,
   audio = null,
+  player = null,
   notifyMapUpdated = null,
 }) {
   const server = new McpServer({
@@ -54,6 +57,8 @@ export function createCodefunServer({
     content: [{ type: 'text', text: JSON.stringify(value, null, 2) }],
   })
 
+  guardServerTools(server, { store, player, errorResult })
+
   server.registerTool(
     'list_games',
     {
@@ -63,13 +68,18 @@ export function createCodefunServer({
     },
     async () => {
       const games = await store.list()
-      const entries = games.map((game) => ({
-        id: game.id,
-        name: game.name,
-        maps: (game.maps ?? []).map((entry) => entry.id),
-        defaultMap: game.defaultMap ?? null,
-        libraries: libraryNames(game),
-      }))
+      const entries = []
+      for (const game of games) {
+        const publication = await store.getPublication(game.id)
+        if (!canPlayGame(game, player, publication)) continue
+        entries.push({
+          id: game.id,
+          name: game.name,
+          maps: (game.maps ?? []).map((entry) => entry.id),
+          defaultMap: game.defaultMap ?? null,
+          libraries: libraryNames(game),
+        })
+      }
       return {
         content: [{ type: 'text', text: JSON.stringify(entries, null, 2) }],
       }

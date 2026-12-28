@@ -1,4 +1,3 @@
-import { timingSafeEqual } from 'node:crypto'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { bearerToken } from '../server/players.mjs'
 import { createCodefunServer } from './create-server.mjs'
@@ -14,12 +13,6 @@ function sendJson(res, status, headers, value) {
   res.end(body)
 }
 
-function sameToken(left, right) {
-  const a = Buffer.from(left)
-  const b = Buffer.from(right)
-  return a.length === b.length && timingSafeEqual(a, b)
-}
-
 /**
  * Stateless Streamable HTTP endpoint. Each POST gets a fresh server and
  * transport; no session id is issued, so any request can hit any instance.
@@ -28,22 +21,23 @@ export async function handleMcpRequest(req, res, {
   store,
   assets = null,
   audio = null,
-  token,
+  players = null,
   notifyMapUpdated = null,
 }) {
-  if (!token) {
+  if (!players) {
     return sendJson(
       res,
       503,
       {},
-      { error: 'MCP endpoint disabled: CODEFUN_MCP_TOKEN is not set' },
+      { error: 'MCP endpoint disabled: player authentication unavailable' },
     )
   }
 
-  const provided = bearerToken(req)
-  if (!provided || !sameToken(provided, token)) {
+  const token = bearerToken(req)
+  const player = token ? await players.authenticate(null, token) : null
+  if (!player) {
     return sendJson(res, 401, { 'www-authenticate': 'Bearer realm="codefun-mcp"' }, {
-      error: 'MCP token required',
+      error: 'token required',
     })
   }
 
@@ -56,7 +50,7 @@ export async function handleMcpRequest(req, res, {
   }
 
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined })
-  const server = createCodefunServer({ store, assets, audio, notifyMapUpdated })
+  const server = createCodefunServer({ store, assets, audio, player, notifyMapUpdated })
   await server.connect(transport)
   res.on('close', () => {
     transport.close()

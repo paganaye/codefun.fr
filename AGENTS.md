@@ -88,8 +88,9 @@ full freedom to extend, change, or add to them whenever it helps that work.
 - Codefun MCP tools (`game_*`, `map_*`, `map_cells_*`, `npc_*`, `item_*`,
   `image_*`, `charset_*`, `effect_*`, `audio_*`, scripts) act on codefun.fr
   through `https://codefun.fr/mcp`. The local stdio bridge in `mcp/server.mjs`
-  reads `CODEFUN_MCP_TOKEN`, or `~/.config/codefun/mcp-token` when the
-  variable is not set.
+  reads `CODEFUN_TOKEN`, or `~/.config/codefun/mcp-token` when the variable is
+  not set. That file must contain a player bearer token: `/mcp` has no separate
+  token, and tools follow that player's rights.
 - `tools/chrome.mjs` launches headless Chrome through CDP and can wait, evaluate
   JS, take screenshots, or run a scenario module. Usage:
   `node tools/chrome.mjs --url http://127.0.0.1:5173/g2/p1/s1 --wait "window.__codefun?.playerCell" --eval "__codefun.snapshot()"`

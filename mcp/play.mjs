@@ -496,6 +496,15 @@ class PlaySession {
     }
   }
 
+  activeGame() {
+    return this.current?.game ?? null
+  }
+
+  async checkpointGame(name) {
+    const checkpoints = await this.loadCheckpoints()
+    return checkpoints[name]?.game ?? null
+  }
+
   async waitForStable() {
     await this.browser.evaluate(`(${waitForStable.toString()})(10000, 200)`)
   }

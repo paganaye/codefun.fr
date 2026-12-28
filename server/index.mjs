@@ -56,7 +56,6 @@ const server = createServer(createApp({
   players,
   saves,
   deltastore,
-  mcpToken: process.env.CODEFUN_MCP_TOKEN ?? null,
   mailer,
   publicUrl: process.env.CODEFUN_PUBLIC_URL?.trim() || null,
   distDir: DIST_DIR,
