@@ -59,19 +59,6 @@ async function connect(): Promise<void> {
   emit('connected')
 }
 
-function shareCodeFromQr(text: string): string | null {
-  const direct = normalizeShareCode(text)
-  if (direct) return direct
-  try {
-    const url = new URL(text.trim())
-    const code = url.searchParams.get('account')
-    if (code) return normalizeShareCode(code)
-  } catch {
-    // not a URL
-  }
-  return null
-}
-
 function stopScan(): void {
   scanStopped = true
   if (scanFrameHandle) cancelAnimationFrame(scanFrameHandle)
@@ -149,7 +136,7 @@ function scanTick(time: number): void {
 
 async function handleScannedText(text: string): Promise<void> {
   stopScan()
-  const code = shareCodeFromQr(text)
+  const code = normalizeShareCode(text)
   if (!code) {
     error.value = 'That QR code is not an account link. Try again.'
     return
@@ -243,7 +230,7 @@ onBeforeUnmount(() => {
       </div>
     </form>
     <p class="account-note">
-      Paste a token or share code from another device, or scan the QR code.
+      Paste a token, share code, or share link from another device, or scan the QR code.
     </p>
     <button type="button" class="account-forgot" :disabled="busy" @click="startRecovery">
       Forgot password?

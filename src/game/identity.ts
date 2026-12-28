@@ -241,7 +241,14 @@ export type AddIdentityFromShareResult =
   | { error: AddIdentityFromShareError }
 
 export function normalizeShareCode(raw: string): string | null {
-  const code = raw.replace(/\s+/g, '').toLowerCase()
+  let value = raw.trim()
+  try {
+    const account = new URL(value).searchParams.get('account')
+    if (account) value = account
+  } catch {
+    // Not a URL: keep the raw value.
+  }
+  const code = value.replace(/[\s-]+/g, '').toLowerCase()
   return SHARE_CODE_PATTERN.test(code) ? code : null
 }
 
