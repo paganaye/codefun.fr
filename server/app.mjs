@@ -1,4 +1,5 @@
 import { createReadStream } from 'node:fs'
+import { spawn } from 'node:child_process'
 import { stat } from 'node:fs/promises'
 import { dirname, extname, join, resolve, sep } from 'node:path'
 import { GameAssetStore, GameAudioStore, GameStore, ValidationError } from './store.mjs'
@@ -128,6 +129,7 @@ export function createApp({
   players = null,
   saves = null,
   deltastore = null,
+  deltastoreRoot = null,
   mcpToken = null,
   distDir = null,
   notifyMapUpdated = null,
@@ -153,6 +155,7 @@ export function createApp({
           players,
           saves,
           deltastore,
+          deltastoreRoot,
           url,
           notifyMapUpdated,
           notifyInstancePatch,
@@ -201,6 +204,14 @@ function isAdmin(player) {
   return player?.role === 'admin'
 }
 
+/** Owner or admin; an unowned game is backup-able by admins only. */
+function canBackupGame(game, player) {
+  if (!player || !game) return false
+  if (isAdmin(player)) return true
+  const ownerUid = game.ownerUid ?? game.ownerPuid
+  return Boolean(ownerUid) && ownerUid !== 'local' && ownerUid === player.uid
+}
+
 /** True when the player owns the game record. */
 function ownsGame(game, player) {
   if (!player || !game) return false
@@ -232,6 +243,7 @@ async function handleApi(
   players,
   saves,
   deltastore,
+  deltastoreRoot,
   url,
   notifyMapUpdated = null,
   notifyInstancePatch = null,
@@ -1276,6 +1288,68 @@ async function handleApi(
     const found = await store.get(id)
     if (!found) return sendJson(res, 404, { error: 'game not found' })
     return sendJson(res, 200, await store.getScriptWorlds(id))
+  }
+
+  const backupMatch = pathname.match(/^\/api\/games\/([^/]+)\/backup$/)
+  if (backupMatch) {
+    if (req.method !== 'GET') return methodNotAllowed(res, 'GET')
+    if (!player) return sendJson(res, 401, { error: 'token required' })
+    const id = decodeGameId(backupMatch[1])
+    const found = await store.get(id)
+    if (!found) return sendJson(res, 404, { error: 'game not found' })
+    if (!canBackupGame(found.game, player)) {
+      return sendJson(res, 403, { error: 'backup not allowed' })
+    }
+    if (!deltastoreRoot) return sendJson(res, 500, { error: 'deltastore root unavailable' })
+    const paths = [`store/games/${id}`]
+    for (const relative of [
+      `store/i18n/${id}`,
+      `store/publication/${id}.json`,
+      `snapshots/${id}`,
+    ]) {
+      try {
+        await stat(join(deltastoreRoot, relative))
+        paths.push(relative)
+      } catch {
+        // Optional data for this game.
+      }
+    }
+    if (saves) {
+      for (const savePath of await saves.pathsForGame(id)) {
+        paths.push(`store/${savePath}`)
+      }
+    }
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+    const filename = `codefun-${id}-backup-${stamp}.tar.gz`
+    res.writeHead(200, {
+      'content-type': 'application/gzip',
+      'content-disposition': `attachment; filename="${filename}"`,
+      'cache-control': 'no-store',
+    })
+    const archive = spawn('tar', ['-czf', '-', '-C', deltastoreRoot, ...paths], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let stderr = ''
+    archive.stderr.on('data', (chunk) => {
+      if (stderr.length < 2000) stderr += chunk.toString()
+    })
+    archive.on('error', (error) => {
+      console.error('[backup] tar failed to start', error)
+      res.destroy()
+    })
+    archive.on('close', (code) => {
+      if (code !== 0) {
+        console.error('[backup] tar failed', code, stderr.trim())
+        res.destroy()
+      } else if (!res.writableEnded) {
+        res.end()
+      }
+    })
+    archive.stdout.pipe(res)
+    res.on('close', () => {
+      if (!res.writableEnded) archive.kill('SIGTERM')
+    })
+    return
   }
 
   const gameMatch = pathname.match(/^\/api\/games\/([^/]+)$/)

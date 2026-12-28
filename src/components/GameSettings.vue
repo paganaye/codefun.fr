@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import type { GameMeta, GamePublication } from '@/game/api'
+import { loadGameBackup, type GameMeta, type GamePublication } from '@/game/api'
 import { GameData } from '@/game/gameData'
 import { useGameData } from '@/game/gameDataContext'
 import type { MapData, GameAsset } from '@/game/GameMap'
@@ -58,8 +58,11 @@ const publishConfirmOpen = ref(false)
 const publishFinished = ref(false)
 const publishPegi = ref(3)
 const customVarsTarget = ref<CustomVarTarget | null>(null)
-type GameSettingsSection = 'settings' | 'libraries' | 'charsets' | 'variables' | 'editor'
+type GameSettingsSection = 'settings' | 'backup' | 'libraries' | 'charsets' | 'variables' | 'editor'
 const openSection = ref<GameSettingsSection | null>('settings')
+const downloadingBackup = ref(false)
+const backupError = ref('')
+const backupNotice = ref('')
 const maps = ref<Array<{
   id: string
   name: string
@@ -128,6 +131,81 @@ function formatDate(value: string | undefined): string {
   return Number.isNaN(date.getTime())
     ? value
     : date.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
+}
+
+interface BackupWritable {
+  write(chunk: Uint8Array): Promise<void>
+  close(): Promise<void>
+}
+
+interface BackupFileHandle {
+  createWritable(): Promise<BackupWritable>
+}
+
+type SaveFilePicker = (options?: { suggestedName?: string }) => Promise<BackupFileHandle>
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+function backupFilename(response: Response): string {
+  const header = response.headers.get('content-disposition') ?? ''
+  const match = /filename="([^"]+)"/.exec(header)
+  return match?.[1] ?? `codefun-${currentGameId.value}-backup.tar.gz`
+}
+
+async function downloadBackup(): Promise<void> {
+  if (downloadingBackup.value) return
+  downloadingBackup.value = true
+  backupError.value = ''
+  backupNotice.value = ''
+  try {
+    const response = await loadGameBackup(currentGameId.value)
+    if (!response) {
+      backupError.value = 'Unable to download the backup.'
+      return
+    }
+    const filename = backupFilename(response)
+    const picker = (window as unknown as { showSaveFilePicker?: SaveFilePicker }).showSaveFilePicker
+    if (picker) {
+      let handle: BackupFileHandle
+      try {
+        handle = await picker({ suggestedName: filename })
+      } catch (cause) {
+        if (cause instanceof DOMException && cause.name === 'AbortError') return
+        throw cause
+      }
+      const writable = await handle.createWritable()
+      const reader = response.body?.getReader()
+      if (!reader) throw new Error('Backup stream unavailable')
+      let received = 0
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        await writable.write(value)
+        received += value.byteLength
+        backupNotice.value = `Downloading ${formatBytes(received)}...`
+      }
+      await writable.close()
+      backupNotice.value = `Downloaded ${filename}`
+      return
+    }
+    const blob = await response.blob()
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    link.click()
+    URL.revokeObjectURL(url)
+    backupNotice.value = `Downloaded ${filename}`
+  } catch (cause) {
+    console.error('[backup] download failed', cause)
+    backupError.value = 'Unable to download the backup.'
+  } finally {
+    downloadingBackup.value = false
+  }
 }
 function effectiveDefinitions(target: CustomVarTarget): CustomVarDefinition[] {
   const saved = gameInfo.value?.customVars?.[target]
@@ -420,6 +498,30 @@ onMounted(() => void loadMaps())
             <p v-if="publishError" class="page-error" role="alert">{{ publishError }}</p>
             <p v-else-if="publishNotice" class="library-state library-state--ok">{{ publishNotice }}</p>
           </section>
+        </div>
+      </AccordionSection>
+
+      <AccordionSection :open="openSection === 'backup'" compact @update:open="setSectionOpen('backup', $event)">
+        <template #header>
+          <strong>Backup</strong>
+          <span class="accordion-meta">Game files, history and saves</span>
+        </template>
+        <div class="identity-form">
+          <p class="game-publish-note">
+            Downloads a .tar.gz archive with the game files, translations, publication, snapshots and saves.
+          </p>
+          <div class="game-publish-actions">
+            <button
+              type="button"
+              class="ui-button ui-button--primary game-publish-button"
+              :disabled="downloadingBackup"
+              @click="downloadBackup"
+            >
+              {{ downloadingBackup ? 'Downloading…' : 'Download backup' }}
+            </button>
+          </div>
+          <p v-if="backupError" class="page-error" role="alert">{{ backupError }}</p>
+          <p v-else-if="backupNotice" class="library-state library-state--ok">{{ backupNotice }}</p>
         </div>
       </AccordionSection>
 

@@ -214,6 +214,19 @@ export async function loadGames(mine = false): Promise<GameMeta[]> {
   return Array.isArray(body?.games) ? body.games : []
 }
 
+/** Opens the game backup stream; null when the server or network refuses. */
+export async function loadGameBackup(gameId: string): Promise<Response | null> {
+  try {
+    const response = await fetch(`/api/games/${encodeURIComponent(gameId)}/backup`, {
+      headers: authHeaders(),
+      cache: 'no-store',
+    })
+    return response.ok ? response : null
+  } catch {
+    return null
+  }
+}
+
 export interface GameVersion {
   version: number
   scope: string

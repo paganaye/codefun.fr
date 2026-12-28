@@ -69,7 +69,7 @@ ouverture.
 
 Navigation principale :
 
-- **Game** : résumé du jeu, réglages et liste des cartes ;
+- **Game** : résumé du jeu, réglages, publication, backup et liste des cartes ;
 - **Editor** : Paint, Tile et Script ;
 - **Characters** : fiches de personnages réutilisables ;
 - **Variables** : variables de jeu et de joueur ;

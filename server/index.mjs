@@ -54,6 +54,7 @@ const server = createServer(createApp({
   players,
   saves,
   deltastore,
+  deltastoreRoot: DELTASTORE_ROOT,
   mcpToken: process.env.CODEFUN_MCP_TOKEN ?? null,
   distDir: DIST_DIR,
   notifyMapUpdated: (payload, options) => realtime?.notifyMapUpdated(payload, options),
