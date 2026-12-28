@@ -20,7 +20,7 @@ import {
   type Identity,
 } from '@/game/identity'
 
-type PanelView = 'list' | 'add' | 'share' | 'incoming' | 'email'
+type PanelView = 'list' | 'add' | 'share' | 'incoming' | 'email' | 'key'
 
 const emit = defineEmits<{ changed: [] }>()
 
@@ -71,6 +71,8 @@ function showsUid(identity: Identity | undefined): boolean {
 }
 
 const activeLabel = computed(() => displayName(active.value))
+const mcpKey = computed(() => active.value?.token ?? '')
+const mcpEndpoint = computed(() => new URL('/mcp', window.location.origin).toString())
 const displayedShareCode = computed(() =>
   share.value ? formatShareCode(share.value.code) : '',
 )
@@ -167,6 +169,7 @@ function goList(): void {
   nameInput.value = ''
   share.value = null
   qrDataUrl.value = ''
+  copied.value = false
 }
 
 function askDisconnect(identity: Identity): void {
@@ -300,6 +303,35 @@ function startEmail(): void {
   nameInput.value = ''
 }
 
+function startKey(): void {
+  if (busy.value || !active.value) return
+  view.value = 'key'
+  error.value = ''
+  disconnectId.value = null
+  renaming.value = false
+  nameInput.value = ''
+  copied.value = false
+}
+
+async function copyMcpKey(): Promise<void> {
+  if (!mcpKey.value) {
+    error.value = 'No active account.'
+    return
+  }
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable')
+    await navigator.clipboard.writeText(mcpKey.value)
+    copied.value = true
+    error.value = ''
+    if (copiedTimer) window.clearTimeout(copiedTimer)
+    copiedTimer = window.setTimeout(() => {
+      copied.value = false
+    }, 1500)
+  } catch {
+    error.value = 'Copy is unavailable here. Select the key and copy it manually.'
+  }
+}
+
 async function saveRecoveryEmail(): Promise<void> {
   if (busy.value) return
   const value = emailInput.value.trim()
@@ -408,6 +440,7 @@ onBeforeUnmount(() => {
           <strong v-else-if="view === 'incoming'">Account link</strong>
           <strong v-else-if="view === 'add'">Add account</strong>
           <strong v-else-if="view === 'email'">Recovery email</strong>
+          <strong v-else-if="view === 'key'">MCP key</strong>
           <strong v-else>Accounts</strong>
         </div>
         <button
@@ -476,6 +509,15 @@ onBeforeUnmount(() => {
                   Recovery email
                 </button>
                 <button
+                  v-if="identity.id === activeId"
+                  type="button"
+                  class="account-row-share"
+                  :disabled="busy"
+                  @click="startKey"
+                >
+                  MCP key
+                </button>
+                <button
                   type="button"
                   class="account-row-disconnect"
                   :disabled="busy"
@@ -525,6 +567,39 @@ onBeforeUnmount(() => {
             </button>
           </div>
         </form>
+      </template>
+
+      <template v-else-if="view === 'key'">
+        <p class="account-note">
+          This is your account token. Use it as the Bearer token for the MCP endpoint.
+        </p>
+        <div class="account-key">
+          <label>
+            <span>MCP key</span>
+            <div class="account-key-row">
+              <input
+                :value="mcpKey"
+                type="text"
+                readonly
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button type="button" :disabled="busy || !mcpKey" @click="copyMcpKey">
+                {{ copied ? 'Copied' : 'Copy' }}
+              </button>
+            </div>
+          </label>
+        </div>
+        <p v-if="error" class="account-error" role="alert">{{ error }}</p>
+        <p class="account-note">
+          Endpoint: <code>{{ mcpEndpoint }}</code>
+        </p>
+        <p class="account-note">Keep this key private: it gives access to this account.</p>
+        <AppBackButton
+          class="account-back-link"
+          label="Back to accounts"
+          @click="goList"
+        />
       </template>
 
       <template v-else-if="view === 'share'">
@@ -759,6 +834,7 @@ onBeforeUnmount(() => {
 
 .account-row-links {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
@@ -797,6 +873,7 @@ onBeforeUnmount(() => {
 
 .account-row-actions button,
 .account-add-button,
+.account-key-row button,
 .account-share-name-form button {
   min-height: 32px;
   padding: 0 12px;
@@ -819,7 +896,8 @@ onBeforeUnmount(() => {
 }
 
 .account-share-name-form input,
-.account-recovery-form input {
+.account-recovery-form input,
+.account-key-row input {
   min-height: 36px;
   padding: 0 10px;
   border: 1px solid var(--ed-border-control);
@@ -841,6 +919,31 @@ onBeforeUnmount(() => {
   gap: 5px;
   color: var(--ed-text-muted);
   font-size: 0.85em;
+}
+
+.account-key {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.account-key label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--ed-text-muted);
+  font-size: 0.85em;
+}
+
+.account-key-row {
+  display: flex;
+  gap: 6px;
+}
+
+.account-key-row input {
+  min-width: 0;
+  flex: 1;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .account-share-qr {

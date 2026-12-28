@@ -159,6 +159,8 @@ crée jamais de compte pour un token inconnu.
 
 Le pont stdio `mcp/server.mjs` lit `CODEFUN_TOKEN` ou
 `~/.config/codefun/mcp-token`. Ce fichier doit contenir un token de joueur.
+Dans le site, le panneau `Accounts > MCP key` affiche et copie ce token, qui
+est la clé à coller dans un client MCP comme Mammouth.
 
 Les outils MCP appliquent les mêmes droits que le site (`server/access.mjs`) :
 
