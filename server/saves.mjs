@@ -509,26 +509,6 @@ export class SaveStore {
     return deleted
   }
 
-  /** Store-relative paths of every save belonging to a game. */
-  async pathsForGame(gameId) {
-    const listing = await this.deltaStore.listDirectory('saves').catch((error) => {
-      if (error.code === 'not_found') return { entries: [] }
-      throw error
-    })
-    const paths = []
-    for (const entry of listing.entries) {
-      if (entry.kind !== 'file' || !entry.name.endsWith('.json')) continue
-      let data
-      try {
-        data = (await this.deltaStore.getJson(entry.path)).content
-      } catch {
-        continue
-      }
-      if (data?.game === gameId) paths.push(entry.path)
-    }
-    return paths
-  }
-
   /** Deletes every save owned by the given player. */
   async deleteForPlayer(uid) {
     const owner = playerId(uid)

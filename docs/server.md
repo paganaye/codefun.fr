@@ -101,7 +101,6 @@ nouveau `mtimeMs`, ou `missing`. Le client met son cache IndexedDB à jour.
 | DELETE | `/api/admin/users/:uid` | supprimer compte et sauvegardes, libérer les jeux (admin) |
 | GET | `/api/games` | liste des manifestes |
 | GET | `/api/games/:id` | jeu + carte par défaut + bundle |
-| GET | `/api/games/:id/backup` | archive tar.gz du jeu, des sauvegardes et de l'historique (propriétaire ou admin) |
 | PUT | `/api/games/:id` | réglages du jeu |
 | GET | `/api/games/:id/maps/:map` | une carte + bundle |
 | PUT | `/api/games/:id/maps/:map` | sauvegarder une carte |
