@@ -44,6 +44,7 @@ import {
 } from '@/editor/editorDocuments'
 import ListFilter from '@/components/ListFilter.vue'
 import ListEntry from '@/components/ListEntry.vue'
+import AdminUsers from '@/components/AdminUsers.vue'
 import UiBarButton from '@/components/UiBarButton.vue'
 import { editorIconPixels } from '@/composables/useEditorPreferences'
 import { useQueryFilters } from '@/composables/useQueryFilters'
@@ -319,6 +320,10 @@ const props = defineProps<{
   scriptLogs?: Array<{ id: number; level: 'info' | 'warn' | 'error'; message: string; time: number }>
   /** Couche de données unique : l'IDE ne parle ni à l'API ni à IndexedDB. */
   gameData?: GameData | null
+  /** Current player role, used to show admin-only screens. */
+  playerRole?: string
+  /** Current player uid, used to refresh after self role changes. */
+  playerUid?: string
   /** Dimensions de la carte affichée dans le panneau Map de l'éditeur de scripts. */
   mapSize?: { width: number; height: number }
   /** Case d'entrée de la carte éditée. */
@@ -981,6 +986,7 @@ type LeftScreenTabId =
   | 'library-images'
   | 'library-audio'
   | 'library-effects'
+  | 'admin'
   | 'logs'
   | 'maps'
 const LEFT_SCREEN_TABS: ReadonlyArray<{
@@ -1006,8 +1012,23 @@ const LEFT_SCREEN_TABS: ReadonlyArray<{
   { id: 'library-images', label: 'Images', iconPaths: SCRIPT_TAB_ICONS['library-images'] },
   { id: 'library-audio', label: 'Music', iconPaths: SCRIPT_TAB_ICONS['library-audio'] },
   { id: 'library-effects', label: 'Effects', iconPaths: SCRIPT_TAB_ICONS['library-effects'] },
+  {
+    id: 'admin',
+    label: 'Administration',
+    iconPaths: [
+      'M12 3l7 3v5c0 4.4-2.9 8-7 10-4.1-2-7-5.6-7-10V6z',
+      'M9 11a2 2 0 104 0 2 2 0 00-4 0z',
+      'M8 17c0-1.6 1.3-2.8 3-2.8s3 1.2 3 2.8',
+    ],
+  },
   { id: 'logs', label: 'Playground', iconPaths: SCRIPT_TAB_ICONS['gameplay'] },
 ]
+
+const isAdmin = computed(() => props.playerRole === 'admin')
+const visibleLeftScreenTabs = computed(() =>
+  LEFT_SCREEN_TABS.filter((screen) => screen.id !== 'admin' || isAdmin.value),
+)
+
 function isLeftScreenTabId(id: string | null): id is LeftScreenTabId {
   return id !== null && LEFT_SCREEN_TABS.some((screen) => screen.id === id)
 }
@@ -1021,6 +1042,7 @@ const IDE_LIST_SCREEN_TABS: Record<IdeListScreen, LeftScreenTabId> = {
   music: 'library-audio',
   effects: 'library-effects',
   playground: 'logs',
+  admin: 'admin',
 }
 
 const LEFT_SCREEN_IDE_LISTS: Partial<Record<LeftScreenTabId, IdeListScreen>> = {
@@ -1032,6 +1054,7 @@ const LEFT_SCREEN_IDE_LISTS: Partial<Record<LeftScreenTabId, IdeListScreen>> = {
   'library-audio': 'music',
   'library-effects': 'effects',
   logs: 'playground',
+  admin: 'admin',
 }
 
 const scriptSlots = reactive<ScriptWorkspaceSlot[]>([
@@ -5491,6 +5514,7 @@ function isScriptDockPanelId(id: string): id is ScriptDockPanel {
 function workspaceTabLabel(tabId: string): string {
   if (tabId === 'maps') return 'Game'
   if (tabId === 'game-mobs') return 'Mobs & Extras'
+  if (tabId === 'admin') return 'Administration'
   if (tabId === 'logs') {
     const count = props.scriptLogs?.length ?? 0
     return count ? `Logs (${count})` : 'Logs'
@@ -7530,7 +7554,7 @@ onBeforeUnmount(() => {
             <div class="game-script-zones">
               <nav class="game-script-screen-bar" aria-label="Editors">
                 <UiBarButton
-                  v-for="screen in LEFT_SCREEN_TABS"
+                  v-for="screen in visibleLeftScreenTabs"
                   :key="screen.id"
                   class="game-script-screen-button"
                   :label="screen.label"
@@ -8422,6 +8446,15 @@ onBeforeUnmount(() => {
                               </div>
                             </div>
                           </div>
+                        </div>
+                        <div
+                          v-else-if="tabId === 'admin'"
+                          class="script-embedded-page"
+                        >
+                          <AdminUsers
+                            :can-admin="isAdmin"
+                            :current-uid="playerUid"
+                          />
                         </div>
                         <div
                           v-else-if="tabId === 'game-characters'"

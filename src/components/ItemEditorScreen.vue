@@ -167,7 +167,7 @@ onMounted(async () => {
       Promise.resolve(gameData.value?.loadNpcCatalog() ?? null),
     ])
     if (!loaded) {
-      error.value = 'API server unavailable (missing /items route? restart pnpm dev).'
+      error.value = 'API server unavailable (missing /items route?).'
       return
     }
     file.value = loaded

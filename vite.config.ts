@@ -4,7 +4,8 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueJsx from '@vitejs/plugin-vue-jsx'
 
-const api = 'http://127.0.0.1:3001'
+/** Local Vite talks to the single codefun.fr server. */
+const api = 'https://codefun.fr'
 
 // https://vite.dev/config/
 export default defineConfig({

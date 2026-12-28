@@ -31,8 +31,6 @@ export interface Me {
 
 const IDENTITIES_KEY = 'codefun.identities.v1'
 const ACTIVE_KEY = 'codefun.identity.active.v1'
-/** Local profile id used by the retired shared dev-owner shortcut. */
-const RETIRED_LOCAL_OWNER_ID = 'localhost-owner'
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{8,120}$/
 const SHARE_CODE_PATTERN = /^[0-9a-f]{16}$/
 
@@ -64,21 +62,6 @@ function readStoredIdentities(): Identity[] {
     return Array.isArray(parsed) ? parsed.filter(isIdentity) : []
   } catch {
     return []
-  }
-}
-
-/** Removes the retired shared dev-owner profile that used a public token. */
-function removeRetiredLocalOwner(): void {
-  try {
-    const identities = readStoredIdentities()
-    const kept = identities.filter((identity) => identity.id !== RETIRED_LOCAL_OWNER_ID)
-    if (kept.length === identities.length) return
-    writeIdentities(kept)
-    if (localStorage.getItem(ACTIVE_KEY) === RETIRED_LOCAL_OWNER_ID) {
-      localStorage.removeItem(ACTIVE_KEY)
-    }
-  } catch {
-    // localStorage unavailable.
   }
 }
 
@@ -379,5 +362,3 @@ export async function saveMe(input: {
     return null
   }
 }
-
-removeRetiredLocalOwner()

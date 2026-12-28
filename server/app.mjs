@@ -185,18 +185,6 @@ export function createApp({
   }
 }
 
-/** Local dev owner bypass: requires a loopback peer and a loopback Host. */
-function isLocalDevRequest(req) {
-  const host = String(req.headers.host ?? '').split(':')[0]
-  if (host !== 'localhost' && host !== '127.0.0.1' && host !== '[::1]') return false
-  return isLoopbackSocket(req)
-}
-
-function isLoopbackSocket(req) {
-  const address = String(req.socket.remoteAddress ?? '')
-  return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1'
-}
-
 /** Droit d'écriture centralisé pour les routes HTTP du POC. */
 const MAP_CELL_ASSET_KEYS = ['ground', 'surface', 'wallS', 'wallN', 'roof', 'decor']
 /** Champs `custom` d'item qui référencent une tuile chargée à la demande. */
@@ -204,9 +192,13 @@ const ITEM_TILE_CUSTOM_KEYS = ['plantStage', 'plantDecor']
 
 function canEditGame(game, player) {
   if (!player || !game) return false
-  if (player.role === 'god') return true
+  if (isAdmin(player)) return true
   const ownerUid = game.ownerUid ?? game.ownerPuid
   return !ownerUid || ownerUid === 'local' || ownerUid === player.uid
+}
+
+function isAdmin(player) {
+  return player?.role === 'admin'
 }
 
 /** True when the player owns the game record. */
@@ -227,8 +219,7 @@ function canPlayGame(game, player, publication) {
 /** HTTP DeltaStore endpoints are admin-only. Server code calls DeltaStore methods directly. */
 function authorizeDeltaStore({ actor }) {
   if (!actor) return false
-  if (actor.type === 'local-dev') return true
-  return actor.type === 'player' && actor.role === 'god'
+  return actor.type === 'player' && actor.role === 'admin'
 }
 
 async function handleApi(
@@ -250,9 +241,7 @@ async function handleApi(
   const requestedUid = req.headers['x-codefun-user']
   const player =
     players && token
-      ? await players.login(typeof requestedUid === 'string' ? requestedUid : null, token, {
-          allowDevOwner: isLocalDevRequest(req),
-        })
+      ? await players.login(typeof requestedUid === 'string' ? requestedUid : null, token)
       : null
 
   // Une lecture peut cibler une version publiée. Les écritures restent sur dev.
@@ -279,22 +268,8 @@ async function handleApi(
   }
 
   if (deltastore && pathname.startsWith('/api/deltastore/')) {
-    const localDev = isLocalDevRequest(req)
-    if (!player && !localDev) {
-      return sendJson(res, 401, { error: 'token required' })
-    }
     if (!player) {
-      const actor = { type: 'local-dev' }
-      await handleDeltaStoreApi(
-        req,
-        res,
-        url,
-        deltastore,
-        notifyDeltaStoreUpdated,
-        actor,
-        authorizeDeltaStore,
-      )
-      return
+      return sendJson(res, 401, { error: 'token required' })
     }
     const actor = {
       type: 'player',
@@ -343,6 +318,39 @@ async function handleApi(
       token: redeemed.token,
       player: publicPlayer(redeemed.player),
     })
+  }
+
+  if (players && pathname === '/api/admin/users') {
+    if (!player) return sendJson(res, 401, { error: 'token required' })
+    if (!isAdmin(player)) return sendJson(res, 403, { error: 'admin required' })
+    if (req.method !== 'GET') return methodNotAllowed(res, 'GET')
+    return sendJson(res, 200, { users: await players.list() })
+  }
+
+  const adminUserMatch = players ? pathname.match(/^\/api\/admin\/users\/([^/]+)$/) : null
+  if (adminUserMatch) {
+    if (!player) return sendJson(res, 401, { error: 'token required' })
+    if (!isAdmin(player)) return sendJson(res, 403, { error: 'admin required' })
+    const uid = decodeURIComponent(adminUserMatch[1])
+    if (req.method === 'PATCH') {
+      const body = await readBody(req)
+      if (body?.role !== 'player' && body?.role !== 'admin') {
+        return sendJson(res, 400, { error: 'invalid role' })
+      }
+      const updated = await players.setRole(uid, body.role)
+      if (!updated) return sendJson(res, 404, { error: 'user not found' })
+      return sendJson(res, 200, { user: publicPlayer(updated) })
+    }
+    if (req.method === 'DELETE') {
+      const existing = await players.readPlayer(uid)
+      if (!existing) return sendJson(res, 404, { error: 'user not found' })
+      const releasedGames = await store.releaseOwner(uid)
+      const deletedSaves = saves ? await saves.deleteForPlayer(uid) : 0
+      const removed = await players.remove(uid)
+      if (!removed) return sendJson(res, 404, { error: 'user not found' })
+      return sendJson(res, 200, { ok: true, games: releasedGames, saves: deletedSaves })
+    }
+    return methodNotAllowed(res, 'PATCH, DELETE')
   }
 
   if (saves && pathname === '/api/saves') {
@@ -422,10 +430,10 @@ async function handleApi(
     if (req.method === 'DELETE') {
       const data = await saves.get(saveId)
       if (!data) return sendJson(res, 404, { error: 'save not found' })
-      if (data.owner !== `p${player.uid}` && player.role !== 'god') {
+      if (data.owner !== `p${player.uid}` && !isAdmin(player)) {
         return sendJson(res, 403, { error: 'save not deletable' })
       }
-      const deleted = await saves.delete(saveId, player.uid, player.role === 'god')
+      const deleted = await saves.delete(saveId, player.uid, isAdmin(player))
       if (!deleted) return sendJson(res, 404, { error: 'save not found' })
       return sendJson(res, 200, { ok: true })
     }
@@ -597,7 +605,7 @@ async function handleApi(
     const found = await store.get(gameId)
     if (!found) return sendJson(res, 404, { error: 'game not found' })
     const ownerUid = found.game.ownerUid ?? found.game.ownerPuid
-    if (ownerUid !== player.uid && player.role !== 'god') {
+    if (ownerUid !== player.uid && !isAdmin(player)) {
       return sendJson(res, 403, { error: 'game not editable' })
     }
 

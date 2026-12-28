@@ -10,8 +10,6 @@ import { SaveStore } from './saves.mjs'
 import { DeltaStore } from './deltastore.ts'
 import { attachDeltaStoreWatch } from './deltastore-watch.ts'
 import { closePlaySession } from '../mcp/play.mjs'
-import { LOCAL_DEV_OWNER } from './config.mjs'
-import { formatDevOwnerToken, loadOrCreateDevOwnerToken } from './devOwnerToken.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -38,12 +36,6 @@ const assets = new GameAssetStore(store)
 const audio = new GameAudioStore(store)
 const players = new PlayerStore(deltastore)
 await players.init()
-let devOwner = null
-if (LOCAL_DEV_OWNER) {
-  devOwner = await loadOrCreateDevOwnerToken()
-  players.setDevOwnerToken(devOwner.token)
-  await players.ensureDevOwner()
-}
 const saves = new SaveStore(deltastore)
 await saves.init()
 
@@ -94,10 +86,6 @@ server.listen(PORT, HOST, () => {
   console.info(`[serveur] store      ${DELTASTORE_STORE_DIR}`)
   console.info(`[serveur] snapshots  ${DELTASTORE_SNAPSHOTS_DIR}`)
   console.info(`[serveur] build    ${build}`)
-  if (devOwner) {
-    console.info(`[dev] player 1 token: ${formatDevOwnerToken(devOwner.token)}`)
-    console.info(`[dev] token file:    ${devOwner.path}`)
-  }
   if (HOST !== '127.0.0.1' && HOST !== 'localhost') {
     console.warn('[serveur] écoute non locale : auth implicite par token local, utiliser HTTPS')
   }

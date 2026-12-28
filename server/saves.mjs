@@ -509,6 +509,29 @@ export class SaveStore {
     return deleted
   }
 
+  /** Deletes every save owned by the given player. */
+  async deleteForPlayer(uid) {
+    const owner = playerId(uid)
+    const listing = await this.deltaStore.listDirectory('saves').catch((error) => {
+      if (error.code === 'not_found') return { entries: [] }
+      throw error
+    })
+    let deleted = 0
+    for (const entry of listing.entries) {
+      if (entry.kind !== 'file' || !entry.name.endsWith('.json')) continue
+      let data
+      try {
+        data = (await this.deltaStore.getJson(entry.path)).content
+      } catch {
+        continue
+      }
+      if (data?.owner !== owner) continue
+      await this.deltaStore.deleteJson(entry.path)
+      deleted += 1
+    }
+    return deleted
+  }
+
   async write(data) {
     await this.deltaStore.setJson(this.path(data.id), data)
   }

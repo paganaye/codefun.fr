@@ -25,7 +25,7 @@
 ## Code language and data
 
 - **All code, comments, variable names, function names, scripts, and map files are in English.** Project and collaboration documentation are in English; replies to the user follow the user's language unless requested otherwise.
-- **Map files (`data/games/<id>/maps/<map>.json`) are tracked in git and may be edited and saved directly by hand.** This is totally fine. The `PUT /api/games/:id/maps/:map` API remains the normal path used by the running editor: it requires `version === storedVersion + 1` and notifies open browsers.
+- **Games, maps, saves, and snapshots live only on codefun.fr; `deltastore/` is untracked runtime data.** The `PUT /api/games/:id/maps/:map` API is the normal path used by the running editor: it requires `version === storedVersion + 1` and notifies open browsers.
 
 ## Alpha project
 
@@ -66,7 +66,7 @@
 ## Commands and debug
 
 ```bash
-pnpm dev              # API (3001) + Vite (5173)
+pnpm dev              # Vite (5173), /api proxified to https://codefun.fr
 pnpm build            # type-check + build
 ```
 
@@ -85,16 +85,11 @@ pnpm build            # type-check + build
 These tools exist to see, diagnose, test, and edit the world. The agent has
 full freedom to extend, change, or add to them whenever it helps that work.
 
-```bash
-node tools/codefun.mjs help
-node tools/codefun.mjs show g2 m3
-node tools/codefun.mjs check g2
-node tools/codefun.mjs render g2 m3 /tmp/m3.png
-node tools/codefun.mjs set-tile g2 m3 5 3 decor tree_01
-```
-
-- `tools/codefun.mjs` reads and edits games, maps, scripts, and saves through
-  the server store, renders 1:1 map PNGs, and checks assets and script syntax.
+- Codefun MCP tools (`game_*`, `map_*`, `map_cells_*`, `npc_*`, `item_*`,
+  `image_*`, `charset_*`, `effect_*`, `audio_*`, scripts) act on codefun.fr
+  through `https://codefun.fr/mcp`. The local stdio bridge in `mcp/server.mjs`
+  reads `CODEFUN_MCP_TOKEN`, or `~/.config/codefun/mcp-token` when the
+  variable is not set.
 - `tools/chrome.mjs` launches headless Chrome through CDP and can wait, evaluate
   JS, take screenshots, or run a scenario module. Usage:
   `node tools/chrome.mjs --url http://127.0.0.1:5173/g2/p1/s1 --wait "window.__codefun?.playerCell" --eval "__codefun.snapshot()"`

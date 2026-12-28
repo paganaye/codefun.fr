@@ -345,6 +345,8 @@ let editorDocument: MapDocument | null = null
 let stopEditorDocumentSubscription: (() => void) | null = null
 const editorRevision = ref(0)
 const gameData = shallowRef<GameData | null>(null)
+const playerRole = ref<string | null>(null)
+const playerUid = ref<string | null>(null)
 provideGameData(gameData)
 const pageGameName = computed(() => gameData.value?.manifest?.name?.trim() || gameId.value)
 const pageTitle = computed(() => {
@@ -2305,6 +2307,8 @@ async function ensureGameRuntime(): Promise<void> {
       const store = gameData.value ?? undefined
       if (store) await store.prepareForRuntime()
       const me = await traceBootPhase('Loading player profile', GameData.loadPlayerProfile())
+      playerRole.value = me?.role ?? null
+      playerUid.value = me?.uid ?? null
       const appearance = await traceBootPhase(
         'Loading character appearance',
         GameData.loadPlayerAppearance(),
@@ -2358,6 +2362,8 @@ onMounted(async () => {
   try {
     bootProgress(48, 'Loading player…')
     const me = await traceBootPhase('Loading player profile', GameData.loadPlayerProfile())
+    playerRole.value = me?.role ?? null
+    playerUid.value = me?.uid ?? null
     // Pendant un HMR, le composant peut être démonté avant la fin du chargement.
     if (!hostEl.isConnected) return
     bootProgress(62, 'Creating character…')
@@ -4421,6 +4427,8 @@ onBeforeUnmount(() => {
     v-if="mapPreviewVisible && gameData"
     ref="mapPreview"
     :game-data="gameData"
+    :player-role="playerRole ?? undefined"
+    :player-uid="playerUid ?? undefined"
     :create-renderer="createMapPreviewRenderer"
     :maps="codeMaps"
     :map="codeMap"

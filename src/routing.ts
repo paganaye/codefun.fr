@@ -16,6 +16,7 @@ export const IDE_LIST_SCREENS = [
   'music',
   'effects',
   'playground',
+  'admin',
 ] as const
 
 /** Query parameters reserved for list filter state. */

@@ -959,6 +959,47 @@ export async function loadSaves(): Promise<SaveListItem[]> {
   return body && Array.isArray(body.saves) ? body.saves : []
 }
 
+export interface AdminUser {
+  uid: string
+  name: string
+  role: string
+  createdAt?: string
+  lastSeenAt?: string
+  lastGame?: string
+}
+
+export async function loadAdminUsers(): Promise<AdminUser[] | null> {
+  const body = await fetchJson<{ users?: AdminUser[] }>('/api/admin/users', {
+    headers: authHeaders(),
+    cache: 'no-store',
+  })
+  return body && Array.isArray(body.users) ? body.users : null
+}
+
+export async function setAdminUserRole(
+  uid: string,
+  role: 'player' | 'admin',
+): Promise<AdminUser | null> {
+  const body = await sendJson<{ user?: AdminUser }>(
+    `/api/admin/users/${encodeURIComponent(uid)}`,
+    {
+      method: 'PATCH',
+      headers: authHeaders({ 'content-type': 'application/json' }),
+      body: JSON.stringify({ role }),
+    },
+    { refused: '[api] admin role change refused', failed: '[api] admin role change failed' },
+  )
+  return body?.user ?? null
+}
+
+export async function deleteAdminUser(uid: string): Promise<boolean> {
+  return sendOk(
+    `/api/admin/users/${encodeURIComponent(uid)}`,
+    { method: 'DELETE', headers: authHeaders() },
+    { refused: '[api] admin user deletion refused', failed: '[api] admin user deletion failed' },
+  )
+}
+
 export async function deleteSave(id: string): Promise<boolean> {
   return sendOk(
     `/api/saves/${encodeURIComponent(id)}`,

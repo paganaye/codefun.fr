@@ -1613,6 +1613,28 @@ export class GameStore {
     return updated
   }
 
+  /** Removes ownership from every game owned by the given player. */
+  async releaseOwner(uid) {
+    let games
+    try {
+      games = await this.list()
+    } catch (error) {
+      if (error.code === 'not_found' || error.code === 'ENOENT') return 0
+      throw error
+    }
+    let released = 0
+    for (const game of games) {
+      const currentOwner = game.ownerUid ?? game.ownerPuid
+      if (currentOwner !== uid) continue
+      const updated = { ...game, updatedAt: new Date().toISOString() }
+      delete updated.ownerUid
+      delete updated.ownerPuid
+      await this.writeContent(this.gameRelative(game.id, 'game.json'), updated)
+      released += 1
+    }
+    return released
+  }
+
   async writeMap(id, mapId, map) {
     let game
     try {

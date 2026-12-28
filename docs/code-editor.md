@@ -63,7 +63,7 @@ avec coloration. Pourquoi pas Ace : intégration plus ancienne, pas de gain rée
   entrées, **le jeu continue de tourner** (eau, animations, déplacements en cours).
 - **Taille** : plein écran sous 700 px de large ; demi-largeur à droite dès 900 px ; demi-hauteur
   en bas sinon si la hauteur ≥ 700 px.
-- `canEdit` est calculé par le serveur selon le propriétaire du jeu ou le rôle `god`.
+- `canEdit` est calculé par le serveur selon le propriétaire du jeu ou le rôle `admin`.
 
 `GameMap.replaceScripts()` reconstruit l'index cellule → scripts.
 

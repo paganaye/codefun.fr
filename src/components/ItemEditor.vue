@@ -196,7 +196,7 @@ onMounted(async () => {
       props.saveId ? gameData.value?.loadSaveData(props.saveId) ?? Promise.resolve(null) : Promise.resolve(null),
     ])
     if (!loaded) {
-      error.value = 'API server unavailable (missing /items route? restart pnpm dev).'
+      error.value = 'API server unavailable (missing /items route?).'
       return
     }
     file.value = loaded

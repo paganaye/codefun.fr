@@ -38,8 +38,7 @@ jeu, puis dans ses librairies, dans l'ordre déclaré. `g1` est le jeu
 librairie, jouable via une mini carte de présentation ; `g2` est le jeu de
 jeu qui l'utilise.
 
-`deltastore/store/` est suivi par Git dans le dépôt actuel. Les fichiers de sauvegarde
-modifiés pendant les tests doivent donc être relus avant un commit.
+`deltastore/store/` est une donnée d'exécution de codefun.fr, absente de Git.
 
 ## Jeu, carte et partie
 
@@ -97,6 +96,9 @@ nouveau `mtimeMs`, ou `missing`. Le client met son cache IndexedDB à jour.
 | POST | `/api/saves` | créer une partie |
 | GET | `/api/saves/:id` | rejoindre et lire une partie |
 | PUT | `/api/saves/:id` | sauvegarder l'état partagé et le joueur |
+| GET | `/api/admin/users` | profils publics des utilisateurs (admin) |
+| PATCH | `/api/admin/users/:uid` | rôle `player` ou `admin` (admin) |
+| DELETE | `/api/admin/users/:uid` | supprimer compte et sauvegardes, libérer les jeux (admin) |
 | GET | `/api/games` | liste des manifestes |
 | GET | `/api/games/:id` | jeu + carte par défaut + bundle |
 | PUT | `/api/games/:id` | réglages du jeu |
@@ -156,18 +158,23 @@ déplacements ou les variables.
 ## Dev et prod
 
 ```bash
-pnpm dev          # API sur 3001 + Vite, /api proxifié
+pnpm dev          # Vite sur 5173, /api proxifié vers https://codefun.fr
 pnpm build        # type-check + Vite vers dist/
-pnpm start        # API + dist/ sur 127.0.0.1:3001
+pnpm start        # serveur + dist/
 ```
+
+Aucun serveur API local n'est utilisé pendant le développement : Vite parle
+directement à codefun.fr. Le serveur du dépôt ne tourne que pour codefun.fr.
 
 | Variable | Défaut | Rôle |
 |---|---|---|
 | `PORT` | `3001` | port d'écoute |
 | `HOST` | `127.0.0.1` | interface ; `0.0.0.0` pour exposer |
-| `DATA_DIR` | `./data` | racine des données |
 | `DIST_DIR` | `./dist` | build servi en production |
-| `SEED_MAP` | `deltastore/store/games/g2/maps/m1.json` | graine du jeu `g2` |
+| `DELTASTORE_DIR` | `./deltastore` | racine des données |
+| `DELTASTORE_STORE_DIR` | `$DELTASTORE_DIR/store` | fichiers JSON et binaires |
+| `DELTASTORE_SNAPSHOTS_DIR` | `$DELTASTORE_DIR/snapshots` | snapshots |
+| `CODEFUN_MCP_TOKEN` | vide | jeton du point d'entrée `/mcp` |
 
 Le formatage des JSON est une option CLI explicite :
 
@@ -181,7 +188,7 @@ Pas de `NODE_ENV`. En production, les fichiers restent compacts.
 
 - le serveur écoute sur `127.0.0.1` par défaut ;
 - `HOST=0.0.0.0` journalise un avertissement ;
-- les écritures de jeu vérifient le propriétaire ou le rôle `god` ;
+- les écritures de jeu vérifient le propriétaire ou le rôle `admin` ;
 - les scripts sont interprétés par un parseur maison, sans `eval`, mais ne sont
   pas encore isolés dans un worker ;
 - une exposition publique demande HTTPS, une vraie gestion de compte et une

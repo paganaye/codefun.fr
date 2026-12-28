@@ -27,20 +27,19 @@ pnpm install
 pnpm dev
 ```
 
-`pnpm dev` lance l'API sur `127.0.0.1:3001` et Vite sur `5173`. Vite proxifie
-`/api` vers le serveur Node.
+`pnpm dev` lance Vite sur `5173` et proxifie `/api` vers `https://codefun.fr`.
+Aucun serveur API local n'est lancé : les jeux, cartes et sauvegardes vivent
+sur codefun.fr. Dans le navigateur localhost, l'identité est propre à
+`localhost` ; ajoute ton compte codefun.fr par code de partage pour éditer.
 
 ```bash
-pnpm dev              # API + Vite
-pnpm dev:server       # API seule, JSON indenté avec --pretty-json
-pnpm dev:web          # Vite seul
+pnpm dev              # Vite seul, /api proxifié vers codefun.fr
 pnpm build            # type-check + build
-pnpm start            # API + dist/ sur 127.0.0.1:3001
+pnpm start            # serveur + dist/
 ```
 
-Le serveur écrit du JSON compact par défaut. En développement, `dev:server`
-passe `--pretty-json` pour garder des fichiers lisibles. Il n'y a pas de
-variable `NODE_ENV`.
+Le serveur écrit du JSON compact par défaut ; `node server/index.mjs
+--pretty-json` produit du JSON lisible. Il n'y a pas de variable `NODE_ENV`.
 
 ## Jouer
 
@@ -76,6 +75,7 @@ Navigation principale :
 - **Variables** : variables de jeu et de joueur ;
 - **Items** : catalogue d'objets et icônes ;
 - **Library** : assets, images, audio et effets.
+- **Administration** (admins seulement) : liste des utilisateurs, changement de rôle et suppression.
 
 Le bouton **Play / Stop** est séparé des onglets : il rend les commandes au
 joueur sans fermer l'IDE.
@@ -159,7 +159,8 @@ et des icônes du jeu.
 
 ## Persistance
 
-Tout est en JSON, sans base de données :
+Tout est en JSON, sans base de données. Ces fichiers vivent uniquement sur
+codefun.fr ; le dossier `deltastore/` est ignoré par Git :
 
 ```text
 deltastore/store/

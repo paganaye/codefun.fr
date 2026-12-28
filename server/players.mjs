@@ -71,7 +71,6 @@ export class PlayerStore {
   constructor(deltaStore) {
     this.deltaStore = deltaStore
     this.nextUid = 1
-    this.devOwnerTokenHash = null
     this.createLock = Promise.resolve()
     this.shareLock = Promise.resolve()
     this.loginLocks = new Map()
@@ -129,21 +128,13 @@ export class PlayerStore {
       const match = PLAYER_DIR.exec(entry.name)
       if (match) max = Math.max(max, Number(match[1]))
     }
-    // uid 1 is reserved for the local dev owner even before player 1 exists.
-    this.nextUid = Math.max(max + 1, 2)
+    this.nextUid = max + 1
     await this.revokeRetiredDevOwnerToken()
   }
 
   tokenHash(token) {
     if (typeof token !== 'string' || !TOKEN.test(token)) return null
     return createHash('sha256').update(token).digest('hex')
-  }
-
-  /** Sets the local-only token that boots player 1 in development. */
-  setDevOwnerToken(token) {
-    const hash = this.tokenHash(token)
-    if (!hash) throw new Error('invalid dev owner token')
-    this.devOwnerTokenHash = hash
   }
 
   async revokeRetiredDevOwnerToken() {
@@ -285,41 +276,6 @@ export class PlayerStore {
       .filter((uid) => UID.test(uid))
   }
 
-  async ensureDevOwner() {
-    const uid = DEV_OWNER_UID
-    let player = await this.readPlayer(uid)
-    let secret = await this.readSecret(uid)
-    const timestamp = nowIso()
-    let changed = false
-    if (!player) {
-      player = {
-        format: PLAYER_FORMAT,
-        uid,
-        name: 'CodeFun team',
-        role: 'god',
-        createdAt: timestamp,
-        lastSeenAt: timestamp,
-      }
-      changed = true
-    } else if (player.role !== 'god') {
-      player.role = 'god'
-      changed = true
-    }
-    if (!secret) {
-      secret = {
-        format: SECRET_FORMAT,
-        uid,
-        tokenHashes: [],
-        passwordHash: null,
-        email: null,
-        phone: null,
-      }
-      changed = true
-    }
-    if (changed) await this.writePlayerPair(player, secret)
-    return player
-  }
-
   async createPlayer(tokenHashValue) {
     const run = async () => {
       const uid = String(this.nextUid++)
@@ -349,23 +305,9 @@ export class PlayerStore {
   }
 
   /** Connexion : uid + token, ou token seul au premier appel. */
-  async login(requestedUid, token, options = {}) {
+  async login(requestedUid, token) {
     const hash = this.tokenHash(token)
     if (!hash) return null
-    if (this.devOwnerTokenHash && hash === this.devOwnerTokenHash) {
-      if (!options.allowDevOwner) return null
-      return this.withLoginLock(hash, async () => {
-        let player = await this.readPlayer(DEV_OWNER_UID)
-        let secret = await this.readSecret(DEV_OWNER_UID)
-        if (!player || !secret || player.role !== 'god') {
-          await this.ensureDevOwner()
-          player = await this.readPlayer(DEV_OWNER_UID)
-          secret = await this.readSecret(DEV_OWNER_UID)
-        }
-        if (!player || !secret) return null
-        return this.markSeen(player)
-      })
-    }
 
     return this.withLoginLock(hash, async () => {
       // L'uid n'est qu'une indication : le token reste la preuve d'identité.
@@ -384,6 +326,32 @@ export class PlayerStore {
       }
       return this.createPlayer(hash)
     })
+  }
+
+  /** Public profiles only; auth fields stay in secret.json. */
+  async list() {
+    const uids = (await this.numericUids()).sort((a, b) => Number(a) - Number(b))
+    const players = []
+    for (const uid of uids) {
+      const player = await this.readPlayer(uid)
+      if (player) players.push(publicPlayer(player))
+    }
+    return players
+  }
+
+  async setRole(uid, role) {
+    if (role !== 'player' && role !== 'admin') return null
+    const player = await this.readPlayer(String(uid))
+    if (!player) return null
+    player.role = role
+    await this.deltaStore.setJson(this.playerPath(player.uid), player)
+    return player
+  }
+
+  async remove(uid) {
+    const player = await this.readPlayer(String(uid))
+    if (!player) return false
+    return this.deltaStore.removeTree(`players/p${player.uid}`)
   }
 
   async update(uid, input) {

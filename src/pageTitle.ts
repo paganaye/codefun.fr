@@ -9,11 +9,11 @@ const IDE_LIST_PAGE_NAMES: Record<IdeListScreen, string> = {
   music: 'Music',
   effects: 'Effects',
   playground: 'Playground',
+  admin: 'Administration',
 }
 
 export function appEnvironmentName(): string {
   const hostname = typeof window === 'undefined' ? '' : window.location.hostname
-  if (hostname === 'test.codefun.fr') return 'Codefun Test'
   if (hostname === 'codefun.fr' || hostname === 'www.codefun.fr') return 'Codefun'
   if (
     hostname === 'localhost' ||

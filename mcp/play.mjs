@@ -207,7 +207,7 @@ function assertNoBlockingUi(state, action) {
 class PlaySession {
   constructor() {
     this.baseUrl = (
-      process.env.CODEFUN_PLAY_URL ?? 'http://127.0.0.1:3001'
+      process.env.CODEFUN_PLAY_URL ?? process.env.CODEFUN_URL ?? 'https://codefun.fr'
     ).replace(/\/+$/, '')
     this.statePath = resolve(
       process.env.CODEFUN_PLAY_STATE ?? DEFAULT_STATE_PATH,

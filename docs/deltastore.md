@@ -2,7 +2,7 @@
 
 Generic file API for incremental JSON updates and raw file uploads. It has no knowledge of games, maps or assets.
 
-Test page: `http://localhost:5173/deltastore` (`pnpm dev`). Files are stored under `deltastore/` at the project root.
+Test page: `http://localhost:5173/deltastore` (`pnpm dev`). Files are stored under `deltastore/` on the codefun.fr server.
 
 ## Revisions
 
@@ -116,9 +116,9 @@ The `fs.watch` fallback only runs when the server is loopback and the Socket.IO 
 
 ## Security
 
-DeltaStore API routes require the existing bearer token on remote requests. An unauthenticated bypass is accepted only when both the Host is loopback and the TCP peer is loopback, which covers local Vite development.
+DeltaStore API routes require the existing bearer token. There is no loopback bypass.
 
-HTTP endpoints are admin-only: an authenticated non-admin player receives `403`, and remote anonymous requests receive `401`. The local loopback bypass remains for development on `localhost:5173`.
+HTTP endpoints are admin-only: an authenticated non-admin player receives `403`, and anonymous requests receive `401`.
 
 The DeltaStore class is also a server-side library: internal server code is expected to call its methods directly (`getJson`, `patchJson`, `putFile`, `listDirectory`, etc.) without going through HTTP or the admin HTTP policy. Business validation stays in the calling server code.
 

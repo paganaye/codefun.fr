@@ -213,7 +213,7 @@ onMounted(async () => {
   try {
     const data = await gameData.value?.loadNpcCatalog() ?? null
     if (!data) {
-      error.value = 'API server unavailable (missing /npcs route? restart pnpm dev).'
+      error.value = 'API server unavailable (missing /npcs route?).'
       return
     }
     file.value = data
