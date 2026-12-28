@@ -1044,6 +1044,15 @@ const floatingScriptTabs = reactive<ScriptFloatingWindow[]>([])
 let nextFloatingZ = 1500
 
 const ideVisibleRoute = computed<IdeRoute>(() => {
+  if (charsetLayerTarget.value) {
+    const target = charsetLayerTarget.value
+    return {
+      screen: 'characterLayer',
+      setId: target.setId,
+      folder: target.folder,
+      file: target.file,
+    }
+  }
   const active = scriptSlots[1]?.activeId ?? activeScriptTabId.value
   const leftList = leftSidebarOpen.value
     ? LEFT_SCREEN_IDE_LISTS[scriptSlots[0]?.activeId as LeftScreenTabId]
@@ -1057,6 +1066,18 @@ const ideVisibleRoute = computed<IdeRoute>(() => {
         list,
         id: characterTabCharacterId(active),
       }
+    }
+  }
+  if (active && isItemTabId(active)) {
+    const owner = leftScreenForTab(active)
+    if (owner === 'game-items' && (!leftSidebarOpen.value || leftList === 'items')) {
+      return { screen: 'item', itemId: itemTabItemId(active) }
+    }
+  }
+  if (active && isSoundTabId(active)) {
+    const owner = leftScreenForTab(active)
+    if (owner === 'library-audio' && (!leftSidebarOpen.value || leftList === 'music')) {
+      return { screen: 'sound', assetId: soundTabAssetId(active) }
     }
   }
   if (leftList) return { screen: 'list', list: leftList }
@@ -2654,6 +2675,28 @@ function charEditRequestFor(set: CharSet, layer: CharLayer, file: string): CharE
     availableVariantNames,
   }
 }
+async function openCharacterLayerRoute(route: {
+  setId: string
+  folder: string
+  file: string
+}): Promise<void> {
+  await loadCharacterLibrary()
+  const set = charSets.value.find((entry) => entry.id === route.setId)
+  const layer = set?.layers.find((entry) => entry.folder === route.folder)
+  if (!set || !layer) {
+    openLeftScreen('library-images')
+    return
+  }
+  const wanted = route.file.replace(/\.(png|json)$/i, '')
+  const file =
+    layer.files.find((entry) => entry === route.file) ??
+    layer.files.find((entry) => entry.replace(/\.(png|json)$/i, '') === wanted)
+  if (!file) {
+    openLeftScreen('library-images')
+    return
+  }
+  openCharacterLayerEditor(charEditRequestFor(set, layer, file))
+}
 function charLayerFileUrl(request: CharEditRequest, version = 0): string {
   const set = encodeURIComponent(request.setId)
   const folder = encodeURIComponent(request.folder)
@@ -3085,23 +3128,29 @@ watch(characterCreateFolder, () => {
   }
 })
 
+let characterLibraryLoad: Promise<void> | null = null
 async function loadCharacterLibrary(): Promise<void> {
-  if (charSetsLoaded.value || charSetsLoading.value) return
-  charSetsLoading.value = true
-  charSetsError.value = ''
-  try {
-    charSets.value =
-      await traceBootPhase(
-        'Loading character library',
-        props.gameData?.loadCharSetsData() ?? Promise.resolve([]),
-      )
-    charSetsLoaded.value = true
-  } catch (reason) {
-    charSetsError.value =
-      reason instanceof Error ? reason.message : 'Unable to load character sets.'
-  } finally {
-    charSetsLoading.value = false
-  }
+  if (charSetsLoaded.value) return
+  if (characterLibraryLoad) return characterLibraryLoad
+  characterLibraryLoad = (async () => {
+    charSetsLoading.value = true
+    charSetsError.value = ''
+    try {
+      charSets.value =
+        await traceBootPhase(
+          'Loading character library',
+          props.gameData?.loadCharSetsData() ?? Promise.resolve([]),
+        )
+      charSetsLoaded.value = true
+    } catch (reason) {
+      charSetsError.value =
+        reason instanceof Error ? reason.message : 'Unable to load character sets.'
+    } finally {
+      charSetsLoading.value = false
+      characterLibraryLoad = null
+    }
+  })()
+  return characterLibraryLoad
 }
 
 watch(isCharacterSetsSubtype, (active) => {
@@ -6997,6 +7046,11 @@ function sameIdeRoute(a: IdeRoute, b: IdeRoute): boolean {
   if (a.screen === 'character' && b.screen === 'character') {
     return a.list === b.list && a.id === b.id
   }
+  if (a.screen === 'item' && b.screen === 'item') return a.itemId === b.itemId
+  if (a.screen === 'sound' && b.screen === 'sound') return a.assetId === b.assetId
+  if (a.screen === 'characterLayer' && b.screen === 'characterLayer') {
+    return a.setId === b.setId && a.folder === b.folder && a.file === b.file
+  }
   if (a.screen === 'map' && b.screen === 'map') {
     return a.mapId === b.mapId && (a.view ?? 'design') === (b.view ?? 'design')
   }
@@ -7006,6 +7060,9 @@ function sameIdeRoute(a: IdeRoute, b: IdeRoute): boolean {
 }
 
 async function applyIdeRoute(route: IdeRoute): Promise<void> {
+  if (route.screen !== 'characterLayer' && charsetLayerTarget.value) {
+    closeCharacterLayerEditor()
+  }
   if (route.screen === 'list') {
     openLeftScreen(IDE_LIST_SCREEN_TABS[route.list])
     return
@@ -7014,6 +7071,18 @@ async function applyIdeRoute(route: IdeRoute): Promise<void> {
     openLeftScreen(route.list === 'mobs' ? 'game-mobs' : 'game-characters')
     focusNpcId.value = route.id
     await openFileTab(characterTabId(route.id))
+    return
+  }
+  if (route.screen === 'item') {
+    await openFileTab(itemTabId(route.itemId))
+    return
+  }
+  if (route.screen === 'sound') {
+    await openSoundTab(route.assetId)
+    return
+  }
+  if (route.screen === 'characterLayer') {
+    await openCharacterLayerRoute(route)
     return
   }
   if (route.screen === 'effect') {

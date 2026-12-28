@@ -56,6 +56,15 @@ export function idePageTitle(
   if (route.screen === 'image') {
     return `${options.documentName || route.assetId} - Image - ${gameName}`
   }
+  if (route.screen === 'characterLayer') {
+    return `${route.file.replace(/\.(png|json)$/i, '')} - Layer - ${gameName}`
+  }
+  if (route.screen === 'item') {
+    return `${options.documentName || route.itemId} - Item - ${gameName}`
+  }
+  if (route.screen === 'sound') {
+    return `${options.documentName || route.assetId} - Sound - ${gameName}`
+  }
   if (route.screen === 'effect') {
     const name = options.documentName || route.effectId
     return options.documentKind

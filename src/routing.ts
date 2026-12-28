@@ -30,6 +30,9 @@ export type IdeRoute =
   | { screen: 'workspace' }
   | { screen: 'list'; list: IdeListScreen }
   | { screen: 'character'; list: 'characters' | 'mobs'; id: string }
+  | { screen: 'item'; itemId: string }
+  | { screen: 'sound'; assetId: string }
+  | { screen: 'characterLayer'; setId: string; folder: string; file: string }
   | { screen: 'map'; mapId: string; view?: MapDocumentView }
   | { screen: 'image'; assetId: string }
   | { screen: 'effect'; effectId: string }
@@ -82,6 +85,12 @@ export function buildIdePath(ide: IdeRoute): string {
       return `/code/${ide.list}`
     case 'character':
       return `/code/${ide.list}/${encodeURIComponent(ide.id)}`
+    case 'item':
+      return `/code/items/${encodeURIComponent(ide.itemId)}`
+    case 'sound':
+      return `/code/music/${encodeURIComponent(ide.assetId)}`
+    case 'characterLayer':
+      return `/code/images/charset/${encodeURIComponent(ide.setId)}/${encodeURIComponent(ide.folder)}/${encodeURIComponent(ide.file)}`
     case 'map':
       return `/code/maps/${encodeURIComponent(ide.mapId)}`
     case 'image':
@@ -112,6 +121,16 @@ function parseIdeRoute(rest: string[]): IdeRoute | null {
     if (rest.length === 2 && second) return { screen: 'character', list: first, id: second }
     return null
   }
+  if (first === 'items') {
+    if (rest.length === 1) return { screen: 'list', list: 'items' }
+    if (rest.length === 2 && second) return { screen: 'item', itemId: second }
+    return null
+  }
+  if (first === 'music') {
+    if (rest.length === 1) return { screen: 'list', list: 'music' }
+    if (rest.length === 2 && second) return { screen: 'sound', assetId: second }
+    return null
+  }
   if (first === 'maps') {
     if (rest.length === 1) return { screen: 'list', list: 'maps' }
     if (rest.length === 2 && second) return { screen: 'map', mapId: second }
@@ -125,6 +144,14 @@ function parseIdeRoute(rest: string[]): IdeRoute | null {
   if (first === 'images') {
     if (rest.length === 1) return { screen: 'list', list: 'images' }
     if (rest.length === 2 && second) return { screen: 'image', assetId: second }
+    if (rest.length === 5 && second === 'charset' && rest[2] && rest[3] && rest[4]) {
+      return {
+        screen: 'characterLayer',
+        setId: rest[2],
+        folder: rest[3],
+        file: rest[4],
+      }
+    }
     return null
   }
   if (rest.length === 1 && IDE_LIST_SCREENS.includes(first as IdeListScreen)) {
@@ -153,6 +180,12 @@ function idePageKey(ide: IdeRoute | null): string {
       return `list:${ide.list}`
     case 'character':
       return `list:${ide.list}`
+    case 'item':
+      return 'item'
+    case 'sound':
+      return 'sound'
+    case 'characterLayer':
+      return 'characterLayer'
     case 'map':
       return 'map'
     case 'image':
@@ -303,6 +336,12 @@ export function ideViewKey(route: IdeRoute): string {
       return `list:${route.list}`
     case 'character':
       return `character:${route.list}:${route.id}`
+    case 'item':
+      return `item:${route.itemId}`
+    case 'sound':
+      return `sound:${route.assetId}`
+    case 'characterLayer':
+      return `characterLayer:${route.setId}:${route.folder}:${route.file}`
     case 'map':
       return `map:${route.mapId}:${route.view ?? 'design'}`
     case 'image':

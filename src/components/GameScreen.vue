@@ -89,7 +89,11 @@ let applyingRoute = false
 let mapTransitionTarget: string | null = null
 
 function isImagesIdeRoute(route: IdeRoute | null): boolean {
-  return route?.screen === 'image' || (route?.screen === 'list' && route.list === 'images')
+  return (
+    route?.screen === 'image' ||
+    route?.screen === 'characterLayer' ||
+    (route?.screen === 'list' && route.list === 'images')
+  )
 }
 
 function isPlaygroundIdeRoute(route: IdeRoute | null): boolean {
@@ -108,11 +112,17 @@ function isCharacterIdeRoute(route: IdeRoute | null): boolean {
 }
 
 function isItemIdeRoute(route: IdeRoute | null): boolean {
-  return route?.screen === 'list' && route.list === 'items'
+  return (
+    route?.screen === 'item' ||
+    (route?.screen === 'list' && route.list === 'items')
+  )
 }
 
 function isAudioIdeRoute(route: IdeRoute | null): boolean {
-  return route?.screen === 'list' && route.list === 'music'
+  return (
+    route?.screen === 'sound' ||
+    (route?.screen === 'list' && route.list === 'music')
+  )
 }
 
 function isEffectIdeRoute(route: IdeRoute | null): boolean {
@@ -352,6 +362,16 @@ const pageTitle = computed(() => {
       const tile = codeGameTilesData.value.find((entry) => entry.id === route.assetId)
       documentName = tile?.name ?? route.assetId
       documentKind = 'Image'
+    }
+    if (route.screen === 'item') {
+      const item = codeItems.value.find((entry) => entry.id === route.itemId)
+      documentName = item?.name ?? route.itemId
+      documentKind = 'Item'
+    }
+    if (route.screen === 'sound') {
+      const sound = audioAssets.value.find((entry) => entry.id === route.assetId)
+      documentName = sound?.name ?? route.assetId
+      documentKind = 'Sound'
     }
     return idePageTitle(route, pageGameName.value, { mapName, documentName, documentKind })
   }
