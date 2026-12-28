@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { toDataURL } from 'qrcode'
 import AccountConnectForm from '@/components/AccountConnectForm.vue'
+import AppBackButton from '@/components/AppBackButton.vue'
 import {
   activeIdentity,
   addIdentityFromShareCode,
@@ -517,9 +518,12 @@ onBeforeUnmount(() => {
       <template v-else-if="view === 'incoming'">
         <p v-if="busy" class="account-note">Connecting account...</p>
         <p v-if="error" class="account-error" role="alert">{{ error }}</p>
-        <div v-if="!busy" class="account-add-actions">
-          <button type="button" @click="goList">Back to accounts</button>
-        </div>
+        <AppBackButton
+          v-if="!busy"
+          class="account-back-link"
+          label="Back to accounts"
+          @click="goList"
+        />
       </template>
     </section>
   </div>
@@ -698,15 +702,17 @@ onBeforeUnmount(() => {
   color: var(--ed-text);
 }
 
-.account-row-actions,
-.account-add-actions {
+.account-back-link {
+  align-self: flex-start;
+}
+
+.account-row-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
 }
 
 .account-row-actions button,
-.account-add-actions button,
 .account-add-button,
 .account-share-name-form button {
   min-height: 32px;

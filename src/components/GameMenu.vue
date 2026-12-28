@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import AccountSwitcher from '@/components/AccountSwitcher.vue'
+import AppBackButton from '@/components/AppBackButton.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import PlayerLogin from '@/components/PlayerLogin.vue'
 import { currentRoute, navigate } from '@/routing'
@@ -334,7 +335,7 @@ onMounted(() => {
 
       <section v-else class="game-menu-card">
         <header class="game-menu-panel-header">
-          <button type="button" class="game-menu-back" @click="goHome()">Back</button>
+          <AppBackButton @click="goHome()" />
           <h2>{{ screen === 'play' ? 'Play' : 'Code' }}</h2>
         </header>
 
@@ -637,16 +638,6 @@ select {
   font-size: calc(18px * var(--editor-text-scale, 1));
   letter-spacing: 0;
   text-transform: none;
-}
-
-.game-menu-back {
-  min-height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--ed-border-accent);
-  border-radius: 5px;
-  background: var(--ed-surface-3);
-  color: var(--ed-text);
-  cursor: pointer;
 }
 
 .game-menu-tab-panel {

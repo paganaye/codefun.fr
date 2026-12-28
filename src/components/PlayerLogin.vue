@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import AccountConnectForm from '@/components/AccountConnectForm.vue'
+import AppBackButton from '@/components/AppBackButton.vue'
 import {
   addIdentityFromShareCode,
   createNewIdentity,
@@ -83,7 +84,7 @@ onMounted(() => {
 
     <template v-else-if="mode === 'existing'">
       <div class="player-login-heading-row">
-        <button type="button" class="player-login-back" @click="backToChoice">Back</button>
+        <AppBackButton @click="backToChoice" />
         <h2 class="player-login-heading">Existing player</h2>
       </div>
       <AccountConnectForm
@@ -145,17 +146,6 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-.player-login-back {
-  min-height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--ed-border-accent);
-  border-radius: 5px;
-  background: var(--ed-surface-3);
-  color: var(--ed-text);
-  font: inherit;
-  cursor: pointer;
 }
 
 .player-login-status,

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref } from 'vue'
 import jsQR from 'jsqr'
+import AppBackButton from '@/components/AppBackButton.vue'
 import {
   addIdentityByToken,
   addIdentityFromShareCode,
@@ -195,11 +196,11 @@ onBeforeUnmount(() => {
       </label>
       <p v-if="error" class="account-error" role="alert">{{ error }}</p>
       <div class="account-add-actions">
-        <button v-if="props.showBack" type="button" :disabled="busy" @click="emit('back')">
-          Back
+        <AppBackButton v-if="props.showBack" :disabled="busy" @click="emit('back')" />
+        <button class="account-action" type="button" :disabled="busy" @click="startScan">
+          Scan QR
         </button>
-        <button type="button" :disabled="busy" @click="startScan">Scan QR</button>
-        <button type="submit" :disabled="busy">
+        <button class="account-action" type="submit" :disabled="busy">
           {{ busy ? 'Connecting...' : 'Connect' }}
         </button>
       </div>
@@ -215,8 +216,10 @@ onBeforeUnmount(() => {
     <p v-if="busy" class="account-note">Connecting account...</p>
     <p v-if="error" class="account-error" role="alert">{{ error }}</p>
     <div class="account-add-actions">
-      <button type="button" :disabled="busy" @click="cancelScan">Back</button>
-      <button type="button" :disabled="busy" @click="startScan">Scan again</button>
+      <AppBackButton :disabled="busy" @click="cancelScan" />
+      <button class="account-action" type="button" :disabled="busy" @click="startScan">
+        Scan again
+      </button>
     </div>
   </template>
 </template>
@@ -248,11 +251,12 @@ onBeforeUnmount(() => {
 
 .account-add-actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
 }
 
-.account-add-actions button {
+.account-add-actions .account-action {
   min-height: 32px;
   padding: 0 12px;
   border: 1px solid var(--ed-border-accent);

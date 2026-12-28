@@ -18,6 +18,7 @@ import { createEditorGameProxy } from '@/game/editorGameProxy'
 import type { MapDocument } from '@/game/mapDocument'
 import { bootDone, bootProgress, traceBootPhase } from '@/boot'
 import { activeIdentity } from '@/game/identity'
+import AppBackButton from '@/components/AppBackButton.vue'
 import { PAINT_CLONE_NONE, roofStampCells, shapeCells, sideRoofVariants, type PaintCloneLayer, type PaintCloneLayers, type PaintCellEdit, type PaintShape, type PaintSurface, type RoofType, type WallPaintSide } from '@/game/paint'
 import { wallVariant } from '@/game/autotile'
 import { editorFloor } from '@/game/editorFloor'
@@ -4395,7 +4396,11 @@ onBeforeUnmount(() => {
   >
     <div v-if="error" class="game-error">
       <p>{{ error }}</p>
-      <button type="button" @click="backToGames">Back to the game list</button>
+      <AppBackButton
+        class="game-error-back"
+        label="Back to the game list"
+        @click="backToGames"
+      />
     </div>
   </div>
 
@@ -4741,14 +4746,8 @@ onBeforeUnmount(() => {
   line-height: 1.7;
 }
 
-.game-error button {
+.game-error-back {
   justify-self: center;
-  padding: 10px 18px;
-  border: 2px solid #e8eeff;
-  background: #101a44;
-  color: #f4f4ff;
-  cursor: pointer;
-  font: inherit;
 }
 
 .game-host--idle {
