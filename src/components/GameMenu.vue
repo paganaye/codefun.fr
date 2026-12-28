@@ -57,10 +57,10 @@ const startedSaves = computed(() => {
   )
 })
 
-/** Games that can still be started: no save exists for them yet. */
+/** Playable games with no party yet for the current player. */
 const startableGames = computed(() => {
   const started = new Set(saves.value.map((save) => save.game))
-  return myGames.value.filter((game) => !started.has(game.id))
+  return games.value.filter((game) => !started.has(game.id))
 })
 
 function gameName(id: string): string {
@@ -166,7 +166,7 @@ async function refresh(): Promise<void> {
   const [loadedSaves, loadedGames, loadedMyGames, health] = await Promise.all([
     traceBootPhase('Loading saves', GameData.loadSavesList()),
     traceBootPhase('Loading games', GameData.loadGamesList()),
-    traceBootPhase('Loading owned games', GameData.loadGamesList(true)),
+    traceBootPhase('Loading editable games', GameData.loadGamesList(true)),
     loadHealth().catch(() => null),
   ])
   if (requestId !== refreshRequestId) return

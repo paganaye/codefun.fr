@@ -3,7 +3,7 @@ import { stat } from 'node:fs/promises'
 import { dirname, extname, join, resolve, sep } from 'node:path'
 import { GameAssetStore, GameAudioStore, GameStore, ValidationError } from './store.mjs'
 import { bearerToken, normalizeEmail, publicPlayer } from './players.mjs'
-import { canEditGame, canPlayGame, isAdmin, ownsGame } from './access.mjs'
+import { canEditGame, canPlayGame, isAdmin } from './access.mjs'
 import { handleDeltaStoreApi } from './deltastore.ts'
 import { parseMidiSequence } from '../shared/midi.ts'
 import { handleMcpRequest } from '../mcp/http.mjs'
@@ -726,13 +726,10 @@ async function handleApi(
   if (pathname === '/api/games') {
     if (req.method === 'GET') {
       const mine = url.searchParams.get('mine') === '1'
-      const savedGames = mine && player && saves
-        ? new Set((await saves.listForPlayer(player.uid)).map((save) => save.game))
-        : new Set()
       const games = []
       for (const game of await store.list()) {
         if (mine) {
-          if (ownsGame(game, player) || savedGames.has(game.id)) games.push(game)
+          if (canEditGame(game, player)) games.push(game)
           continue
         }
         const publication = await store.getPublication(game.id)
