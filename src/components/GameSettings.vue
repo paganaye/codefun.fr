@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { GameMeta, GamePublication } from '@/game/api'
 import { GameData } from '@/game/gameData'
 import { useGameData } from '@/game/gameDataContext'
+import { activeIdentity } from '@/game/identity'
 import type { MapData, GameAsset } from '@/game/GameMap'
 import AccordionSection from '@/components/AccordionSection.vue'
 import CustomVarsDialog from '@/components/CustomVarsDialog.vue'
@@ -58,8 +59,13 @@ const publishConfirmOpen = ref(false)
 const publishFinished = ref(false)
 const publishPegi = ref(3)
 const customVarsTarget = ref<CustomVarTarget | null>(null)
-type GameSettingsSection = 'settings' | 'libraries' | 'charsets' | 'variables' | 'editor'
+type GameSettingsSection = 'settings' | 'libraries' | 'charsets' | 'variables' | 'editor' | 'mcp'
 const openSection = ref<GameSettingsSection | null>('settings')
+const mcpKey = computed(() => activeIdentity()?.token ?? '')
+const mcpEndpoint = computed(() => new URL('/mcp', window.location.origin).toString())
+const mcpCopied = ref(false)
+const mcpError = ref('')
+let mcpCopiedTimer: number | undefined
 const maps = ref<Array<{
   id: string
   name: string
@@ -315,12 +321,31 @@ function confirmCustomVars(definitions: CustomVarDefinition[]): void {
   void saveGameSettings({ customVars: cleanCustomVars(nextVars) })
 }
 
+async function copyMcpKey(): Promise<void> {
+  if (!mcpKey.value) return
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable')
+    await navigator.clipboard.writeText(mcpKey.value)
+    mcpCopied.value = true
+    mcpError.value = ''
+    if (mcpCopiedTimer) window.clearTimeout(mcpCopiedTimer)
+    mcpCopiedTimer = window.setTimeout(() => {
+      mcpCopied.value = false
+    }, 1500)
+  } catch {
+    mcpError.value = 'Copy is unavailable here. Select the key and copy it manually.'
+  }
+}
+
 watch(
   () => [currentGameId.value, props.maps?.map((map) => `${map.id}:${map.name}`).join('|')],
   () => void loadMaps(),
 )
 
 onMounted(() => void loadMaps())
+onBeforeUnmount(() => {
+  if (mcpCopiedTimer) window.clearTimeout(mcpCopiedTimer)
+})
 </script>
 
 <template>
@@ -547,6 +572,38 @@ onMounted(() => void loadMaps())
               </button>
             </div>
           </div>
+        </div>
+      </AccordionSection>
+
+      <AccordionSection :open="openSection === 'mcp'" compact @update:open="setSectionOpen('mcp', $event)">
+        <template #header>
+          <strong>MCP key</strong>
+          <span class="accordion-meta">Bearer token for the MCP endpoint</span>
+        </template>
+        <div class="mcp-settings">
+          <p class="mcp-note">
+            Use this key as the Bearer token in Mammouth or another MCP client.
+          </p>
+          <div class="mcp-key-row">
+            <input
+              :value="mcpKey"
+              type="text"
+              readonly
+              autocomplete="off"
+              spellcheck="false"
+              aria-label="MCP key"
+            />
+            <button type="button" class="ui-button" :disabled="!mcpKey" @click="copyMcpKey">
+              {{ mcpCopied ? 'Copied' : 'Copy' }}
+            </button>
+          </div>
+          <p v-if="mcpError" class="page-error" role="alert">{{ mcpError }}</p>
+          <p class="mcp-note">
+            Endpoint: <code>{{ mcpEndpoint }}</code>
+          </p>
+          <p class="mcp-note">
+            Keep this key private: it gives access to this account.
+          </p>
         </div>
       </AccordionSection>
     </template>
@@ -1218,5 +1275,45 @@ onMounted(() => void loadMaps())
   width: 16px;
   height: 16px;
   accent-color: var(--ed-border-accent);
+}
+
+.mcp-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--ed-border-soft);
+  border-radius: 6px;
+  background: var(--ed-surface-2);
+}
+
+.mcp-note {
+  margin: 0;
+  color: var(--ed-text-muted);
+  font-size: calc(12px * var(--editor-text-scale, 1));
+}
+
+.mcp-key-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mcp-key-row input {
+  min-width: 0;
+  flex: 1;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--ed-border-control);
+  border-radius: 4px;
+  background: var(--ed-bg-deep);
+  color: var(--ed-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: calc(12px * var(--editor-text-scale, 1));
+}
+
+.mcp-note code {
+  color: var(--ed-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 </style>

@@ -1,5 +1,7 @@
 import { GAME_FONT, GAME_FONT_SIZE } from '@/AppConsts'
-import { DEFAULT_UI_THEME, dialogSkin, type UiTheme } from './theme'
+import { toDataURL } from 'qrcode'
+import { activeIdentity, createAccountShare, loadMe, saveMe, saveRecoveryEmail } from '../identity'
+import { DEFAULT_UI_THEME, buttonSkin, dialogSkin, type UiTheme } from './theme'
 import type { Input } from '../input'
 import { t } from '../../i18n'
 
@@ -79,6 +81,19 @@ export class Menu {
   private readonly musicValue: HTMLSpanElement
   private readonly soundValue: HTMLSpanElement
   private readonly tileEdgesInput: HTMLInputElement
+  private readonly accountNameInput: HTMLInputElement
+  private readonly accountNameSave: HTMLButtonElement
+  private readonly accountNameStatus: HTMLSpanElement
+  private readonly accountEmailInput: HTMLInputElement
+  private readonly accountEmailSave: HTMLButtonElement
+  private readonly accountEmailStatus: HTMLSpanElement
+  private readonly shareButton: HTMLButtonElement
+  private readonly sharePanel: HTMLDivElement
+  private readonly shareQr: HTMLImageElement
+  private readonly shareCode: HTMLElement
+  private readonly shareCopy: HTMLButtonElement
+  private readonly shareStatus: HTMLSpanElement
+  private shareLink = ''
   private selected = 0
   private time = 0
 
@@ -260,6 +275,143 @@ export class Menu {
     tileEdgesHelp.style.cssText = 'font-size:0.9em;color:#8d9dc8;'
     this.optionsPanel.append(tileEdgesRow, tileEdgesHelp)
     this.tileEdgesInput = tileEdgesInput
+
+    const accountSection = document.createElement('div')
+    accountSection.style.cssText = [
+      'display:flex',
+      'flex-direction:column',
+      'gap:10px',
+      'margin-top:8px',
+      'padding-top:10px',
+      'border-top:2px solid rgba(232,238,255,.25)',
+    ].join(';')
+
+    const accountTitle = document.createElement('strong')
+    accountTitle.textContent = t('User settings', 'menu.options.user_settings')
+    accountTitle.style.cssText = 'color:#fff6ce;'
+    const accountHint = document.createElement('span')
+    accountHint.textContent = t(
+      'Account name, recovery email and sharing for this account.',
+      'menu.options.user_settings_help',
+    )
+    accountHint.style.cssText = 'font-size:0.9em;color:#8d9dc8;'
+    accountSection.append(accountTitle, accountHint)
+
+    const makeButton = (label: string): HTMLButtonElement => {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.textContent = label
+      button.style.cssText = [
+        'padding:3px 10px',
+        'color:#e8eeff',
+        'font:inherit',
+        'cursor:pointer',
+        buttonSkin(this.theme),
+      ].join(';')
+      button.addEventListener('keydown', (event) => event.stopPropagation())
+      return button
+    }
+
+    const makeStatus = (): HTMLSpanElement => {
+      const status = document.createElement('span')
+      status.style.cssText = 'min-height:1.2em;font-size:0.9em;color:#8d9dc8;'
+      return status
+    }
+
+    const makeAccountField = (
+      labelText: string,
+      type: 'text' | 'email',
+    ): { input: HTMLInputElement; save: HTMLButtonElement; status: HTMLSpanElement } => {
+      const row = document.createElement('label')
+      row.style.cssText = 'display:flex;flex-direction:column;gap:4px;color:#f4f4ff;'
+      const text = document.createElement('span')
+      text.textContent = labelText
+      const line = document.createElement('div')
+      line.style.cssText = 'display:flex;align-items:center;gap:6px;'
+      const input = document.createElement('input')
+      input.type = type
+      input.autocomplete = 'off'
+      input.spellcheck = false
+      input.style.cssText = [
+        'min-width:0',
+        'flex:1',
+        'padding:3px 6px',
+        'border:2px solid #2b438f',
+        'background:#0b1030',
+        'color:#f4f4ff',
+        'font:inherit',
+        'box-sizing:border-box',
+      ].join(';')
+      const save = makeButton(t('Save', 'menu.options.save'))
+      input.addEventListener('keydown', (event) => {
+        event.stopPropagation()
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          save.click()
+        }
+      })
+      const status = makeStatus()
+      line.append(input, save)
+      row.append(text, line, status)
+      accountSection.appendChild(row)
+      return { input, save, status }
+    }
+
+    const accountName = makeAccountField(
+      t('Account name', 'menu.options.account_name'),
+      'text',
+    )
+    this.accountNameInput = accountName.input
+    this.accountNameSave = accountName.save
+    this.accountNameStatus = accountName.status
+    this.accountNameInput.maxLength = 40
+    this.accountNameSave.addEventListener('click', () => void this.saveAccountName())
+
+    const accountEmail = makeAccountField(
+      t('Recovery email', 'menu.options.recovery_email'),
+      'email',
+    )
+    this.accountEmailInput = accountEmail.input
+    this.accountEmailSave = accountEmail.save
+    this.accountEmailStatus = accountEmail.status
+    this.accountEmailInput.maxLength = 254
+    this.accountEmailSave.addEventListener('click', () => void this.saveRecoveryEmail())
+
+    const shareRow = document.createElement('div')
+    shareRow.style.cssText = 'display:flex;align-items:center;gap:8px;'
+    this.shareButton = makeButton(t('Share account', 'menu.options.share'))
+    this.shareButton.addEventListener('click', () => void this.createShareLink())
+    this.shareStatus = makeStatus()
+    shareRow.append(this.shareButton, this.shareStatus)
+    accountSection.appendChild(shareRow)
+
+    this.sharePanel = document.createElement('div')
+    this.sharePanel.style.cssText = [
+      'display:none',
+      'flex-direction:column',
+      'align-items:center',
+      'gap:6px',
+    ].join(';')
+    this.shareQr = document.createElement('img')
+    this.shareQr.alt = 'Account share QR code'
+    this.shareQr.style.cssText = [
+      'width:160px',
+      'height:160px',
+      'image-rendering:pixelated',
+      'border:6px solid #fff',
+      'box-sizing:border-box',
+    ].join(';')
+    const shareCodeRow = document.createElement('div')
+    shareCodeRow.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:8px;'
+    this.shareCode = document.createElement('code')
+    this.shareCode.style.cssText = 'color:#fff6ce;font-family:monospace;letter-spacing:0.08em;'
+    this.shareCopy = makeButton(t('Copy link', 'menu.options.copy_link'))
+    this.shareCopy.addEventListener('click', () => void this.copyShareLink())
+    shareCodeRow.append(this.shareCode, this.shareCopy)
+    this.sharePanel.append(this.shareQr, shareCodeRow)
+    accountSection.appendChild(this.sharePanel)
+
+    this.optionsPanel.appendChild(accountSection)
     this.info.append(this.optionsPanel)
 
     infoPanel.append(this.portrait, this.info)
@@ -431,7 +583,7 @@ export class Menu {
       return
     }
     if (command === 'options') {
-      this.show([t('Options', 'menu.options.title'), '', t('Player audio and display settings.', 'menu.options.help')], false)
+      this.show([t('Options', 'menu.options.title'), '', t('Player audio, display and account settings.', 'menu.options.help')], false)
       const volumes = this.context.volumes()
       this.musicInput.value = String(Math.round(volumes.music * 100))
       this.soundInput.value = String(Math.round(volumes.sound * 100))
@@ -439,9 +591,113 @@ export class Menu {
       this.soundValue.textContent = `${Math.round(volumes.sound * 100)}%`
       this.tileEdgesInput.checked = this.context.tileEdges()
       this.optionsPanel.style.display = 'flex'
+      void this.refreshAccountSettings()
       return
     }
     this.show([t('Close', 'menu.close.title'), '', t('Return to the game.', 'menu.close.help')], false)
+  }
+
+  private setStatus(status: HTMLElement, text: string, error = false): void {
+    status.textContent = text
+    status.style.color = error ? '#ffb3b3' : '#8d9dc8'
+  }
+
+  private async refreshAccountSettings(): Promise<void> {
+    this.accountNameInput.value = activeIdentity()?.label ?? ''
+    const me = await loadMe()
+    if (!me) return
+    this.accountNameInput.value = me.name ?? ''
+    this.accountEmailInput.value = me.email ?? ''
+  }
+
+  private async saveAccountName(): Promise<void> {
+    const name = this.accountNameInput.value.trim()
+    if (!name) {
+      this.setStatus(this.accountNameStatus, 'Name cannot be empty.', true)
+      return
+    }
+    this.accountNameSave.disabled = true
+    this.setStatus(this.accountNameStatus, 'Saving...')
+    const saved = await saveMe({ name })
+    this.accountNameSave.disabled = false
+    if (!saved) {
+      this.setStatus(this.accountNameStatus, 'Could not rename the account.', true)
+      return
+    }
+    this.accountNameInput.value = saved.name ?? name
+    this.setStatus(this.accountNameStatus, 'Saved.')
+  }
+
+  private async saveRecoveryEmail(): Promise<void> {
+    const email = this.accountEmailInput.value.trim()
+    if (!email) {
+      this.setStatus(this.accountEmailStatus, 'Enter an email address.', true)
+      return
+    }
+    this.accountEmailSave.disabled = true
+    this.setStatus(this.accountEmailStatus, 'Saving...')
+    const result = await saveRecoveryEmail(email)
+    this.accountEmailSave.disabled = false
+    if (result === 'invalid-email') {
+      this.setStatus(this.accountEmailStatus, 'Enter a valid email address.', true)
+      return
+    }
+    if (result === 'email-in-use') {
+      this.setStatus(
+        this.accountEmailStatus,
+        'That email is already used by another account.',
+        true,
+      )
+      return
+    }
+    if (result === 'unavailable') {
+      this.setStatus(this.accountEmailStatus, 'Could not save the recovery email.', true)
+      return
+    }
+    this.accountEmailInput.value = email.toLowerCase()
+    this.setStatus(this.accountEmailStatus, 'Saved.')
+  }
+
+  private async createShareLink(): Promise<void> {
+    this.shareButton.disabled = true
+    this.sharePanel.style.display = 'none'
+    this.shareLink = ''
+    this.setStatus(this.shareStatus, 'Creating share link...')
+    const created = await createAccountShare()
+    if (!created) {
+      this.shareButton.disabled = false
+      this.setStatus(this.shareStatus, 'Could not create a share link.', true)
+      return
+    }
+    const url = new URL('/', window.location.origin)
+    url.searchParams.set('account', created.code)
+    this.shareLink = url.toString()
+    this.shareCode.textContent = created.code.toUpperCase().match(/.{1,4}/g)?.join(' ') ?? ''
+    try {
+      this.shareQr.src = await toDataURL(this.shareLink, {
+        width: 200,
+        margin: 1,
+        errorCorrectionLevel: 'M',
+      })
+      this.sharePanel.style.display = 'flex'
+    } catch {
+      this.shareButton.disabled = false
+      this.setStatus(this.shareStatus, 'Could not render the QR code.', true)
+      return
+    }
+    this.shareButton.disabled = false
+    this.setStatus(this.shareStatus, 'Share link ready. It expires in 5 minutes.')
+  }
+
+  private async copyShareLink(): Promise<void> {
+    if (!this.shareLink) return
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable')
+      await navigator.clipboard.writeText(this.shareLink)
+      this.setStatus(this.shareStatus, 'Link copied.')
+    } catch {
+      this.setStatus(this.shareStatus, 'Copy is unavailable here. Use the QR code.', true)
+    }
   }
 
   update(dt: number, input: Input): void {

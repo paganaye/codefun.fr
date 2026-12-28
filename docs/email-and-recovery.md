@@ -8,8 +8,8 @@ variables also live in [server.md](server.md).
 
 - `players/p<uid>/secret.json` holds `email` and `recoveryCodes`. `player.json`
   stays public; `publicPlayer` strips auth fields.
-- A signed-in player sets the address from the account panel
-  (`Accounts > Recovery email`), which sends `PUT /api/me` with `{ email }`.
+- A signed-in player sets the address from the in-game Options menu
+  (`User settings > Recovery email`), which sends `PUT /api/me` with `{ email }`.
   The address is trimmed, lowercased, validated, and must be unique across all
   `players/p*` accounts (`409 email already used` when taken).
 - Email verification was explicitly skipped for now. An account can therefore
@@ -149,7 +149,7 @@ unauthenticated` means SPF/DKIM are missing or wrong.
 
 ## Setting a recovery email directly in production data
 
-Normally the player sets the address from the account panel. For a bootstrap
+Normally the player sets the address from the in-game Options menu. For a bootstrap
 account such as the admin `p1`, or when the account is locked out, an operator
 can set it directly:
 
