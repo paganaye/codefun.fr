@@ -12,6 +12,8 @@ function readConfig(env) {
   const secure = secureValue ? secureValue === 'true' || secureValue === '1' : port === 465
   const user = env.CODEFUN_SMTP_USER?.trim()
   const pass = env.CODEFUN_SMTP_PASS
+  const rejectUnauthorized =
+    env.CODEFUN_SMTP_TLS_REJECT_UNAUTHORIZED?.trim().toLowerCase() !== 'false'
   return {
     from,
     transport: {
@@ -19,6 +21,7 @@ function readConfig(env) {
       port,
       secure,
       auth: user ? { user, pass: pass ?? '' } : undefined,
+      tls: { rejectUnauthorized },
     },
   }
 }

@@ -187,6 +187,7 @@ directement à codefun.fr. Le serveur du dépôt ne tourne que pour codefun.fr.
 | `CODEFUN_SMTP_SECURE` | `true` si port 465 | TLS implicite |
 | `CODEFUN_SMTP_USER` | vide | utilisateur SMTP |
 | `CODEFUN_SMTP_PASS` | vide | mot de passe SMTP |
+| `CODEFUN_SMTP_TLS_REJECT_UNAUTHORIZED` | `true` | mettre `false` pour un certificat SMTP auto-signé |
 | `CODEFUN_MAIL_FROM` | vide | expéditeur des emails ; requis pour activer l'envoi |
 | `CODEFUN_PUBLIC_URL` | origine de la requête | base des liens de récupération, ex. `https://codefun.fr` |
 
