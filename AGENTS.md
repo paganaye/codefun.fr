@@ -93,7 +93,7 @@ full freedom to extend, change, or add to them whenever it helps that work.
   token, and tools follow that player's rights.
 - `tools/chrome.mjs` launches headless Chrome through CDP and can wait, evaluate
   JS, take screenshots, or run a scenario module. Usage:
-  `node tools/chrome.mjs --url http://127.0.0.1:5173/g2/p1/s1 --wait "window.__codefun?.playerCell" --eval "__codefun.snapshot()"`
+  `node tools/chrome.mjs --url http://127.0.0.1:5173/g2/p123 --wait "window.__codefun?.playerCell" --eval "__codefun.snapshot()"`
 - In DEV, `window.__codefun` is the game handle plus live `player`, `map`,
   `bag`, `gamevars`, `playervars`, `inventory`, and a JSON `snapshot()`. The
   chat accepts `/run <expression>` and direct `/function(args)` calls; these are

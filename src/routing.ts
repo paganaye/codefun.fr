@@ -2,8 +2,7 @@ import { ref } from 'vue'
 
 export interface SaveIdent {
   gameId: string
-  playerId: string
-  saveNumber: number
+  partyNumber: number
   saveId: string
 }
 
@@ -47,27 +46,23 @@ export type AppRoute =
 
 export const currentRoute = ref<AppRoute>({ kind: 'menu', screen: 'welcome' })
 
-const SAVE_ID = /^g(\d+)_p(\d+)_g(\d+)$/
+const SAVE_ID = /^g(\d+)_p(\d+)$/
 const GAME_SEGMENT = /^g(\d+)$/
-const PLAYER_SEGMENT = /^p(\d+)$/
-const SAVE_SEGMENT = /^s(\d+)$/
-const SHORT_SEGMENT = /^\d+$/
+const PARTY_SEGMENT = /^p(\d+)$/
 
 export function parseSaveId(id: string): SaveIdent | null {
   const match = SAVE_ID.exec(id)
-  if (!match || !match[1] || !match[2] || !match[3]) return null
+  if (!match || !match[1] || !match[2]) return null
   return {
     gameId: `g${match[1]}`,
-    playerId: `p${match[2]}`,
-    saveNumber: Number(match[3]),
+    partyNumber: Number(match[2]),
     saveId: id,
   }
 }
 
 export function saveBasePath(ident: SaveIdent): string {
   const game = ident.gameId.replace(/^g/, '')
-  const player = ident.playerId.replace(/^p/, '')
-  return `/g${game}/p${player}/s${ident.saveNumber}`
+  return `/g${game}/p${ident.partyNumber}`
 }
 
 function decodeSegment(value: string): string {
@@ -235,36 +230,24 @@ function parseLocation(pathname: string, search = ''): { route: AppRoute; canoni
       canonicalUrl: null,
     }
   }
-  if (parts.length < 3) return { route: { kind: 'menu', screen: 'welcome' }, canonicalUrl: null }
+  if (parts.length < 2) return { route: { kind: 'menu', screen: 'welcome' }, canonicalUrl: null }
 
   let ident: SaveIdent | null = null
-  if (GAME_SEGMENT.test(parts[0]!) && PLAYER_SEGMENT.test(parts[1]!) && SAVE_SEGMENT.test(parts[2]!)) {
+  if (GAME_SEGMENT.test(parts[0]!) && PARTY_SEGMENT.test(parts[1]!)) {
     const game = GAME_SEGMENT.exec(parts[0]!)?.[1]
-    const player = PLAYER_SEGMENT.exec(parts[1]!)?.[1]
-    const save = SAVE_SEGMENT.exec(parts[2]!)?.[1]
-    if (game && player && save) {
+    const party = PARTY_SEGMENT.exec(parts[1]!)?.[1]
+    if (game && party) {
       ident = {
         gameId: `g${game}`,
-        playerId: `p${player}`,
-        saveNumber: Number(save),
-        saveId: `g${game}_p${player}_g${save}`,
-      }
-    }
-  } else if (parts.slice(0, 3).every((part) => SHORT_SEGMENT.test(part))) {
-    const [game, player, save] = parts
-    if (game && player && save) {
-      ident = {
-        gameId: `g${Number(game)}`,
-        playerId: `p${Number(player)}`,
-        saveNumber: Number(save),
-        saveId: `g${Number(game)}_p${Number(player)}_g${Number(save)}`,
+        partyNumber: Number(party),
+        saveId: `g${game}_p${party}`,
       }
     }
   }
 
   if (!ident) return { route: { kind: 'menu', screen: 'welcome' }, canonicalUrl: null }
 
-  const remainder = parts.slice(3)
+  const remainder = parts.slice(2)
   let ide: IdeRoute | null = null
   if (remainder.length > 0) {
     if (remainder[0] !== 'code') return { route: { kind: 'menu', screen: 'welcome' }, canonicalUrl: null }

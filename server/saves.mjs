@@ -1,7 +1,7 @@
 import { ValidationError } from './store.mjs'
 import { isValidId } from '../shared/ids.mjs'
 
-const SAVE_ID = /^([A-Za-z_][A-Za-z0-9_]*)_p(\d+)_g(\d+)$/
+const SAVE_ID = /^([A-Za-z_][A-Za-z0-9_]*)_p(\d+)$/
 const PLAYER_ID = /^p(\d+)$/
 
 function assert(condition, message) {
@@ -225,8 +225,8 @@ function playerId(uid) {
 }
 
 /**
- * Une partie = un fichier JSON dans data/saves.
- * Le serveur attribue le numéro `g` par couple (jeu, owner).
+ * A save is one party: a JSON file in saves/.
+ * The server assigns the party number for each game, across all owners.
  */
 export class SaveStore {
   constructor(deltaStore) {
@@ -292,44 +292,46 @@ export class SaveStore {
 
   async create(gameId, ownerUid) {
     assert(isValidId(gameId), 'save: invalid game')
-    const owner = playerId(ownerUid)
-    const prefix = `${gameId}_${owner}_g`
-    const listing = await this.deltaStore.listDirectory('saves').catch((error) => {
-      if (error.code === 'not_found') return { entries: [] }
-      throw error
-    })
-    let next = 1
-    for (const entry of listing.entries) {
-      const file = entry.name
-      if (!file.startsWith(prefix)) continue
-      const value = Number(file.slice(prefix.length, -'.json'.length))
-      if (Number.isInteger(value) && value >= next) next = value + 1
-    }
-    const id = `${prefix}${next}`
-    const now = nowIso()
-    const data = {
-      format: 'codefun-save@1',
-      id,
-      game: gameId,
-      owner,
-      players: {
-        [owner]: {
-          playervars: {},
+    return this.withLock(`create:${gameId}`, async () => {
+      const owner = playerId(ownerUid)
+      const prefix = `${gameId}_p`
+      const listing = await this.deltaStore.listDirectory('saves').catch((error) => {
+        if (error.code === 'not_found') return { entries: [] }
+        throw error
+      })
+      let next = 1
+      for (const entry of listing.entries) {
+        const file = entry.name
+        if (!file.startsWith(prefix) || !file.endsWith('.json')) continue
+        const value = Number(file.slice(prefix.length, -'.json'.length))
+        if (Number.isInteger(value) && value >= next) next = value + 1
+      }
+      const id = `${prefix}${next}`
+      const now = nowIso()
+      const data = {
+        format: 'codefun-save@1',
+        id,
+        game: gameId,
+        owner,
+        players: {
+          [owner]: {
+            playervars: {},
+          },
         },
-      },
-      createdAt: now,
-      updatedAt: now,
-      revision: 0,
-      instanceRevision: 0,
-      shared: {
-        gamevars: {},
-        libraries: {},
-        maps: {},
-        npcs: {},
-      },
-    }
-    await this.deltaStore.setJson(this.path(id), data)
-    return data
+        createdAt: now,
+        updatedAt: now,
+        revision: 0,
+        instanceRevision: 0,
+        shared: {
+          gamevars: {},
+          libraries: {},
+          maps: {},
+          npcs: {},
+        },
+      }
+      await this.deltaStore.setJson(this.path(id), data)
+      return data
+    })
   }
 
   async join(id, uid) {

@@ -306,10 +306,10 @@ variable map.
 The imported libraries page is available at:
 
 ```text
-/g2/p1/s1/code/library/libraries
+/g2/p123/code/library/libraries
 ```
 
-The shorter URL `/g2/p1/s1/code/library` redirects to it.
+The shorter URL `/g2/p123/code/library` redirects to it.
 
 The page lists the imported libraries in resolution order and allows:
 

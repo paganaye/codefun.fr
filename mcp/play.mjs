@@ -6,7 +6,7 @@ import { launchChrome } from '../tools/chrome.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const DEFAULT_STATE_PATH = resolve(ROOT, '.tmp/play-agent.json')
-const SAVE_ID = /^g\d+_p\d+_g(\d+)$/
+const SAVE_ID = /^g\d+_p(\d+)$/
 const TOKEN = /^[A-Za-z0-9_-]{8,120}$/
 
 /** Reads the visible game UI plus the runtime snapshot exposed by the game. */
@@ -377,7 +377,7 @@ class PlaySession {
   async open(gameId) {
     await this.ensureReady()
     const save = await this.ensureSave(gameId)
-    const url = `${this.baseUrl}/${save.game}/${save.owner}/s${save.number}`
+    const url = `${this.baseUrl}/${save.game}/p${save.number}`
     if (this.browser && !this.browser.closed && this.current?.url === url) {
       return this.state()
     }

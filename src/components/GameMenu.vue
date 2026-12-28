@@ -4,7 +4,7 @@ import AccountSwitcher from '@/components/AccountSwitcher.vue'
 import AppBackButton from '@/components/AppBackButton.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import PlayerLogin from '@/components/PlayerLogin.vue'
-import { currentRoute, navigate } from '@/routing'
+import { currentRoute, navigate, parseSaveId, saveBasePath } from '@/routing'
 import { loadHealth, type SaveListItem, type GameMeta } from '@/game/api'
 import { GameData } from '@/game/gameData'
 import { bootDone, bootProgress, traceBootPhase } from '@/boot'
@@ -145,9 +145,8 @@ async function startNewGame(targetGame: string): Promise<void> {
 }
 
 function savePath(id: string): string {
-  const match = /^([A-Za-z_][A-Za-z0-9_]*)_p(\d+)_g(\d+)$/.exec(id)
-  if (!match || !match[1] || !match[2] || !match[3]) return `/s/${id}`
-  return `/g${match[1].slice(1)}/p${match[2]}/s${match[3]}`
+  const ident = parseSaveId(id)
+  return ident ? saveBasePath(ident) : '/'
 }
 
 function saveUrl(id: string): string {

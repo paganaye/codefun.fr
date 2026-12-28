@@ -46,8 +46,8 @@ Le serveur écrit du JSON compact par défaut ; `node server/index.mjs
 Le menu liste les parties du joueur et permet d'en créer une ou d'en rejoindre
 une par URL :
 
-- `/g2/p1/s1` pour le jeu 2, joueur 1, sauvegarde 1, format canonique ;
-- `/2/1/1` pour la même partie, format court redirigé vers le canonique.
+- `/g2/p123` pour le jeu 2, partie 123 ;
+- le numéro de partie est unique pour chaque jeu.
 
 Le jeu `g1` est une librairie jouable avec une mini carte de présentation ;
 `g2` déclare `libraries: ["g1"]` et hérite de ses assets.
@@ -169,7 +169,7 @@ deltastore/store/
   games/g1/game.json         # jeu-librairie (mini carte de présentation)
   games/g2/game.json         # manifeste du jeu jouable, libraries: ["g1"]
   games/g2/maps/m1.json      # carte codefun-map@5
-  saves/g2_p1_g1.json         # une partie, joueurs et état partagé
+  saves/g2_p123.json          # une partie, joueurs et état partagé
 ```
 
 Le client crée un token dans `localStorage`. Les requêtes authentifiées
@@ -232,7 +232,7 @@ Le langage et ses limites sont décrits dans
 | Assets | un bundle par carte, chargé avec la carte |
 | IDE | intégré, pages lourdes en imports asynchrones |
 | Scripts | parseur et interpréteur maison, pas de `eval` |
-| Sauvegarde | un fichier JSON par partie, identifiants `g2_p1_g1` |
+| Sauvegarde | un fichier JSON par partie, identifiants `g2_p123` |
 | Auth | token local, pas encore de vrai compte |
 
 ## Limites connues

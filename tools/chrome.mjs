@@ -5,7 +5,7 @@
  * It needs only Chrome and Node's built-in WebSocket/fetch. The browser can be
  * driven from a scenario module:
  *
- *   node tools/chrome.mjs --url http://127.0.0.1:5173/g2/p1/s1 scenario.mjs
+ *   node tools/chrome.mjs --url http://127.0.0.1:5173/g2/p123 scenario.mjs
  *
  * The scenario default-exports an async function receiving the Browser driver.
  */
