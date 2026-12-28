@@ -92,6 +92,8 @@ nouveau `mtimeMs`, ou `missing`. Le client met son cache IndexedDB à jour.
 | GET | `/api/health` | `{ ok, games }` |
 | GET | `/api/me` | profil du joueur |
 | PUT | `/api/me` | mettre à jour le profil |
+| POST | `/api/recovery/request` | `{ email }` : envoie un lien de récupération si le compte existe |
+| POST | `/api/recovery/:code` | consomme le lien et renvoie un nouveau jeton |
 | GET | `/api/saves` | parties du joueur |
 | POST | `/api/saves` | créer une partie |
 | GET | `/api/saves/:id` | rejoindre et lire une partie |
@@ -143,6 +145,10 @@ Le serveur vérifie le hash du token dans `secret.json`. Plusieurs tokens peuven
 être associés à un même profil. Ce n'est pas encore une authentification
 complète : posséder le token suffit.
 
+`secret.json` contient aussi l'email de récupération (`email`, unique entre les
+comptes) et les hashes des liens de récupération en cours, valables 30 minutes
+et à usage unique. Consommer un lien ajoute un jeton sans révoquer les anciens.
+
 ## Temps réel
 
 Socket.io écoute sur `/api/socket.io`. Le serveur relaie :
@@ -175,6 +181,14 @@ directement à codefun.fr. Le serveur du dépôt ne tourne que pour codefun.fr.
 | `DELTASTORE_STORE_DIR` | `$DELTASTORE_DIR/store` | fichiers JSON et binaires |
 | `DELTASTORE_SNAPSHOTS_DIR` | `$DELTASTORE_DIR/snapshots` | snapshots |
 | `CODEFUN_MCP_TOKEN` | vide | jeton du point d'entrée `/mcp` |
+| `CODEFUN_SMTP_URL` | vide | URL SMTP complète, prioritaire sur les champs ci-dessous |
+| `CODEFUN_SMTP_HOST` | vide | hôte SMTP ; sans lui, aucun email n'est envoyé |
+| `CODEFUN_SMTP_PORT` | `587` | port SMTP |
+| `CODEFUN_SMTP_SECURE` | `true` si port 465 | TLS implicite |
+| `CODEFUN_SMTP_USER` | vide | utilisateur SMTP |
+| `CODEFUN_SMTP_PASS` | vide | mot de passe SMTP |
+| `CODEFUN_MAIL_FROM` | vide | expéditeur des emails ; requis pour activer l'envoi |
+| `CODEFUN_PUBLIC_URL` | origine de la requête | base des liens de récupération, ex. `https://codefun.fr` |
 
 Le formatage des JSON est une option CLI explicite :
 

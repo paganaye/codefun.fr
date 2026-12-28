@@ -2,7 +2,7 @@ import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { dirname, extname, join, resolve, sep } from 'node:path'
 import { GameAssetStore, GameAudioStore, GameStore, ValidationError } from './store.mjs'
-import { bearerToken, publicPlayer } from './players.mjs'
+import { bearerToken, normalizeEmail, publicPlayer } from './players.mjs'
 import { handleDeltaStoreApi } from './deltastore.ts'
 import { parseMidiSequence } from '../shared/midi.ts'
 import { handleMcpRequest } from '../mcp/http.mjs'
@@ -129,6 +129,8 @@ export function createApp({
   saves = null,
   deltastore = null,
   mcpToken = null,
+  mailer = null,
+  publicUrl = null,
   distDir = null,
   notifyMapUpdated = null,
   notifyInstancePatch = null,
@@ -291,12 +293,20 @@ async function handleApi(
 
   if (pathname === '/api/me') {
     if (!player) return sendJson(res, 401, { error: 'token required' })
-    if (req.method === 'GET') return sendJson(res, 200, { player: publicPlayer(player) })
+    if (req.method === 'GET') {
+      const secret = await players.readSecret(player.uid)
+      return sendJson(res, 200, {
+        player: { ...publicPlayer(player), email: secret?.email ?? null },
+      })
+    }
     if (req.method === 'PUT') {
       const body = await readBody(req)
       const updated = await players.update(player.uid, body)
       if (!updated) return sendJson(res, 404, { error: 'user not found' })
-      return sendJson(res, 200, { player: publicPlayer(updated) })
+      const secret = await players.readSecret(updated.uid)
+      return sendJson(res, 200, {
+        player: { ...publicPlayer(updated), email: secret?.email ?? null },
+      })
     }
     return methodNotAllowed(res, 'GET, PUT')
   }
@@ -314,6 +324,36 @@ async function handleApi(
     if (req.method !== 'POST') return methodNotAllowed(res, 'POST')
     const redeemed = await players.redeemShareCode(decodeURIComponent(shareMatch[1]))
     if (!redeemed) return sendJson(res, 404, { error: 'share not found' })
+    return sendJson(res, 200, {
+      token: redeemed.token,
+      player: publicPlayer(redeemed.player),
+    })
+  }
+
+  if (players && pathname === '/api/recovery/request') {
+    if (req.method !== 'POST') return methodNotAllowed(res, 'POST')
+    if (!mailer) return sendJson(res, 503, { error: 'email unavailable' })
+    const body = await readBody(req)
+    const email = normalizeEmail(body?.email)
+    if (!email) return sendJson(res, 400, { error: 'invalid email' })
+    const recovery = await players.createRecoveryCode(email)
+    if (recovery) {
+      const origin = publicUrl ?? req.headers.origin ?? `http://${req.headers.host}`
+      const link = `${origin}/?recover=${encodeURIComponent(recovery.code)}`
+      try {
+        await mailer.sendRecoveryLink({ to: email, link, expiresAt: recovery.expiresAt })
+      } catch (error) {
+        console.error('[mail] recovery link failed', error)
+      }
+    }
+    return sendJson(res, 200, { ok: true })
+  }
+
+  const recoveryMatch = players ? pathname.match(/^\/api\/recovery\/([^/]+)$/) : null
+  if (recoveryMatch) {
+    if (req.method !== 'POST') return methodNotAllowed(res, 'POST')
+    const redeemed = await players.redeemRecoveryCode(decodeURIComponent(recoveryMatch[1]))
+    if (!redeemed) return sendJson(res, 404, { error: 'recovery link not found' })
     return sendJson(res, 200, {
       token: redeemed.token,
       player: publicPlayer(redeemed.player),

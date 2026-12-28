@@ -19,6 +19,7 @@ export interface Me {
   uid: string
   name: string
   role: string
+  email?: string | null
   appearance?: { set: string; layers: Record<string, string> }
   lastGame?: string
   vars?: Record<string, PlayerVarValue>
@@ -33,6 +34,7 @@ const IDENTITIES_KEY = 'codefun.identities.v1'
 const ACTIVE_KEY = 'codefun.identity.active.v1'
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{8,120}$/
 const SHARE_CODE_PATTERN = /^[0-9a-f]{16}$/
+const RECOVERY_CODE_PATTERN = /^[A-Za-z0-9_-]{31,120}$/
 
 function randomId(): string {
   return typeof crypto.randomUUID === 'function'
@@ -243,6 +245,11 @@ export function normalizeShareCode(raw: string): string | null {
   return SHARE_CODE_PATTERN.test(code) ? code : null
 }
 
+export function normalizeRecoveryCode(raw: string): string | null {
+  const code = raw.replace(/\s+/g, '')
+  return RECOVERY_CODE_PATTERN.test(code) ? code : null
+}
+
 /** Reads and removes the account code from a share link. */
 export function takeIncomingShareCode(): string | null {
   const url = new URL(window.location.href)
@@ -257,18 +264,26 @@ export function takeIncomingShareCode(): string | null {
   return code
 }
 
-/** Redeems a share code and stores the newly issued token as a local profile. */
-export async function addIdentityFromShareCode(
-  rawCode: string,
-): Promise<AddIdentityFromShareResult> {
-  const code = normalizeShareCode(rawCode)
-  if (!code) return { error: 'invalid-code' }
+/** Reads and removes the recovery code from a recovery link. */
+export function takeIncomingRecoveryCode(): string | null {
+  const url = new URL(window.location.href)
+  const code = url.searchParams.get('recover')
+  if (!code) return null
+  url.searchParams.delete('recover')
+  window.history.replaceState(
+    window.history.state,
+    '',
+    `${url.pathname}${url.search}${url.hash}`,
+  )
+  return code
+}
+
+async function redeemAccountCode(
+  path: string,
+): Promise<{ token: string; me: Me } | { error: AddIdentityFromShareError }> {
   let response: Response
   try {
-    response = await fetch(`/api/share/${encodeURIComponent(code)}`, {
-      method: 'POST',
-      cache: 'no-store',
-    })
+    response = await fetch(path, { method: 'POST', cache: 'no-store' })
   } catch {
     return { error: 'unavailable' }
   }
@@ -285,9 +300,80 @@ export async function addIdentityFromShareCode(
   if (!TOKEN_PATTERN.test(token) || !me || typeof me.uid !== 'string') {
     return { error: 'unavailable' }
   }
-  const stored = persistIdentity(token, me)
+  return { token, me }
+}
+
+/** Redeems a share code and stores the newly issued token as a local profile. */
+export async function addIdentityFromShareCode(
+  rawCode: string,
+): Promise<AddIdentityFromShareResult> {
+  const code = normalizeShareCode(rawCode)
+  if (!code) return { error: 'invalid-code' }
+  const redeemed = await redeemAccountCode(`/api/share/${encodeURIComponent(code)}`)
+  if ('error' in redeemed) return redeemed
+  const stored = persistIdentity(redeemed.token, redeemed.me)
   if (!stored) return { error: 'unavailable' }
   return { identity: stored.identity }
+}
+
+/** Redeems a recovery link and stores the newly issued token as a local profile. */
+export async function addIdentityFromRecoveryCode(
+  rawCode: string,
+): Promise<AddIdentityFromShareResult> {
+  const code = normalizeRecoveryCode(rawCode)
+  if (!code) return { error: 'invalid-code' }
+  const redeemed = await redeemAccountCode(`/api/recovery/${encodeURIComponent(code)}`)
+  if ('error' in redeemed) return redeemed
+  const stored = persistIdentity(redeemed.token, redeemed.me)
+  if (!stored) return { error: 'unavailable' }
+  return { identity: stored.identity }
+}
+
+export type RequestRecoveryResult = 'sent' | 'invalid-email' | 'unavailable'
+
+/** Asks the server to email a recovery link for this address. */
+export async function requestAccountRecovery(rawEmail: string): Promise<RequestRecoveryResult> {
+  const email = rawEmail.trim()
+  if (!email) return 'invalid-email'
+  let response: Response
+  try {
+    response = await fetch('/api/recovery/request', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email }),
+      cache: 'no-store',
+    })
+  } catch {
+    return 'unavailable'
+  }
+  if (response.status === 400) return 'invalid-email'
+  if (!response.ok) return 'unavailable'
+  return 'sent'
+}
+
+export type SaveRecoveryEmailResult =
+  | 'saved'
+  | 'invalid-email'
+  | 'email-in-use'
+  | 'unavailable'
+
+/** Saves the recovery email of the active account. */
+export async function saveRecoveryEmail(rawEmail: string): Promise<SaveRecoveryEmailResult> {
+  if (!activeIdentity()) return 'unavailable'
+  try {
+    const response = await fetch('/api/me', {
+      method: 'PUT',
+      headers: authHeaders({ 'content-type': 'application/json' }),
+      body: JSON.stringify({ email: rawEmail.trim() }),
+      cache: 'no-store',
+    })
+    if (response.status === 400) return 'invalid-email'
+    if (response.status === 409) return 'email-in-use'
+    if (!response.ok) return 'unavailable'
+    return 'saved'
+  } catch {
+    return 'unavailable'
+  }
 }
 
 async function fetchMe(): Promise<Response | null> {
@@ -338,6 +424,7 @@ export async function loadMe(): Promise<Me | null> {
 /** Met à jour le profil serveur (nom, apparence, réglages). */
 export async function saveMe(input: {
   name?: string
+  email?: string
   appearance?: { set: string; layers: Record<string, string> }
   lastGame?: string
   vars?: Record<string, PlayerVarValue>

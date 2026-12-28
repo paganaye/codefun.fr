@@ -3,9 +3,11 @@ import { onMounted, ref } from 'vue'
 import AccountConnectForm from '@/components/AccountConnectForm.vue'
 import AppBackButton from '@/components/AppBackButton.vue'
 import {
+  addIdentityFromRecoveryCode,
   addIdentityFromShareCode,
   createNewIdentity,
   switchIdentity,
+  takeIncomingRecoveryCode,
   takeIncomingShareCode,
 } from '@/game/identity'
 
@@ -39,33 +41,39 @@ function backToChoice(): void {
   mode.value = 'choice'
 }
 
-async function consumeIncomingShare(): Promise<void> {
-  const code = takeIncomingShareCode()
-  if (!code) return
+async function consumeIncoming(kind: 'share' | 'recovery'): Promise<boolean> {
+  const code = kind === 'share' ? takeIncomingShareCode() : takeIncomingRecoveryCode()
+  if (!code) return false
   mode.value = 'incoming'
   busy.value = true
   error.value = ''
-  const result = await addIdentityFromShareCode(code)
+  const result =
+    kind === 'share'
+      ? await addIdentityFromShareCode(code)
+      : await addIdentityFromRecoveryCode(code)
   if ('error' in result) {
     busy.value = false
     mode.value = 'choice'
     error.value =
       result.error === 'invalid-code'
-        ? 'This share link is invalid or expired.'
+        ? `This ${kind} link is invalid or expired.`
         : 'Could not reach the server.'
-    return
+    return true
   }
   if (!switchIdentity(result.identity.id)) {
     busy.value = false
     mode.value = 'choice'
     error.value = 'Could not switch account.'
-    return
+    return true
   }
   emit('connected')
+  return true
 }
 
 onMounted(() => {
-  void consumeIncomingShare()
+  void (async () => {
+    if (!(await consumeIncoming('share'))) await consumeIncoming('recovery')
+  })()
 })
 </script>
 

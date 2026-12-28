@@ -6,6 +6,7 @@ import { GameAssetStore, GameAudioStore, GameStore } from './store.mjs'
 import { createApp } from './app.mjs'
 import { attachRealtime } from './realtime.mjs'
 import { PlayerStore } from './players.mjs'
+import { createMailer } from './mailer.mjs'
 import { SaveStore } from './saves.mjs'
 import { DeltaStore } from './deltastore.ts'
 import { attachDeltaStoreWatch } from './deltastore-watch.ts'
@@ -36,6 +37,7 @@ const assets = new GameAssetStore(store)
 const audio = new GameAudioStore(store)
 const players = new PlayerStore(deltastore)
 await players.init()
+const mailer = createMailer()
 const saves = new SaveStore(deltastore)
 await saves.init()
 
@@ -55,6 +57,8 @@ const server = createServer(createApp({
   saves,
   deltastore,
   mcpToken: process.env.CODEFUN_MCP_TOKEN ?? null,
+  mailer,
+  publicUrl: process.env.CODEFUN_PUBLIC_URL?.trim() || null,
   distDir: DIST_DIR,
   notifyMapUpdated: (payload, options) => realtime?.notifyMapUpdated(payload, options),
   notifyInstancePatch: (payload) => realtime?.notifyInstancePatch(payload),

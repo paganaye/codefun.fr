@@ -6,14 +6,18 @@ import {
   addIdentityByToken,
   addIdentityFromShareCode,
   normalizeShareCode,
+  requestAccountRecovery,
   switchIdentity,
 } from '@/game/identity'
 
 const emit = defineEmits<{ back: []; connected: [] }>()
 const props = withDefaults(defineProps<{ showBack?: boolean }>(), { showBack: true })
 
-const view = ref<'form' | 'scan'>('form')
+const view = ref<'form' | 'scan' | 'recovery'>('form')
 const token = ref('')
+const recoveryEmail = ref('')
+const recoverySent = ref(false)
+const recoveryBusy = ref(false)
 const error = ref('')
 const busy = ref(false)
 const scanVideo = ref<HTMLVideoElement | null>(null)
@@ -176,6 +180,39 @@ function cancelScan(): void {
   error.value = ''
 }
 
+function startRecovery(): void {
+  if (busy.value) return
+  view.value = 'recovery'
+  recoveryEmail.value = ''
+  recoverySent.value = false
+  error.value = ''
+}
+
+function cancelRecovery(): void {
+  if (recoveryBusy.value) return
+  view.value = 'form'
+  recoveryEmail.value = ''
+  recoverySent.value = false
+  error.value = ''
+}
+
+async function sendRecovery(): Promise<void> {
+  if (recoveryBusy.value || recoverySent.value) return
+  recoveryBusy.value = true
+  error.value = ''
+  const result = await requestAccountRecovery(recoveryEmail.value)
+  recoveryBusy.value = false
+  if (result === 'invalid-email') {
+    error.value = 'Enter a valid email address.'
+    return
+  }
+  if (result === 'unavailable') {
+    error.value = 'Could not send the recovery email.'
+    return
+  }
+  recoverySent.value = true
+}
+
 onBeforeUnmount(() => {
   stopScan()
 })
@@ -208,9 +245,12 @@ onBeforeUnmount(() => {
     <p class="account-note">
       Paste a token or share code from another device, or scan the QR code.
     </p>
+    <button type="button" class="account-forgot" :disabled="busy" @click="startRecovery">
+      Forgot password?
+    </button>
   </template>
 
-  <template v-else>
+  <template v-else-if="view === 'scan'">
     <video ref="scanVideo" class="account-scan-video" muted playsinline></video>
     <p class="account-note">Point the camera at the account QR code.</p>
     <p v-if="busy" class="account-note">Connecting account...</p>
@@ -221,6 +261,33 @@ onBeforeUnmount(() => {
         Scan again
       </button>
     </div>
+  </template>
+
+  <template v-else>
+    <form class="account-add" @submit.prevent="sendRecovery">
+      <label>
+        <span>Recovery email</span>
+        <input
+          v-model="recoveryEmail"
+          type="email"
+          autocomplete="email"
+          spellcheck="false"
+          autofocus
+        />
+      </label>
+      <p v-if="error" class="account-error" role="alert">{{ error }}</p>
+      <p v-if="recoverySent" class="account-note" role="status">
+        If an account uses that email, a recovery link has been sent. Open the link in this
+        browser.
+      </p>
+      <div class="account-add-actions">
+        <AppBackButton :disabled="recoveryBusy" @click="cancelRecovery" />
+        <button class="account-action" type="submit" :disabled="recoveryBusy || recoverySent">
+          {{ recoveryBusy ? 'Sending...' : 'Send link' }}
+        </button>
+      </div>
+    </form>
+    <p class="account-note">The link opens the account in this browser and can be used once.</p>
   </template>
 </template>
 
@@ -264,6 +331,21 @@ onBeforeUnmount(() => {
   background: var(--ed-button-bg);
   color: var(--ed-text);
   cursor: pointer;
+}
+
+.account-forgot {
+  align-self: flex-start;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ed-accent);
+  font: inherit;
+  font-size: 0.85em;
+  cursor: pointer;
+}
+
+.account-forgot:hover {
+  text-decoration: underline;
 }
 
 .account-error {

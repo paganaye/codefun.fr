@@ -5,6 +5,9 @@ import { isValidId } from '../shared/ids.mjs'
 const TOKEN = /^[A-Za-z0-9_-]{8,120}$/
 const SHARE_CODE = /^[0-9a-f]{16}$/
 const SHARE_TTL_MS = 5 * 60 * 1000
+const RECOVERY_CODE = /^[A-Za-z0-9_-]{31,120}$/
+const RECOVERY_TTL_MS = 30 * 60 * 1000
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const UID = /^(0|[1-9][0-9]*)$/
 const PLAYER_DIR = /^p(0|[1-9][0-9]*)$/
 const PLAYER_FORMAT = 'codefun-player@1'
@@ -63,6 +66,13 @@ function nowIso() {
   return new Date().toISOString()
 }
 
+export function normalizeEmail(raw) {
+  if (typeof raw !== 'string') return null
+  const email = raw.trim().toLowerCase()
+  if (!email || email.length > 254 || !EMAIL.test(email)) return null
+  return email
+}
+
 /**
  * Utilisateurs implicites : uid public court (1, 2, 3…) + token secret.
  * player.json est public ; secret.json contient les hashes d'auth.
@@ -73,6 +83,7 @@ export class PlayerStore {
     this.nextUid = 1
     this.createLock = Promise.resolve()
     this.shareLock = Promise.resolve()
+    this.recoveryLock = Promise.resolve()
     this.loginLocks = new Map()
   }
 
@@ -154,6 +165,13 @@ export class PlayerStore {
     return run
   }
 
+  /** Serializes recovery-link creation and redemption. */
+  async withRecoveryLock(task) {
+    const run = this.recoveryLock.then(task, task)
+    this.recoveryLock = run.catch(() => {})
+    return run
+  }
+
   /** Serializes the find-or-create step for the same token. */
   async withLoginLock(key, task) {
     const previous = this.loginLocks.get(key) ?? Promise.resolve()
@@ -223,6 +241,85 @@ export class PlayerStore {
         const token = randomBytes(32).toString('base64url')
         const tokenHash = createHash('sha256').update(token).digest('hex')
         secret.shareCodes = remaining
+        secret.tokenHashes = [
+          ...new Set([
+            ...(Array.isArray(secret.tokenHashes) ? secret.tokenHashes : []),
+            tokenHash,
+          ]),
+        ]
+        await this.deltaStore.setJson(this.secretPath(uid), secret)
+        return { player: await this.touch(player, secret, tokenHash), token }
+      }
+      return null
+    })
+  }
+
+  async findUidByEmail(email) {
+    for (const uid of await this.numericUids()) {
+      const secret = await this.readSecret(uid)
+      if (secret && normalizeEmail(secret.email) === email) return uid
+    }
+    return null
+  }
+
+  /** Creates a single-use recovery link for the account using this email. */
+  async createRecoveryCode(rawEmail) {
+    const email = normalizeEmail(rawEmail)
+    if (!email) return null
+    const uid = await this.findUidByEmail(email)
+    if (!uid) return null
+    return this.withRecoveryLock(async () => {
+      const player = await this.readPlayer(uid)
+      const secret = await this.readSecret(uid)
+      if (!player || !secret) return null
+      const now = Date.now()
+      const code = randomBytes(32).toString('base64url')
+      const expiresAt = new Date(now + RECOVERY_TTL_MS).toISOString()
+      const codes = (Array.isArray(secret.recoveryCodes) ? secret.recoveryCodes : [])
+        .filter(
+          (entry) =>
+            entry &&
+            typeof entry.hash === 'string' &&
+            typeof entry.expiresAt === 'string' &&
+            Date.parse(entry.expiresAt) > now,
+        )
+        .slice(-4)
+      secret.recoveryCodes = [
+        ...codes,
+        { hash: createHash('sha256').update(code).digest('hex'), expiresAt },
+      ]
+      await this.deltaStore.setJson(this.secretPath(player.uid), secret)
+      return { code, expiresAt }
+    })
+  }
+
+  /** Redeems a recovery link once and issues a fresh token; old tokens stay valid. */
+  async redeemRecoveryCode(code) {
+    if (typeof code !== 'string' || !RECOVERY_CODE.test(code)) return null
+    const hash = createHash('sha256').update(code).digest('hex')
+    return this.withRecoveryLock(async () => {
+      const now = Date.now()
+      for (const uid of await this.numericUids()) {
+        const player = await this.readPlayer(uid)
+        const secret = await this.readSecret(uid)
+        if (!player || !secret || !Array.isArray(secret.recoveryCodes)) continue
+        const entry = secret.recoveryCodes.find((item) => item?.hash === hash)
+        if (!entry) continue
+        const remaining = secret.recoveryCodes.filter(
+          (item) =>
+            item !== entry &&
+            typeof item?.expiresAt === 'string' &&
+            Date.parse(item.expiresAt) > now,
+        )
+        const expires = Date.parse(entry.expiresAt)
+        if (!Number.isFinite(expires) || expires <= now) {
+          secret.recoveryCodes = remaining
+          await this.deltaStore.setJson(this.secretPath(uid), secret)
+          return null
+        }
+        const token = randomBytes(32).toString('base64url')
+        const tokenHash = createHash('sha256').update(token).digest('hex')
+        secret.recoveryCodes = remaining
         secret.tokenHashes = [
           ...new Set([
             ...(Array.isArray(secret.tokenHashes) ? secret.tokenHashes : []),
@@ -357,6 +454,28 @@ export class PlayerStore {
   async update(uid, input) {
     const player = await this.readPlayer(String(uid))
     if (!player) return null
+    if (input?.email !== undefined) {
+      const email = normalizeEmail(input.email)
+      if (!email) {
+        const error = new Error('invalid email')
+        error.status = 400
+        throw error
+      }
+      const secret = await this.readSecret(player.uid)
+      if (!secret) {
+        const error = new Error('user not found')
+        error.status = 404
+        throw error
+      }
+      const owner = await this.findUidByEmail(email)
+      if (owner && owner !== player.uid) {
+        const error = new Error('email already used')
+        error.status = 409
+        throw error
+      }
+      secret.email = email
+      await this.deltaStore.setJson(this.secretPath(player.uid), secret)
+    }
     if (typeof input?.name === 'string') {
       const name = input.name.trim().slice(0, 40)
       if (name) player.name = name

@@ -57,6 +57,9 @@ importers:
       midifile-ts:
         specifier: 1.5.2
         version: 1.5.2
+      nodemailer:
+        specifier: ^11.4.1
+        version: 11.4.1
       pngjs:
         specifier: 7.0.0
         version: 7.0.0
@@ -1164,6 +1167,10 @@ packages:
   node-releases@2.0.66:
     resolution: {integrity: sha512-uSMWN9/XtWzxaE0d9ZNHe00Hda6028AXH3WRjTsK71neiPCSeL5nGSD9MXTQX/6Qx0k7Op1AyyinmIUw9fBzrg==}
     engines: {node: '>=18'}
+
+  nodemailer@11.4.1:
+    resolution: {integrity: sha512-Vfj6SpGMgdMBoWm9YD3Z90aNNc8Aln5fUYFeaBebKzcAsgTJ1oBqqW/QqtQOHVbBlyMkl+6W/1ms2B7tz7K+zg==}
+    engines: {node: '>=20.0.0'}
 
   npm-normalize-package-bin@6.0.0:
     resolution: {integrity: sha512-tdt4aFn9QamlhdN3HV2D2ccpBwO5/fyjjbXUxYA6uBjyekMZcZvDq0aSj9t5Jo+tih6AYFnt/cuIRn9013e0Uw==}
@@ -2710,6 +2717,8 @@ snapshots:
       content-type: 2.1.0
 
   node-releases@2.0.66: {}
+
+  nodemailer@11.4.1: {}
 
   npm-normalize-package-bin@6.0.0: {}
 

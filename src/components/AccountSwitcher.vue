@@ -5,19 +5,22 @@ import AccountConnectForm from '@/components/AccountConnectForm.vue'
 import AppBackButton from '@/components/AppBackButton.vue'
 import {
   activeIdentity,
+  addIdentityFromRecoveryCode,
   addIdentityFromShareCode,
   createAccountShare,
   listIdentities,
   loadMe,
   removeIdentity,
   saveMe,
+  saveRecoveryEmail as saveRecoveryEmailRequest,
   switchIdentity,
+  takeIncomingRecoveryCode,
   takeIncomingShareCode,
   type AccountShare,
   type Identity,
 } from '@/game/identity'
 
-type PanelView = 'list' | 'add' | 'share' | 'incoming'
+type PanelView = 'list' | 'add' | 'share' | 'incoming' | 'email'
 
 const emit = defineEmits<{ changed: [] }>()
 
@@ -31,6 +34,8 @@ const disconnectId = ref<string | null>(null)
 const renaming = ref(false)
 const nameInput = ref('')
 const nameInputElement = ref<HTMLInputElement | null>(null)
+const recoveryEmail = ref('')
+const emailInput = ref('')
 
 const share = ref<AccountShare | null>(null)
 const qrDataUrl = ref('')
@@ -84,6 +89,7 @@ function refresh(): void {
 async function syncProfile(): Promise<void> {
   const me = await loadMe()
   if (!me) return
+  recoveryEmail.value = me.email?.trim().toLowerCase() ?? ''
   refresh()
 }
 
@@ -100,6 +106,7 @@ function resetPanel(): void {
   share.value = null
   qrDataUrl.value = ''
   copied.value = false
+  emailInput.value = ''
 }
 
 function toggle(): void {
@@ -283,19 +290,59 @@ async function saveAccountName(): Promise<void> {
   refresh()
 }
 
-async function consumeIncomingShare(): Promise<boolean> {
-  const code = takeIncomingShareCode()
+function startEmail(): void {
+  if (busy.value || !active.value) return
+  view.value = 'email'
+  emailInput.value = recoveryEmail.value
+  error.value = ''
+  disconnectId.value = null
+  renaming.value = false
+  nameInput.value = ''
+}
+
+async function saveRecoveryEmail(): Promise<void> {
+  if (busy.value) return
+  const value = emailInput.value.trim()
+  if (!value) {
+    error.value = 'Enter an email address.'
+    return
+  }
+  busy.value = true
+  error.value = ''
+  const result = await saveRecoveryEmailRequest(value)
+  busy.value = false
+  if (result === 'invalid-email') {
+    error.value = 'Enter a valid email address.'
+    return
+  }
+  if (result === 'email-in-use') {
+    error.value = 'That email is already used by another account.'
+    return
+  }
+  if (result === 'unavailable') {
+    error.value = 'Could not save the recovery email.'
+    return
+  }
+  recoveryEmail.value = value.toLowerCase()
+  goList()
+}
+
+async function consumeIncoming(kind: 'share' | 'recovery'): Promise<boolean> {
+  const code = kind === 'share' ? takeIncomingShareCode() : takeIncomingRecoveryCode()
   if (!code) return false
   open.value = true
   view.value = 'incoming'
   busy.value = true
   error.value = ''
-  const result = await addIdentityFromShareCode(code)
+  const result =
+    kind === 'share'
+      ? await addIdentityFromShareCode(code)
+      : await addIdentityFromRecoveryCode(code)
   if ('error' in result) {
     busy.value = false
     error.value =
       result.error === 'invalid-code'
-        ? 'This share link is invalid or expired.'
+        ? `This ${kind} link is invalid or expired.`
         : 'Could not reach the server.'
     return true
   }
@@ -314,8 +361,9 @@ async function consumeIncomingShare(): Promise<boolean> {
 
 onMounted(() => {
   void (async () => {
-    const incoming = await consumeIncomingShare()
-    if (!incoming) await syncProfile()
+    if (!(await consumeIncoming('share'))) {
+      if (!(await consumeIncoming('recovery'))) await syncProfile()
+    }
   })()
 })
 
@@ -359,6 +407,7 @@ onBeforeUnmount(() => {
           </template>
           <strong v-else-if="view === 'incoming'">Account link</strong>
           <strong v-else-if="view === 'add'">Add account</strong>
+          <strong v-else-if="view === 'email'">Recovery email</strong>
           <strong v-else>Accounts</strong>
         </div>
         <button
@@ -418,6 +467,15 @@ onBeforeUnmount(() => {
                   Share
                 </button>
                 <button
+                  v-if="identity.id === activeId"
+                  type="button"
+                  class="account-row-share"
+                  :disabled="busy"
+                  @click="startEmail"
+                >
+                  Recovery email
+                </button>
+                <button
                   type="button"
                   class="account-row-disconnect"
                   :disabled="busy"
@@ -442,6 +500,31 @@ onBeforeUnmount(() => {
           @back="goList"
           @connected="onAccountConnected"
         />
+      </template>
+
+      <template v-else-if="view === 'email'">
+        <p class="account-note">
+          This email receives the link to recover the account if its token is lost.
+        </p>
+        <form class="account-recovery-form" @submit.prevent="saveRecoveryEmail">
+          <label>
+            <span>Recovery email</span>
+            <input
+              v-model="emailInput"
+              type="email"
+              autocomplete="email"
+              spellcheck="false"
+              autofocus
+            />
+          </label>
+          <p v-if="error" class="account-error" role="alert">{{ error }}</p>
+          <div class="account-row-actions">
+            <button type="button" :disabled="busy" @click="goList">Cancel</button>
+            <button type="submit" :disabled="busy">
+              {{ busy ? 'Saving...' : 'Save' }}
+            </button>
+          </div>
+        </form>
       </template>
 
       <template v-else-if="view === 'share'">
@@ -735,7 +818,8 @@ onBeforeUnmount(() => {
   font-weight: 700;
 }
 
-.account-share-name-form input {
+.account-share-name-form input,
+.account-recovery-form input {
   min-height: 36px;
   padding: 0 10px;
   border: 1px solid var(--ed-border-control);
@@ -743,6 +827,20 @@ onBeforeUnmount(() => {
   background: var(--ed-bg-deep);
   color: var(--ed-text);
   font: inherit;
+}
+
+.account-recovery-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.account-recovery-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--ed-text-muted);
+  font-size: 0.85em;
 }
 
 .account-share-qr {
