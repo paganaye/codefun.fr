@@ -31,14 +31,19 @@ export interface Me {
 
 const IDENTITIES_KEY = 'codefun.identities.v1'
 const ACTIVE_KEY = 'codefun.identity.active.v1'
-/** Identité god réservée à localhost : jamais utilisée sur un domaine distant. */
+/** Legacy flag used only by the one-time CodeFun team migration. */
+const EXPLICIT_KEY = 'codefun.identity.explicit.v1'
+const DEV_MIGRATED_KEY = 'codefun.identity.devMigrated.v1'
+/** Dev owner profile available on localhost; its fixed token is never sent remotely. */
 const DEV_OWNER_TOKEN = '00000000-0000-0000-0000-000000000000'
 const LOCAL_OWNER: Identity = {
   id: 'localhost-owner',
-  label: 'Dev local',
+  label: 'CodeFun team',
   token: DEV_OWNER_TOKEN,
   uid: '1',
 }
+const TOKEN_PATTERN = /^[A-Za-z0-9_-]{8,120}$/
+const SHARE_CODE_PATTERN = /^[0-9a-f]{16}$/
 
 function randomId(): string {
   return typeof crypto.randomUUID === 'function'
@@ -53,7 +58,7 @@ function isIdentity(value: unknown): value is Identity {
     typeof candidate.id === 'string' &&
     typeof candidate.label === 'string' &&
     typeof candidate.token === 'string' &&
-    /^[A-Za-z0-9_-]{8,120}$/.test(candidate.token) &&
+    TOKEN_PATTERN.test(candidate.token) &&
     (candidate.uid === undefined || /^[1-9][0-9]*$/.test(candidate.uid))
   )
 }
@@ -62,35 +67,27 @@ function writeIdentities(identities: Identity[]): void {
   localStorage.setItem(IDENTITIES_KEY, JSON.stringify(identities))
 }
 
-/** Liste les profils locaux, en crée un au premier démarrage. */
-export function listIdentities(): Identity[] {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(IDENTITIES_KEY) ?? '[]')
-    const identities = Array.isArray(parsed) ? parsed.filter(isIdentity) : []
-    if (identities.length) return identities
-  } catch {
-    // localStorage illisible : on recrée une identité.
-  }
-  const identity: Identity = {
-    id: randomId(),
-    label: 'Moi',
-    token: randomId(),
-  }
-  try {
-    writeIdentities([identity])
-    localStorage.setItem(ACTIVE_KEY, identity.id)
-  } catch {
-    // localStorage indisponible : identité de session seulement.
-  }
-  return [identity]
-}
-
-export function activeIdentity(): Identity {
+function isLocalDevHost(): boolean {
   const localHost =
     window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-  if (localHost && window.location.port === '5173') {
-    return LOCAL_OWNER
+  return localHost && window.location.port === '5173'
+}
+
+function readStoredIdentities(): Identity[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(IDENTITIES_KEY) ?? '[]')
+    return Array.isArray(parsed) ? parsed.filter(isIdentity) : []
+  } catch {
+    return []
   }
+}
+
+/** Lists the profiles available in this browser. */
+export function listIdentities(): Identity[] {
+  return readStoredIdentities()
+}
+
+export function activeIdentity(): Identity | null {
   const identities = listIdentities()
   let active = ''
   try {
@@ -98,14 +95,16 @@ export function activeIdentity(): Identity {
   } catch {
     // ignore
   }
-  return identities.find((identity) => identity.id === active) ?? identities[0]!
+  return identities.find((identity) => identity.id === active) ?? identities[0] ?? null
 }
 
 /** Mémorise l'uid serveur sur le profil local actif. */
 function rememberUid(me: Me): void {
   try {
-    const identities = listIdentities().map((identity) =>
-      identity.id === activeIdentity().id ? { ...identity, uid: me.uid, label: me.name } : identity,
+    const active = activeIdentity()
+    if (!active) return
+    const identities = readStoredIdentities().map((identity) =>
+      identity.id === active.id ? { ...identity, uid: me.uid, label: me.name } : identity,
     )
     writeIdentities(identities)
   } catch {
@@ -117,7 +116,8 @@ function rememberUid(me: Me): void {
 function forgetUid(): void {
   try {
     const active = activeIdentity()
-    const identities = listIdentities().map((identity) => {
+    if (!active) return
+    const identities = readStoredIdentities().map((identity) => {
       if (identity.id !== active.id) return identity
       const { uid: _uid, ...withoutUid } = identity
       return withoutUid
@@ -128,13 +128,194 @@ function forgetUid(): void {
   }
 }
 
+/** Makes an existing profile active in this browser. */
+export function switchIdentity(id: string): boolean {
+  if (!readStoredIdentities().some((identity) => identity.id === id)) return false
+  try {
+    localStorage.setItem(ACTIVE_KEY, id)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Removes a profile from this browser without deleting the server account. */
+export function removeIdentity(id: string): boolean {
+  try {
+    const identities = readStoredIdentities()
+    if (!identities.some((identity) => identity.id === id)) return false
+    const wasActive = activeIdentity()?.id === id
+    writeIdentities(identities.filter((identity) => identity.id !== id))
+    if (wasActive) localStorage.removeItem(ACTIVE_KEY)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Creates and activates a brand new local player. */
+export function createNewIdentity(): Identity | null {
+  try {
+    const identity: Identity = {
+      id: randomId(),
+      label: 'Player',
+      token: randomId(),
+    }
+    writeIdentities([...readStoredIdentities(), identity])
+    localStorage.setItem(ACTIVE_KEY, identity.id)
+    return identity
+  } catch {
+    return null
+  }
+}
+
+export type AddIdentityError = 'invalid-token' | 'unavailable'
+
+export type AddIdentityResult =
+  | { identity: Identity; created: boolean }
+  | { error: AddIdentityError }
+
+function persistIdentity(
+  token: string,
+  me: Me,
+): { identity: Identity; created: boolean } | null {
+  try {
+    const identities = readStoredIdentities()
+    const sameAccount = identities.find((identity) => identity.uid === me.uid)
+    if (sameAccount) {
+      const updated: Identity = { ...sameAccount, token, label: me.name, uid: me.uid }
+      writeIdentities(
+        identities.map((identity) => (identity.id === sameAccount.id ? updated : identity)),
+      )
+      return { identity: updated, created: false }
+    }
+    const identity: Identity = { id: randomId(), label: me.name, token, uid: me.uid }
+    writeIdentities([...identities, identity])
+    return { identity, created: true }
+  } catch {
+    return null
+  }
+}
+
+/** Adds (or finds) a profile from a token and returns it; activation is separate. */
+export async function addIdentityByToken(rawToken: string): Promise<AddIdentityResult> {
+  const token = rawToken.trim()
+  if (!TOKEN_PATTERN.test(token)) return { error: 'invalid-token' }
+  const known = listIdentities().find((identity) => identity.token === token)
+  if (known) return { identity: known, created: false }
+  let response: Response
+  try {
+    response = await fetch('/api/me', {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    })
+  } catch {
+    return { error: 'unavailable' }
+  }
+  if (response.status === 401) return { error: 'invalid-token' }
+  if (!response.ok) return { error: 'unavailable' }
+  let me: Me | null = null
+  try {
+    const data = (await response.json()) as { player?: Me }
+    me = data.player ?? null
+  } catch {
+    // treat an unreadable response as unavailable
+  }
+  if (!me) return { error: 'unavailable' }
+  const stored = persistIdentity(token, me)
+  if (!stored) return { error: 'unavailable' }
+  return stored
+}
+
+export interface AccountShare {
+  code: string
+  expiresAt: string
+}
+
+/** Creates a short-lived single-use share code for the active account. */
+export async function createAccountShare(): Promise<AccountShare | null> {
+  try {
+    const response = await fetch('/api/me/share', {
+      method: 'POST',
+      headers: authHeaders(),
+      cache: 'no-store',
+    })
+    if (!response.ok) return null
+    const data = (await response.json()) as { code?: unknown; expiresAt?: unknown }
+    if (typeof data.code !== 'string' || typeof data.expiresAt !== 'string') return null
+    return { code: data.code, expiresAt: data.expiresAt }
+  } catch {
+    return null
+  }
+}
+
+export type AddIdentityFromShareError = 'invalid-code' | 'unavailable'
+
+export type AddIdentityFromShareResult =
+  | { identity: Identity }
+  | { error: AddIdentityFromShareError }
+
+export function normalizeShareCode(raw: string): string | null {
+  const code = raw.replace(/\s+/g, '').toLowerCase()
+  return SHARE_CODE_PATTERN.test(code) ? code : null
+}
+
+/** Reads and removes the account code from a share link. */
+export function takeIncomingShareCode(): string | null {
+  const url = new URL(window.location.href)
+  const code = url.searchParams.get('account')
+  if (!code) return null
+  url.searchParams.delete('account')
+  window.history.replaceState(
+    window.history.state,
+    '',
+    `${url.pathname}${url.search}${url.hash}`,
+  )
+  return code
+}
+
+/** Redeems a share code and stores the newly issued token as a local profile. */
+export async function addIdentityFromShareCode(
+  rawCode: string,
+): Promise<AddIdentityFromShareResult> {
+  const code = normalizeShareCode(rawCode)
+  if (!code) return { error: 'invalid-code' }
+  let response: Response
+  try {
+    response = await fetch(`/api/share/${encodeURIComponent(code)}`, {
+      method: 'POST',
+      cache: 'no-store',
+    })
+  } catch {
+    return { error: 'unavailable' }
+  }
+  if (response.status === 404 || response.status === 410) return { error: 'invalid-code' }
+  if (!response.ok) return { error: 'unavailable' }
+  let data: { token?: unknown; player?: unknown }
+  try {
+    data = (await response.json()) as { token?: unknown; player?: unknown }
+  } catch {
+    return { error: 'unavailable' }
+  }
+  const token = typeof data.token === 'string' ? data.token : ''
+  const me = data.player && typeof data.player === 'object' ? (data.player as Me) : null
+  if (!TOKEN_PATTERN.test(token) || !me || typeof me.uid !== 'string') {
+    return { error: 'unavailable' }
+  }
+  const stored = persistIdentity(token, me)
+  if (!stored) return { error: 'unavailable' }
+  return { identity: stored.identity }
+}
+
 async function fetchMe(): Promise<Response | null> {
+  const active = activeIdentity()
+  if (!active) return null
   try {
     let response = await fetch('/api/me', {
       headers: authHeaders(),
       cache: 'no-store',
     })
-    if (response.status === 401 && activeIdentity().uid) {
+    if (response.status === 401 && active.uid) {
       forgetUid()
       response = await fetch('/api/me', {
         headers: authHeaders(),
@@ -150,6 +331,7 @@ async function fetchMe(): Promise<Response | null> {
 /** En-têtes à ajouter à tous les appels API authentifiés. */
 export function authHeaders(extra: Record<string, string> = {}): Record<string, string> {
   const identity = activeIdentity()
+  if (!identity) return { ...extra }
   return {
     Authorization: `Bearer ${identity.token}`,
     ...(identity.uid ? { 'X-Codefun-User': identity.uid } : {}),
@@ -182,6 +364,7 @@ export async function saveMe(input: {
     darkenTileEdges?: boolean
   }
 }): Promise<Me | null> {
+  if (!activeIdentity()) return null
   try {
     const response = await fetch('/api/me', {
       method: 'PUT',
@@ -196,3 +379,43 @@ export async function saveMe(input: {
     return null
   }
 }
+
+/**
+ * One-time migration: the old localhost build exposed a CodeFun team profile
+ * implicitly. Store it as a normal disconnectable profile for existing browsers.
+ */
+function migrateLocalDevOwner(): void {
+  if (!isLocalDevHost()) return
+  try {
+    if (localStorage.getItem(DEV_MIGRATED_KEY) === '1') return
+    const hadState =
+      localStorage.getItem(IDENTITIES_KEY) !== null ||
+      localStorage.getItem(ACTIVE_KEY) !== null ||
+      localStorage.getItem(EXPLICIT_KEY) !== null
+    if (hadState) {
+      const identities = readStoredIdentities()
+      let devIdentity = identities.find(
+        (identity) =>
+          identity.id === LOCAL_OWNER.id ||
+          identity.token === LOCAL_OWNER.token ||
+          identity.uid === LOCAL_OWNER.uid,
+      )
+      if (!devIdentity) {
+        devIdentity = { ...LOCAL_OWNER }
+        identities.push(devIdentity)
+        writeIdentities(identities)
+      }
+      const wasExplicit = localStorage.getItem(EXPLICIT_KEY) === '1'
+      const active = localStorage.getItem(ACTIVE_KEY) ?? ''
+      const activeExists = identities.some((identity) => identity.id === active)
+      if (devIdentity && (!wasExplicit || !activeExists)) {
+        localStorage.setItem(ACTIVE_KEY, devIdentity.id)
+      }
+    }
+    localStorage.setItem(DEV_MIGRATED_KEY, '1')
+  } catch {
+    // localStorage unavailable: the login page will show.
+  }
+}
+
+migrateLocalDevOwner()

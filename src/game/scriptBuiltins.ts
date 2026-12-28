@@ -39,6 +39,7 @@ export const SCRIPT_BUILTIN_DESCRIPTIONS = {
   send: "sends a player event",
   IDE: "opens the code editor",
   quit: "quits the game and returns to the start screen",
+  restartGame: "restarts the current game from the beginning",
   t: 'translates text, e.g. t("text", "key")',
   raw: "protects text from automatic translation",
   prompt: "asks for text input",

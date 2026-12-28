@@ -476,6 +476,8 @@ export interface ScriptRuntime {
   openIde?(): void
   /** Quitte la partie et revient à l'écran de démarrage. */
   quit?(): void
+  /** Redémarre la partie courante depuis le début. */
+  restartGame?(): Promise<void>
   /** Lit le premier événement en attente correspondant aux types donnés. */
   readEvent?(...types: string[]): ScriptOptions | null
   /** Variables du joueur, fusionnées dans l'objet `player`. */
@@ -1993,6 +1995,11 @@ async function evaluateExpression(
         runtime.quit?.()
         return undefined
       }
+      if (expr.name === 'restartGame') {
+        if (!runtime.restartGame) throw new Error('restartGame is unavailable in this context.')
+        await runtime.restartGame()
+        return undefined
+      }
       if (expr.name === 'save') {
         if (!runtime.saveSlot) throw new Error('save is unavailable in this context.')
         return runtime.saveSlot(asText(args[0] ?? ''))
@@ -3027,6 +3034,10 @@ async function runStatements(
         break
       case 'quit':
         runtime.quit?.()
+        break
+      case 'restartGame':
+        if (!runtime.restartGame) throw new Error('restartGame is unavailable in this context.')
+        await runtime.restartGame()
         break
       case 'pause':
         if (!runtime.npcPause) throw new Error('pause is available only in an NPC script.')

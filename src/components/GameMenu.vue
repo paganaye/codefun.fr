@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import AccountSwitcher from '@/components/AccountSwitcher.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import PlayerLogin from '@/components/PlayerLogin.vue'
 import { currentRoute, navigate } from '@/routing'
 import { loadHealth, type SaveListItem, type GameMeta } from '@/game/api'
 import { GameData } from '@/game/gameData'
 import { bootDone, bootProgress, traceBootPhase } from '@/boot'
+import { listIdentities } from '@/game/identity'
 import { appEnvironmentName, setAppTitle } from '@/pageTitle'
 
 const loading = ref(true)
+const signedIn = ref(listIdentities().length > 0)
+let refreshRequestId = 0
 const creating = ref(false)
 const openingIde = ref(false)
 const creatingGame = ref(false)
@@ -153,6 +158,7 @@ function openSave(id: string): void {
 }
 
 async function refresh(): Promise<void> {
+  const requestId = ++refreshRequestId
   loading.value = true
   error.value = ''
   notice.value = ''
@@ -163,6 +169,7 @@ async function refresh(): Promise<void> {
     traceBootPhase('Loading owned games', GameData.loadGamesList(true)),
     loadHealth().catch(() => null),
   ])
+  if (requestId !== refreshRequestId) return
   saves.value = loadedSaves
   games.value = loadedGames
   myGames.value = loadedMyGames
@@ -171,6 +178,30 @@ async function refresh(): Promise<void> {
   }
   loading.value = false
   bootDone()
+}
+
+function onLoggedIn(): void {
+  signedIn.value = true
+  const gameIdToLaunch = directGameId()
+  if (gameIdToLaunch) {
+    void launchGame(gameIdToLaunch)
+    return
+  }
+  void refresh()
+}
+
+function onAccountChanged(): void {
+  if (!listIdentities().length) {
+    refreshRequestId += 1
+    signedIn.value = false
+    loading.value = false
+    saves.value = []
+    games.value = []
+    myGames.value = []
+    return
+  }
+  signedIn.value = true
+  void refresh()
 }
 
 async function openIde(targetGame: string): Promise<void> {
@@ -260,6 +291,18 @@ async function launchGame(gameIdToLaunch: string): Promise<void> {
 
 onMounted(() => {
   setAppTitle()
+  if (!signedIn.value) {
+    loading.value = false
+    bootDone()
+    void loadHealth()
+      .then((health) => {
+        if (health?.startedAt) {
+          serverStartedAt.value = new Date(health.startedAt).toLocaleString()
+        }
+      })
+      .catch(() => {})
+    return
+  }
   const gameIdToLaunch = directGameId()
   if (gameIdToLaunch) {
     void launchGame(gameIdToLaunch)
@@ -271,14 +314,17 @@ onMounted(() => {
 
 <template>
   <main class="game-menu">
+    <AccountSwitcher v-if="signedIn" @changed="onAccountChanged" />
     <div class="game-menu-shell">
-      <template v-if="screen === 'home'">
+      <template v-if="!signedIn">
         <header class="game-menu-home">
           <h1>Welcome</h1>
-          <p class="game-menu-env">{{ environmentName }}</p>
-          <p v-if="serverStartedAt" class="game-menu-server">
-            Server started {{ serverStartedAt }}
-          </p>
+        </header>
+        <PlayerLogin @connected="onLoggedIn" />
+      </template>
+      <template v-else-if="screen === 'home'">
+        <header class="game-menu-home">
+          <h1>Welcome</h1>
         </header>
         <div class="game-menu-actions">
           <button type="button" class="game-menu-action" @click="openScreen('play')">Play</button>
@@ -364,6 +410,11 @@ onMounted(() => {
         </section>
       </section>
     </div>
+
+    <footer class="game-menu-footer">
+      <span>{{ environmentName }}</span>
+      <span v-if="serverStartedAt">Server started {{ serverStartedAt }}</span>
+    </footer>
 
     <Teleport to="body">
       <div
@@ -469,7 +520,7 @@ onMounted(() => {
 .game-menu {
   height: 100%;
   overflow-y: auto;
-  padding: 36px 20px;
+  padding: 36px 20px 56px;
   background:
     radial-gradient(circle at 50% 0%, var(--ed-menu-glow) 0%, transparent 55%),
     radial-gradient(circle at 15% 100%, rgb(58 90 192 / 18%) 0%, transparent 42%),
@@ -500,19 +551,22 @@ onMounted(() => {
   line-height: 1.04;
 }
 
-.game-menu-env {
-  margin: 8px 0 0;
-  color: var(--ed-text-muted);
-  font-size: calc(12px * var(--editor-text-scale, 1));
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.game-menu-server {
-  margin: 4px 0 0;
+.game-menu-footer {
+  position: fixed;
+  right: 0;
+  bottom: 10px;
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 12px;
+  z-index: 5;
   color: var(--ed-text-muted);
   font-size: calc(10px * var(--editor-text-scale, 1));
+  letter-spacing: 0.04em;
   opacity: 0.7;
+  pointer-events: none;
 }
 
 .game-menu-actions {

@@ -130,8 +130,8 @@ export function connectPresence(handlers: PresenceHandlers, options: PresenceOpt
     tryAllTransports: true,
     auth: {
       clientId: presenceClientId(),
-      token: identity.token,
-      uid: identity.uid,
+      token: identity?.token,
+      uid: identity?.uid,
       ...(options.saveId ? { saveId: options.saveId } : {}),
     },
   })

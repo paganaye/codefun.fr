@@ -1,8 +1,10 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 
 import { isValidId } from '../shared/ids.mjs'
 
 const TOKEN = /^[A-Za-z0-9_-]{8,120}$/
+const SHARE_CODE = /^[0-9a-f]{16}$/
+const SHARE_TTL_MS = 5 * 60 * 1000
 const UID = /^(0|[1-9][0-9]*)$/
 const PLAYER_DIR = /^p(0|[1-9][0-9]*)$/
 const PLAYER_FORMAT = 'codefun-player@1'
@@ -68,6 +70,8 @@ export class PlayerStore {
     this.deltaStore = deltaStore
     this.nextUid = 1
     this.createLock = Promise.resolve()
+    this.shareLock = Promise.resolve()
+    this.loginLocks = new Map()
   }
 
   playerPath(uid) {
@@ -130,6 +134,95 @@ export class PlayerStore {
     return createHash('sha256').update(token).digest('hex')
   }
 
+  /** Serializes share-code creation and redemption. */
+  async withShareLock(task) {
+    const run = this.shareLock.then(task, task)
+    this.shareLock = run.catch(() => {})
+    return run
+  }
+
+  /** Serializes the find-or-create step for the same token. */
+  async withLoginLock(key, task) {
+    const previous = this.loginLocks.get(key) ?? Promise.resolve()
+    const run = previous.then(task, task)
+    const stored = run.catch(() => {})
+    this.loginLocks.set(key, stored)
+    try {
+      return await run
+    } finally {
+      if (this.loginLocks.get(key) === stored) this.loginLocks.delete(key)
+    }
+  }
+
+  /** Creates a short-lived, single-use code that can grant a new token. */
+  async createShareCode(uid) {
+    return this.withShareLock(async () => {
+      const player = await this.readPlayer(String(uid))
+      const secret = await this.readSecret(String(uid))
+      if (!player || !secret) return null
+      const now = Date.now()
+      const code = randomBytes(8).toString('hex')
+      const expiresAt = new Date(now + SHARE_TTL_MS).toISOString()
+      const shareCodes = (Array.isArray(secret.shareCodes) ? secret.shareCodes : [])
+        .filter(
+          (entry) =>
+            entry &&
+            typeof entry.hash === 'string' &&
+            typeof entry.expiresAt === 'string' &&
+            Date.parse(entry.expiresAt) > now,
+        )
+        .slice(-9)
+      secret.shareCodes = [
+        ...shareCodes,
+        { hash: createHash('sha256').update(code).digest('hex'), expiresAt },
+      ]
+      await this.deltaStore.setJson(this.secretPath(player.uid), secret)
+      return { code, expiresAt }
+    })
+  }
+
+  /** Redeems a share code once and issues a fresh token for its player. */
+  async redeemShareCode(code) {
+    if (typeof code !== 'string') return null
+    const normalized = code.replace(/\s+/g, '').toLowerCase()
+    if (!SHARE_CODE.test(normalized)) return null
+    const hash = createHash('sha256').update(normalized).digest('hex')
+    return this.withShareLock(async () => {
+      const now = Date.now()
+      for (const uid of await this.numericUids()) {
+        const player = await this.readPlayer(uid)
+        const secret = await this.readSecret(uid)
+        if (!player || !secret || !Array.isArray(secret.shareCodes)) continue
+        const entry = secret.shareCodes.find((item) => item?.hash === hash)
+        if (!entry) continue
+        const remaining = secret.shareCodes.filter(
+          (item) =>
+            item !== entry &&
+            typeof item?.expiresAt === 'string' &&
+            Date.parse(item.expiresAt) > now,
+        )
+        const expires = Date.parse(entry.expiresAt)
+        if (!Number.isFinite(expires) || expires <= now) {
+          secret.shareCodes = remaining
+          await this.deltaStore.setJson(this.secretPath(uid), secret)
+          return null
+        }
+        const token = randomBytes(32).toString('base64url')
+        const tokenHash = createHash('sha256').update(token).digest('hex')
+        secret.shareCodes = remaining
+        secret.tokenHashes = [
+          ...new Set([
+            ...(Array.isArray(secret.tokenHashes) ? secret.tokenHashes : []),
+            tokenHash,
+          ]),
+        ]
+        await this.deltaStore.setJson(this.secretPath(uid), secret)
+        return { player: await this.touch(player, secret, tokenHash), token }
+      }
+      return null
+    })
+  }
+
   verifyToken(secret, hash) {
     if (!secret) return false
     const hashes = Array.isArray(secret.tokenHashes) ? secret.tokenHashes : []
@@ -175,7 +268,7 @@ export class PlayerStore {
       player = {
         format: PLAYER_FORMAT,
         uid,
-        name: 'Local dev',
+        name: 'CodeFun team',
         role: 'god',
         createdAt: timestamp,
         lastSeenAt: timestamp,
@@ -206,7 +299,7 @@ export class PlayerStore {
       const player = {
         format: PLAYER_FORMAT,
         uid,
-        name: `Player ${uid}`,
+        name: `Player #${uid}`,
         role: 'player',
         createdAt: timestamp,
         lastSeenAt: timestamp,
@@ -235,21 +328,23 @@ export class PlayerStore {
       return options.allowDevOwner ? this.ensureDevOwner(hash) : null
     }
 
-    // L'uid n'est qu'une indication : le token reste la preuve d'identité.
-    // Un uid périmé (reset des données, changement de navigateur) ne doit pas
-    // bloquer l'authentification ni empêcher la création du profil.
-    if (requestedUid && UID.test(String(requestedUid))) {
-      const player = await this.readPlayer(String(requestedUid))
-      const secret = await this.readSecret(String(requestedUid))
-      if (player && this.verifyToken(secret, hash)) return this.touch(player, secret, hash)
-    }
+    return this.withLoginLock(hash, async () => {
+      // L'uid n'est qu'une indication : le token reste la preuve d'identité.
+      // Un uid périmé (reset des données, changement de navigateur) ne doit pas
+      // bloquer l'authentification ni empêcher la création du profil.
+      if (requestedUid && UID.test(String(requestedUid))) {
+        const player = await this.readPlayer(String(requestedUid))
+        const secret = await this.readSecret(String(requestedUid))
+        if (player && this.verifyToken(secret, hash)) return this.touch(player, secret, hash)
+      }
 
-    for (const uid of await this.numericUids()) {
-      const player = await this.readPlayer(uid)
-      const secret = await this.readSecret(uid)
-      if (player && this.verifyToken(secret, hash)) return this.touch(player, secret, hash)
-    }
-    return this.createPlayer(hash)
+      for (const uid of await this.numericUids()) {
+        const player = await this.readPlayer(uid)
+        const secret = await this.readSecret(uid)
+        if (player && this.verifyToken(secret, hash)) return this.touch(player, secret, hash)
+      }
+      return this.createPlayer(hash)
+    })
   }
 
   async update(uid, input) {

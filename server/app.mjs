@@ -325,6 +325,25 @@ async function handleApi(
     return methodNotAllowed(res, 'GET, PUT')
   }
 
+  if (players && pathname === '/api/me/share') {
+    if (!player) return sendJson(res, 401, { error: 'token required' })
+    if (req.method !== 'POST') return methodNotAllowed(res, 'POST')
+    const share = await players.createShareCode(player.uid)
+    if (!share) return sendJson(res, 404, { error: 'user not found' })
+    return sendJson(res, 200, share)
+  }
+
+  const shareMatch = players ? pathname.match(/^\/api\/share\/([^/]+)$/) : null
+  if (shareMatch) {
+    if (req.method !== 'POST') return methodNotAllowed(res, 'POST')
+    const redeemed = await players.redeemShareCode(decodeURIComponent(shareMatch[1]))
+    if (!redeemed) return sendJson(res, 404, { error: 'share not found' })
+    return sendJson(res, 200, {
+      token: redeemed.token,
+      player: publicPlayer(redeemed.player),
+    })
+  }
+
   if (saves && pathname === '/api/saves') {
     if (!player) return sendJson(res, 401, { error: 'token required' })
     if (req.method === 'GET') {

@@ -2690,7 +2690,6 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       void setDarkenTileEdges(enabled)
     },
     onInventory: () => inventory.toggle(),
-    canEdit,
     onResetGame: () => void restartGame(),
   }, uiTheme)
   const input = new Input()
@@ -3952,6 +3951,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     readEvent: (...types: string[]) => readPlayerEvent(types),
     openIde: () => openGameIde(),
     quit: () => leaveGameToStart(),
+    restartGame: () => restartGame(),
     isVariant: (x: number, y: number, variant: number, floor?: number): boolean =>
       map.decorVariantAt(x, y, floor ?? player.floor) === variant,
   }

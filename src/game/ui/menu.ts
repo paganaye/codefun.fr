@@ -43,8 +43,6 @@ export interface MenuContext {
   tileEdges: () => boolean
   onTileEdgesChange: (enabled: boolean) => void
   onInventory: () => void
-  /** Créateur : affiche la page Debug dans le menu. */
-  canEdit: boolean
   /** Réinitialise complètement la partie comme si elle n'avait jamais été jouée. */
   onResetGame: () => void
 }
@@ -61,6 +59,7 @@ const COMMANDS: Command[] = [
   { id: 'quetes', label: () => t('Quests', 'menu.quests') },
   { id: 'carte', label: () => t('Map', 'menu.map') },
   { id: 'options', label: () => t('Options', 'menu.options') },
+  { id: 'restart', label: () => t('Restart game', 'menu.restart') },
   { id: 'fermer', label: () => t('Close', 'menu.close') },
 ]
 
@@ -75,7 +74,6 @@ export class Menu {
   private readonly portrait: HTMLCanvasElement
   private readonly infoBody: HTMLDivElement
   private readonly optionsPanel: HTMLDivElement
-  private readonly debugPanel: HTMLDivElement
   private readonly musicInput: HTMLInputElement
   private readonly soundInput: HTMLInputElement
   private readonly musicValue: HTMLSpanElement
@@ -89,14 +87,7 @@ export class Menu {
     private readonly context: MenuContext,
     private readonly theme: UiTheme = DEFAULT_UI_THEME,
   ) {
-    const menuCommands = [...COMMANDS]
-    if (context.canEdit) {
-      const closeIndex = menuCommands.findIndex((command) => command.id === 'fermer')
-      const debug: Command = { id: 'debug', label: () => t('Debug', 'menu.debug') }
-      if (closeIndex >= 0) menuCommands.splice(closeIndex, 0, debug)
-      else menuCommands.push(debug)
-    }
-    this.commands = menuCommands
+    this.commands = [...COMMANDS]
     this.view = document.createElement('div')
     this.view.id = 'game-menu'
     this.view.style.cssText = [
@@ -271,39 +262,6 @@ export class Menu {
     this.tileEdgesInput = tileEdgesInput
     this.info.append(this.optionsPanel)
 
-    this.debugPanel = document.createElement('div')
-    this.debugPanel.style.cssText = [
-      'display:none',
-      'flex-direction:column',
-      'gap:10px',
-      'margin-top:14px',
-    ].join(';')
-    const resetGame = document.createElement('button')
-    resetGame.type = 'button'
-    resetGame.textContent = t('Restart game', 'menu.debug.restart')
-    resetGame.style.cssText = [
-      'align-self:flex-start',
-      'padding:6px 12px',
-      'background:#3a1020',
-      'border:2px solid #ff8a8a',
-      'box-shadow:2px 2px 0 rgba(5,5,10,.5)',
-      'color:#ffd0d0',
-      'font:inherit',
-      'cursor:pointer',
-    ].join(';')
-    resetGame.addEventListener('click', () => {
-      this.close()
-      this.context.onResetGame()
-    })
-    const resetHelp = document.createElement('div')
-    resetHelp.textContent = t(
-      'Clears the whole instance and starts over from the beginning.',
-      'menu.debug.restart_help',
-    )
-    resetHelp.style.cssText = 'font-size:0.9em;color:#8d9dc8;'
-    this.debugPanel.append(resetGame, resetHelp)
-    this.info.append(this.debugPanel)
-
     infoPanel.append(this.portrait, this.info)
     wrap.append(commands, infoPanel)
     this.view.append(backdrop, wrap)
@@ -346,6 +304,11 @@ export class Menu {
       this.close()
       return
     }
+    if (command.id === 'restart') {
+      this.close()
+      this.context.onResetGame()
+      return
+    }
     // Les autres commandes affichent déjà leur contenu dans la fenêtre de droite.
     this.refresh()
   }
@@ -364,7 +327,6 @@ export class Menu {
 
   private show(lines: string[], portrait: boolean): void {
     this.optionsPanel.style.display = 'none'
-    this.debugPanel.style.display = 'none'
     this.portrait.style.display = portrait ? 'block' : 'none'
     if (portrait) this.drawPortrait(this.context.hero().portrait)
     this.infoBody.textContent = lines.join('\n')
@@ -457,16 +419,15 @@ export class Menu {
       )
       return
     }
-    if (command === 'debug') {
+    if (command === 'restart') {
       this.show(
         [
-          t('Debug', 'menu.debug.title'),
+          t('Restart game', 'menu.restart.title'),
           '',
-          t('Creator tools for this instance.', 'menu.debug.help'),
+          t('Clears the current save and starts over from the beginning.', 'menu.restart.help'),
         ],
         false,
       )
-      this.debugPanel.style.display = 'flex'
       return
     }
     if (command === 'options') {

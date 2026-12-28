@@ -17,6 +17,7 @@ import { DEBUG, EDIT_FLOORS, FLOOR_HEIGHT, TILE, WALL_WIDTH } from '@/AppConsts'
 import { createEditorGameProxy } from '@/game/editorGameProxy'
 import type { MapDocument } from '@/game/mapDocument'
 import { bootDone, bootProgress, traceBootPhase } from '@/boot'
+import { activeIdentity } from '@/game/identity'
 import { PAINT_CLONE_NONE, roofStampCells, shapeCells, sideRoofVariants, type PaintCloneLayer, type PaintCloneLayers, type PaintCellEdit, type PaintShape, type PaintSurface, type RoofType, type WallPaintSide } from '@/game/paint'
 import { wallVariant } from '@/game/autotile'
 import { editorFloor } from '@/game/editorFloor'
@@ -2332,6 +2333,10 @@ async function ensureGameRuntime(): Promise<void> {
 }
 
 onMounted(async () => {
+  if (!activeIdentity()) {
+    window.location.replace('/')
+    return
+  }
   window.addEventListener('popstate', onBrowserPopState)
   window.addEventListener('pagehide', onPageHide)
   window.addEventListener('pointermove', onPaintPointerMove)

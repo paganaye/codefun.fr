@@ -1,0 +1,11 @@
+{
+  "revision": 1,
+  "content": {
+    "format": "codefun-player@1",
+    "uid": "5",
+    "name": "Player 5",
+    "role": "player",
+    "createdAt": "2026-12-28T12:23:44.108Z",
+    "lastSeenAt": "2026-12-28T12:23:44.108Z"
+  }
+}
