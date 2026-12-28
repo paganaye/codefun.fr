@@ -89,9 +89,6 @@ import { buildGameSource, buildUserSource, parseGameSource, parseUserSource } fr
 import { interpretScript, parseScript, ScriptContextCancelled, type ScriptActor, type ScriptAsset, type ScriptDialogOptions, type ScriptFlow, type ScriptHandle, type ScriptItem, type ScriptBubbleOptions, type ScriptOptions, type ScriptRuntime, type ScriptStatement, type ScriptVarFlow, type ScriptValue, type TeleportOptions, type TileRef } from './scriptLanguage'
 import { NpcVisual, type NpcMovementPauseOptions, type StepAwayAnchor } from './npcVisual'
 import { createPresenceRuntime } from './presenceRuntime'
-import demoEnvelope from '../../deltastore/store/games/g2/maps/m1.json'
-
-const demoData = demoEnvelope.content
 import { isVarValue, type VarRecord, type VarValue } from './variables'
 
 /** Stable JSON serialization used to avoid saving identical script payloads. */
@@ -585,7 +582,7 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       traceBootPhase('Loading pixel font', loadPixelFont()),
       options.gameData
         ? Promise.resolve(options.gameData)
-        : traceBootPhase('Loading game data', GameData.load(gameId, demoData as unknown as MapData, Boolean(options.saveId))),
+        : traceBootPhase('Loading game data', GameData.load(gameId)),
       traceBootPhase('Loading player frames', loadPlayerFrames(localAppearance, gameId)),
       options.saveId
         ? traceBootPhase('Loading save', GameData.loadSaveFor(options.saveId))

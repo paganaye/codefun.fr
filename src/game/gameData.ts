@@ -419,16 +419,12 @@ export class GameData {
     return deleteCharsetApi(gameId, charsetId)
   }
 
-  static async load(
-    gameId: string,
-    fallbackMap: MapData,
-    strict = false,
-  ): Promise<GameData> {
+  static async load(gameId: string): Promise<GameData> {
     const remote = await traceBootPhase('Fetching game data', loadGame(gameId))
-    if (!remote && strict) {
+    if (!remote) {
       throw new Error('Server unavailable. Reload the page.')
     }
-    const map = new GameMap(remote?.map ?? fallbackMap)
+    const map = new GameMap(remote.map)
     const { grounds, decors } = map.collectTileIds()
     const tileIds = [...new Set([...grounds, ...decors])]
     const [liveAudio, liveEffects, liveItems, icons, images] = await Promise.all([
