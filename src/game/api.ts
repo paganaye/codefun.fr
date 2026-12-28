@@ -319,10 +319,9 @@ export async function createGame(input: {
   return body?.game ?? null
 }
 
-export async function loadGame(id: string, timeoutMs = 1500): Promise<GameMapResponse | null> {
+export async function loadGame(id: string): Promise<GameMapResponse | null> {
   return fetchJson<GameMapResponse>(withGameVersion(`/api/games/${encodeURIComponent(id)}`), {
     headers: authHeaders(),
-    signal: AbortSignal.timeout(timeoutMs),
   })
 }
 
@@ -343,7 +342,6 @@ export interface GameScriptProgram {
 export async function loadGameProgram(id: string): Promise<GameScriptProgram | null> {
   return fetchJson<GameScriptProgram>(withGameVersion(`/api/games/${encodeURIComponent(id)}/program`), {
     headers: authHeaders(),
-    signal: AbortSignal.timeout(1500),
   })
 }
 
@@ -440,14 +438,12 @@ export async function saveGame(
 export async function loadMap(
   id: string,
   map: string,
-  timeoutMs = 1500,
 ): Promise<GameMapResponse | null> {
   return fetchJson<GameMapResponse>(
     withGameVersion(`/api/games/${encodeURIComponent(id)}/maps/${encodeURIComponent(map)}`),
     {
       headers: authHeaders(),
       cache: 'no-store',
-      signal: AbortSignal.timeout(timeoutMs),
     },
   )
 }
@@ -694,7 +690,7 @@ export interface GameAudioResponse {
 export async function loadGameAudio(id: string): Promise<GameAudioAsset[] | null> {
   const data = await fetchJson<GameAudioResponse>(
     withGameVersion(`/api/games/${encodeURIComponent(id)}/audio`),
-    { headers: authHeaders(), signal: AbortSignal.timeout(8000) },
+    { headers: authHeaders() },
   )
   return data && Array.isArray(data.audio) ? data.audio : null
 }
@@ -810,7 +806,7 @@ export interface GameEffectsResponse {
 export async function loadGameEffects(id: string): Promise<GameEffectAsset[] | null> {
   const data = await fetchJson<GameEffectsResponse>(
     withGameVersion(`/api/games/${encodeURIComponent(id)}/effects`),
-    { headers: authHeaders(), signal: AbortSignal.timeout(1500) },
+    { headers: authHeaders() },
   )
   return data && Array.isArray(data.effects) ? data.effects : null
 }
@@ -854,7 +850,7 @@ export async function saveGameEffect(
 export async function loadGameAssets(id: string): Promise<GameAsset[] | null> {
   const data = await fetchJson<GameAssetsResponse>(
     withGameVersion(`/api/games/${encodeURIComponent(id)}/assets`),
-    { headers: authHeaders(), signal: AbortSignal.timeout(1500) },
+    { headers: authHeaders() },
   )
   return data && Array.isArray(data.assets) ? data.assets : null
 }
@@ -863,7 +859,7 @@ export async function loadGameAssets(id: string): Promise<GameAsset[] | null> {
 export async function loadGameAssetCatalog(id: string): Promise<CodefunTileMeta[] | null> {
   const data = await fetchJson<GameAssetCatalogResponse>(
     withGameVersion(`/api/games/${encodeURIComponent(id)}/assets/catalog`),
-    { headers: authHeaders(), signal: AbortSignal.timeout(8000) },
+    { headers: authHeaders() },
   )
   if (!data || !Array.isArray(data.assets)) return null
   return data.assets.map((meta) => {

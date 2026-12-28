@@ -631,7 +631,7 @@ export class GameData {
       const cached = this.mapDataCache.get(mapId)
       if (cached) return cached
     }
-    const remote = await loadMap(this.gameId, mapId, 4000)
+    const remote = await loadMap(this.gameId, mapId)
     if (!remote) return null
     this.mapDataCache.set(mapId, remote.map)
     return remote.map
@@ -660,7 +660,7 @@ export class GameData {
   }
 
   async loadForeignMap(gameId: string, mapId: string): Promise<MapData | null> {
-    const remote = await loadMap(gameId, mapId, 4000)
+    const remote = await loadMap(gameId, mapId)
     return remote?.map ?? null
   }
 
@@ -669,7 +669,7 @@ export class GameData {
     mapId: string,
   ): Promise<{ map: MapData; assets: GameAsset[] } | null> {
     const [remote, assets] = await Promise.all([
-      loadMap(gameId, mapId, 4000),
+      loadMap(gameId, mapId),
       loadGameAssets(gameId).catch(() => null),
     ])
     if (!remote) return null
