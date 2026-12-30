@@ -6,6 +6,7 @@ import { registerEditorTools } from './editor.mjs'
 import { checkMapCells } from './check.mjs'
 import { canPlayGame } from '../server/access.mjs'
 import { guardServerTools } from './access.mjs'
+import { SCRIPT_GUIDE } from './scriptGuide.mjs'
 
 function libraryNames(game) {
   return (game.libraries ?? [])
@@ -43,6 +44,7 @@ export function createCodefunServer({
     instructions: [
       'Codefun MCP tools use regular prefixes: game_* (manifests, checks, runtime, saves), map_* and map_cells_* (maps, cells, scripts), npc_* and item_* (catalogs), image_*, charset_*, effect_* and audio_* (assets), map_script_* and game_script_* (scripts).',
       'Map coordinates use the south-west origin: x grows east, y grows north (north = y+1, south = y-1). Tile refs are "asset" or "asset@variant" (0-based variant, not rotation).',
+      'Codefun scripts use a small JavaScript-like interpreted language, not JavaScript. Call script_guide before reading or editing scripts for the language rules, callbacks, variable scopes and built-in functions.',
     ].join(' '),
   })
 
@@ -58,6 +60,18 @@ export function createCodefunServer({
   })
 
   guardServerTools(server, { store, player, errorResult })
+
+  server.registerTool(
+    'script_guide',
+    {
+      title: 'Script guide',
+      description: 'Read the Codefun script language reference: where scripts live, hooks, variables, syntax, common built-in functions and the editing workflow.',
+      annotations: { readOnlyHint: true },
+    },
+    async () => ({
+      content: [{ type: 'text', text: SCRIPT_GUIDE }],
+    }),
+  )
 
   server.registerTool(
     'list_games',

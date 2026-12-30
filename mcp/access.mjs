@@ -80,7 +80,7 @@ async function assertGameAccess(store, player, gameId, edit) {
  * to a play session and only need play access.
  */
 export async function assertToolAccess({ store, player, name, args }) {
-  if (name === 'list_games') return
+  if (name === 'list_games' || name === 'script_guide') return
 
   if (SESSION_TOOLS.has(name)) {
     const active = playSession.activeGame()

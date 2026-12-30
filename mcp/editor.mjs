@@ -156,7 +156,7 @@ export function registerEditorTools(server, {
     'map_script_get',
     {
       title: 'Get map script',
-      description: 'Read the map-level script (the script field of the map document).',
+      description: 'Read the map-level script (the script field of the map document). Call script_guide for the language reference.',
       inputSchema: { game: ID, map: ID },
       annotations: { readOnlyHint: true },
     },
@@ -180,7 +180,7 @@ export function registerEditorTools(server, {
     'map_script_set',
     {
       title: 'Set map script',
-      description: 'Replace the map-level script. Accepts code as a string or an array of lines.',
+      description: 'Replace the map-level script. Accepts code as a string or an array of lines. Call script_guide for the language reference.',
       inputSchema: { game: ID, map: ID, script: SCRIPT },
     },
     async ({ game, map, script }) => {
@@ -205,7 +205,7 @@ export function registerEditorTools(server, {
     'game_script_get',
     {
       title: 'Get game script',
-      description: 'Read the game script and the game and player variable definitions.',
+      description: 'Read the game script and the game and player variable definitions. Call script_guide for the language reference.',
       inputSchema: { game: ID },
       annotations: { readOnlyHint: true },
     },
@@ -229,7 +229,7 @@ export function registerEditorTools(server, {
     'game_script_set',
     {
       title: 'Set game script',
-      description: 'Replace the game script and optionally the game or player variable definitions. Omitted fields keep their current value. The script accepts a string or an array of lines.',
+      description: 'Replace the game script and optionally the game or player variable definitions. Omitted fields keep their current value. The script accepts a string or an array of lines. Call script_guide for the language reference.',
       inputSchema: {
         game: ID,
         script: SCRIPT.optional(),
