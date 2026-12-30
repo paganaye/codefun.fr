@@ -1,0 +1,142 @@
+{
+  "identifiers": [
+    {
+      "name": "forceful",
+      "kind": "var",
+      "comment": "Character variables. We track just two, using a +/- scale"
+    },
+    {
+      "name": "evasive",
+      "kind": "var",
+      "comment": "Character variables. We track just two, using a +/- scale"
+    },
+    {
+      "name": "teacup",
+      "kind": "var",
+      "comment": "Inventory Items"
+    },
+    {
+      "name": "gotcomponent",
+      "kind": "var",
+      "comment": "Inventory Items"
+    },
+    {
+      "name": "drugged",
+      "kind": "var",
+      "comment": "Story states: these can be done using read counts of knots; or functions that collect up more complex logic; or variables"
+    },
+    {
+      "name": "hooper_mentioned",
+      "kind": "var",
+      "comment": "Story states: these can be done using read counts of knots; or functions that collect up more complex logic; or variables"
+    },
+    {
+      "name": "losttemper",
+      "kind": "var",
+      "comment": null
+    },
+    {
+      "name": "admitblackmail",
+      "kind": "var",
+      "comment": null
+    },
+    {
+      "name": "NONE",
+      "kind": "const",
+      "comment": "what kind of clue did we pass to Hooper?"
+    },
+    {
+      "name": "STRAIGHT",
+      "kind": "const",
+      "comment": "what kind of clue did we pass to Hooper?"
+    },
+    {
+      "name": "CHESS",
+      "kind": "const",
+      "comment": "what kind of clue did we pass to Hooper?"
+    },
+    {
+      "name": "CROSSWORD",
+      "kind": "const",
+      "comment": "what kind of clue did we pass to Hooper?"
+    },
+    {
+      "name": "hooperClueType",
+      "kind": "var",
+      "comment": "what kind of clue did we pass to Hooper?"
+    },
+    {
+      "name": "hooperConfessed",
+      "kind": "var",
+      "comment": null
+    },
+    {
+      "name": "SHOE",
+      "kind": "const",
+      "comment": null
+    },
+    {
+      "name": "BUCKET",
+      "kind": "const",
+      "comment": null
+    },
+    {
+      "name": "smashingWindowItem",
+      "kind": "var",
+      "comment": null
+    },
+    {
+      "name": "notraitor",
+      "kind": "var",
+      "comment": null
+    },
+    {
+      "name": "revealedhooperasculprit",
+      "kind": "var",
+      "comment": null
+    },
+    {
+      "name": "smashedglass",
+      "kind": "var",
+      "comment": null
+    },
+    {
+      "name": "muddyshoes",
+      "kind": "var",
+      "comment": null
+    },
+    {
+      "name": "framedhooper",
+      "kind": "var",
+      "comment": null
+    },
+    {
+      "name": "putcomponentintent",
+      "kind": "var",
+      "comment": "What did you do with the component?"
+    },
+    {
+      "name": "throwncomponentaway",
+      "kind": "var",
+      "comment": "What did you do with the component?"
+    },
+    {
+      "name": "piecereturned",
+      "kind": "var",
+      "comment": "What did you do with the component?"
+    },
+    {
+      "name": "longgrasshooperframe",
+      "kind": "var",
+      "comment": "What did you do with the component?"
+    },
+    {
+      "name": "DEBUG",
+      "kind": "var",
+      "comment": "DEBUG mode adds a few shortcuts - remember to set to false in release!"
+    }
+  ],
+  "acts": [],
+  "interlocutors": [],
+  "sections": []
+}
