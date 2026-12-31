@@ -89,6 +89,7 @@ export interface InkGatherNode {
   type: 'gather'
   line: number
   depth: number
+  label: string | null
   segments: InkInlineSegment[]
   content: InkNode[]
 }

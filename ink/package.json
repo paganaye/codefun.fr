@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "convert:ink": "node scripts/convert-ink.ts",
     "import:ink": "node scripts/import-ink.ts",
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",

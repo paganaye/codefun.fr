@@ -364,12 +364,16 @@ function classifyLine(trimmed: string, line: number): Token[] {
   const gather = GATHER.exec(trimmed)
   if (gather) {
     const { before, block } = splitBlock(gather[2], line)
+    const labelMatch = LABEL.exec(before)
+    const label = labelMatch?.[1].trim() || null
+    const text = labelMatch ? before.slice(labelMatch[0].length) : before
     const tokens: Token[] = [
       {
         type: 'gather',
         line,
         depth: gather[1].replace(/\s/g, '').length,
-        segments: parseInline(before),
+        label,
+        segments: parseInline(text),
       },
     ]
     if (block) tokens.push(block)
