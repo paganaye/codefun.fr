@@ -2773,8 +2773,14 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       }
       if (command === 'help') {
         chat?.addSystem(
-          t('Commands: /help, /who, /me <action>, /msg <player> <message>, /clear, /run <script> or /function(args)', 'game.chat.commands'),
+          t('Commands: /help, /who, /me <action>, /msg <player> <message>, /clear, /usersettings, /run <script> or /function(args)', 'game.chat.commands'),
         )
+        return true
+      }
+      if (command === 'usersettings' || command === 'account') {
+        chat?.close()
+        stopWalk()
+        menu.openAccountSettings()
         return true
       }
       presence.sendChat(text)

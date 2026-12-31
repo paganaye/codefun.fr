@@ -435,6 +435,21 @@ export class Menu {
     this.refresh()
   }
 
+  /** Opens the engine menu directly on the account/share section. */
+  openAccountSettings(): void {
+    this.open = true
+    this.view.style.display = 'block'
+    const optionsIndex = this.commands.findIndex((command) => command.id === 'options')
+    if (optionsIndex >= 0) this.selected = optionsIndex
+    this.refresh()
+    requestAnimationFrame(() => {
+      const accountSection = this.optionsPanel.lastElementChild
+      if (accountSection instanceof HTMLElement) {
+        accountSection.scrollIntoView({ block: 'start' })
+      }
+    })
+  }
+
   close(): void {
     this.open = false
     this.view.style.display = 'none'
