@@ -47,6 +47,14 @@ export function idePageTitle(
   gameName: string,
   options: IdePageTitleOptions = {},
 ): string {
+  if (route.screen === 'gameScript') {
+    return `Game script - ${gameName}`
+  }
+  if (route.screen === 'libraryScript') {
+    return route.mapId
+      ? `Library map ${route.mapId} - ${gameName}`
+      : `Library script - ${gameName}`
+  }
   if (route.screen === 'list') {
     return `${IDE_LIST_PAGE_NAMES[route.list]} - ${gameName}`
   }

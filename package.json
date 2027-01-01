@@ -40,6 +40,7 @@
     "spessasynth_lib": "4.4.10",
     "three": "^0.187.0",
     "vue": "rc",
+    "vue-router": "^4.6.4",
     "zod": "^4.6.7",
     "zzfx": "^1.4.0"
   },

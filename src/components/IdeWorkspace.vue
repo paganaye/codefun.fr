@@ -808,33 +808,41 @@ interface ScriptTab {
   label: string
   readonly?: boolean
 }
-const showInitialMapTab = !props.headless || props.ideRoute?.screen === 'workspace'
-const initialMapId = showInitialMapTab ? (props.maps[0]?.id ?? props.map) : ''
-const initialMapTabId = initialMapId ? `map:${initialMapId}` : ''
-const workspaceTabStorageKey = `codefun.ide.workspaceTab.${props.saveId ?? props.gameId}`
-
-function workspaceTabFromId(id: string | null): ScriptTab | null {
-  if (id === 'game') return { id, kind: 'game', label: 'Game script' }
-  if (!id?.startsWith('map:')) return null
-  const mapId = id.slice(4)
+function mapScriptTab(mapId: string): ScriptTab | null {
   if (!props.maps.some((entry) => entry.id === mapId)) return null
   return {
-    id,
+    id: `map:${mapId}`,
     kind: 'map',
     mapId,
     label: props.maps.find((entry) => entry.id === mapId)?.name ?? mapId,
   }
 }
 
-const restoredWorkspaceTab = (() => {
-  if (!props.headless || props.ideRoute?.screen !== 'workspace') return null
-  try {
-    return workspaceTabFromId(localStorage.getItem(workspaceTabStorageKey))
-  } catch {
-    return null
+function libraryScriptTabId(libraryId: string, mapId?: string): string {
+  return mapId ? `library:${libraryId}:map:${mapId}` : `library:${libraryId}:game`
+}
+
+function initialWorkspaceTabForRoute(): ScriptTab | null {
+  const route = props.ideRoute
+  if (route?.screen === 'gameScript') {
+    return { id: 'game', kind: 'game', label: 'Game script' }
   }
-})()
-const initialWorkspaceTab = restoredWorkspaceTab ?? workspaceTabFromId(initialMapTabId)
+  if (route?.screen === 'libraryScript') {
+    return {
+      id: libraryScriptTabId(route.libraryId, route.mapId),
+      kind: 'library',
+      label: route.mapId ? `Library map ${route.mapId}` : 'Library script',
+      readonly: true,
+    }
+  }
+  if (route?.screen === 'map') return mapScriptTab(route.mapId)
+  if (!props.headless) {
+    return mapScriptTab(props.maps[0]?.id ?? props.map)
+  }
+  return null
+}
+
+const initialWorkspaceTab = initialWorkspaceTabForRoute()
 const initialWorkspaceTabId = initialWorkspaceTab?.id ?? ''
 const openScriptTabs = ref<ScriptTab[]>(initialWorkspaceTab ? [initialWorkspaceTab] : [])
 const activeScriptTabId = ref<string | null>(initialWorkspaceTabId || null)
@@ -1076,18 +1084,6 @@ const scriptSlots = reactive<ScriptWorkspaceSlot[]>([
   { tabs: initialWorkspaceTabId ? [initialWorkspaceTabId] : [], activeId: initialWorkspaceTabId || null },
   { tabs: [], activeId: null },
 ])
-watch(
-  () => scriptSlots[1]?.activeId,
-  (tabId) => {
-    if (!tabId || (tabId !== 'game' && !tabId.startsWith('map:'))) return
-    try {
-      localStorage.setItem(workspaceTabStorageKey, tabId)
-    } catch {
-      // localStorage unavailable: the tab simply falls back to its default.
-    }
-  },
-  { immediate: true },
-)
 const leftSidebarOpen = ref(false)
 const floatingScriptTabs = reactive<ScriptFloatingWindow[]>([])
 let nextFloatingZ = 1500
@@ -1129,6 +1125,25 @@ const ideVisibleRoute = computed<IdeRoute>(() => {
       return { screen: 'sound', assetId: soundTabAssetId(active) }
     }
   }
+  if (!leftSidebarOpen && active === 'game') {
+    return { screen: 'gameScript' }
+  }
+  if (!leftSidebarOpen && active?.startsWith('library:')) {
+    const match = /^library:([^:]+):(.*)$/.exec(active)
+    if (match?.[1]) {
+      const target = match[2] ?? ''
+      if (target === 'game') {
+        return { screen: 'libraryScript', libraryId: match[1] }
+      }
+      if (target.startsWith('map:')) {
+        return {
+          screen: 'libraryScript',
+          libraryId: match[1],
+          mapId: target.slice(4),
+        }
+      }
+    }
+  }
   if (leftList) return { screen: 'list', list: leftList }
   if (active && isMapPreviewTabId(active)) {
     const state = mapDocumentViews[active]
@@ -1147,7 +1162,7 @@ const ideVisibleRoute = computed<IdeRoute>(() => {
   if (active && isImageTabId(active)) {
     return { screen: 'image', assetId: imageTabAssetId(active) }
   }
-  return { screen: 'workspace' }
+  return { screen: 'gameScript' }
 })
 let floatingDrag: {
   tabId: string
@@ -7092,6 +7107,9 @@ function restoreIdeSettings(): void {
 
 function sameIdeRoute(a: IdeRoute, b: IdeRoute): boolean {
   if (a.screen !== b.screen) return false
+  if (a.screen === 'libraryScript' && b.screen === 'libraryScript') {
+    return a.libraryId === b.libraryId && a.mapId === b.mapId
+  }
   if (a.screen === 'list' && b.screen === 'list') return a.list === b.list
   if (a.screen === 'character' && b.screen === 'character') {
     return a.list === b.list && a.id === b.id
@@ -7112,6 +7130,16 @@ function sameIdeRoute(a: IdeRoute, b: IdeRoute): boolean {
 async function applyIdeRoute(route: IdeRoute): Promise<void> {
   if (route.screen !== 'characterLayer' && charsetLayerTarget.value) {
     closeCharacterLayerEditor()
+  }
+  if (route.screen === 'gameScript') {
+    leftSidebarOpen.value = false
+    await openScriptTab('game', 1)
+    return
+  }
+  if (route.screen === 'libraryScript') {
+    leftSidebarOpen.value = false
+    await openScriptTab(libraryScriptTabId(route.libraryId, route.mapId), 1)
+    return
   }
   if (route.screen === 'list') {
     openLeftScreen(IDE_LIST_SCREEN_TABS[route.list])
@@ -7275,7 +7303,8 @@ watch(
       void refreshGameNpcs()
     }
     if (
-      route.screen === 'workspace' ||
+      route.screen === 'gameScript' ||
+      route.screen === 'libraryScript' ||
       route.screen === 'map' ||
       (route.screen === 'list' && route.list === 'maps')
     ) {

@@ -1,5 +1,5 @@
 import { ref, watch, type Ref } from 'vue'
-import { QUERY_FILTER_PREFIX } from '@/routing'
+import { QUERY_FILTER_PREFIX, router } from '@/routing'
 
 type QueryFilterValue = string | string[]
 type QueryFilterDefaults = Record<string, QueryFilterValue>
@@ -37,13 +37,24 @@ function flushQueryWrites(): void {
     pendingWrites.length = 0
     return
   }
-  const url = new URL(window.location.href)
-  for (const write of pendingWrites.splice(0)) write(url.searchParams)
-  const next = `${url.pathname}${url.search}${url.hash}`
-  const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
-  if (next !== current) {
-    window.history.replaceState(window.history.state, '', next)
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(router.currentRoute.value.query)) {
+    if (Array.isArray(value)) {
+      for (const item of value) if (item !== null && item !== undefined) params.append(key, String(item))
+    } else if (value !== null && value !== undefined) {
+      params.set(key, String(value))
+    }
   }
+  for (const write of pendingWrites.splice(0)) write(params)
+  const query: Record<string, string | string[]> = {}
+  for (const [key, value] of params) {
+    const existing = query[key]
+    if (existing === undefined) query[key] = value
+    else if (Array.isArray(existing)) existing.push(value)
+    else query[key] = [existing, value]
+  }
+  const current = router.currentRoute.value
+  void router.replace({ path: current.path, query, hash: current.hash })
 }
 
 function scheduleQueryWrite(write: QueryWrite): void {

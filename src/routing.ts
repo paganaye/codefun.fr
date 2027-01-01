@@ -1,4 +1,13 @@
-import { ref } from 'vue'
+import { computed } from 'vue'
+import {
+  createMemoryHistory,
+  createRouter,
+  createWebHistory,
+  type RouteLocationNormalized,
+  type RouteLocationNormalizedLoaded,
+  type RouteLocationRaw,
+  type RouteRecordRaw,
+} from 'vue-router'
 
 export interface SaveIdent {
   gameId: string
@@ -25,9 +34,10 @@ export type IdeListScreen = (typeof IDE_LIST_SCREENS)[number]
 
 export type MapDocumentView = 'design' | 'code' | 'test'
 
-/** The IDE is now a single tab workspace. */
+/** A single canonical URL describes the open IDE document. */
 export type IdeRoute =
-  | { screen: 'workspace' }
+  | { screen: 'gameScript' }
+  | { screen: 'libraryScript'; libraryId: string; mapId?: string }
   | { screen: 'list'; list: IdeListScreen }
   | { screen: 'character'; list: 'characters' | 'mobs'; id: string }
   | { screen: 'item'; itemId: string }
@@ -44,11 +54,8 @@ export type AppRoute =
   | { kind: 'deltastore' }
   | { kind: 'game'; ident: SaveIdent; ide: IdeRoute | null; version?: number }
 
-export const currentRoute = ref<AppRoute>({ kind: 'menu', screen: 'welcome' })
-
 const SAVE_ID = /^g(\d+)_p(\d+)$/
-const GAME_SEGMENT = /^g(\d+)$/
-const PARTY_SEGMENT = /^p(\d+)$/
+const MAP_VIEWS: readonly MapDocumentView[] = ['design', 'code', 'test']
 
 export function parseSaveId(id: string): SaveIdent | null {
   const match = SAVE_ID.exec(id)
@@ -61,22 +68,21 @@ export function parseSaveId(id: string): SaveIdent | null {
 }
 
 export function saveBasePath(ident: SaveIdent): string {
-  const game = ident.gameId.replace(/^g/, '')
-  return `/g${game}/p${ident.partyNumber}`
+  return `/${ident.gameId}/p${ident.partyNumber}`
 }
 
-function decodeSegment(value: string): string {
-  try {
-    return decodeURIComponent(value)
-  } catch {
-    return value
-  }
+function isMapDocumentView(value: unknown): value is MapDocumentView {
+  return typeof value === 'string' && MAP_VIEWS.includes(value as MapDocumentView)
 }
 
 export function buildIdePath(ide: IdeRoute): string {
   switch (ide.screen) {
-    case 'workspace':
+    case 'gameScript':
       return '/code'
+    case 'libraryScript':
+      return ide.mapId
+        ? `/code/libraries/${encodeURIComponent(ide.libraryId)}/maps/${encodeURIComponent(ide.mapId)}`
+        : `/code/libraries/${encodeURIComponent(ide.libraryId)}`
     case 'list':
       return `/code/${ide.list}`
     case 'character':
@@ -96,69 +102,213 @@ export function buildIdePath(ide: IdeRoute): string {
   }
 }
 
-export function buildAppUrl(route: AppRoute): string {
-  if (route.kind === 'menu') return route.screen === 'welcome' ? '/' : `/${route.screen}`
-  if (route.kind === 'deltastore') return '/deltastore'
-  const base = saveBasePath(route.ident)
-  const path = route.ide ? `${base}${buildIdePath(route.ide)}` : base
-  const params = new URLSearchParams()
-  if (route.version && route.version > 0) params.set('version', String(route.version))
-  if (route.ide?.screen === 'map') params.set('view', route.ide.view ?? 'design')
-  const search = params.toString()
-  return search ? `${path}?${search}` : path
+interface AppRouteLocation {
+  path: string
+  query: Record<string, string | string[]>
 }
 
-function parseIdeRoute(rest: string[]): IdeRoute | null {
-  if (rest.length === 0) return { screen: 'workspace' }
-  const [first, second] = rest
-  if (!first) return null
-  if (first === 'characters' || first === 'mobs') {
-    if (rest.length === 1) return { screen: 'list', list: first }
-    if (rest.length === 2 && second) return { screen: 'character', list: first, id: second }
-    return null
+function appRouteLocation(route: AppRoute): AppRouteLocation {
+  if (route.kind === 'menu') {
+    if (route.screen === 'welcome') return { path: '/', query: {} }
+    return { path: `/${route.screen}`, query: {} }
   }
-  if (first === 'items') {
-    if (rest.length === 1) return { screen: 'list', list: 'items' }
-    if (rest.length === 2 && second) return { screen: 'item', itemId: second }
-    return null
+  if (route.kind === 'deltastore') return { path: '/deltastore', query: {} }
+  const path = route.ide
+    ? `${saveBasePath(route.ident)}${buildIdePath(route.ide)}`
+    : saveBasePath(route.ident)
+  const query: Record<string, string> = {}
+  if (route.version && route.version > 0) query.version = String(route.version)
+  if (route.ide?.screen === 'map') query.view = route.ide.view ?? 'design'
+  return { path, query }
+}
+
+export function buildAppUrl(route: AppRoute): string {
+  const location = appRouteLocation(route)
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(location.query)) {
+    if (Array.isArray(value)) value.forEach((item) => params.append(key, item))
+    else params.set(key, value)
   }
-  if (first === 'music') {
-    if (rest.length === 1) return { screen: 'list', list: 'music' }
-    if (rest.length === 2 && second) return { screen: 'sound', assetId: second }
-    return null
-  }
-  if (first === 'maps') {
-    if (rest.length === 1) return { screen: 'list', list: 'maps' }
-    if (rest.length === 2 && second) return { screen: 'map', mapId: second }
-    return null
-  }
-  if (first === 'effects') {
-    if (rest.length === 1) return { screen: 'list', list: 'effects' }
-    if (rest.length === 2 && second) return { screen: 'effect', effectId: second }
-    return null
-  }
-  if (first === 'images') {
-    if (rest.length === 1) return { screen: 'list', list: 'images' }
-    if (rest.length === 2 && second) return { screen: 'image', assetId: second }
-    if (rest.length === 5 && second === 'charset' && rest[2] && rest[3] && rest[4]) {
+  const search = params.toString()
+  return search ? `${location.path}?${search}` : location.path
+}
+
+function routeParam(route: RouteLocationNormalizedLoaded, key: string): string {
+  const value = route.params[key]
+  if (Array.isArray(value)) return value[0] ?? ''
+  return typeof value === 'string' ? value : ''
+}
+
+function queryValue(route: RouteLocationNormalizedLoaded, key: string): string | undefined {
+  const value = route.query[key]
+  if (Array.isArray(value)) return value[0] ?? undefined
+  return typeof value === 'string' ? value : undefined
+}
+
+function versionFromQuery(route: RouteLocationNormalizedLoaded): number | undefined {
+  const raw = queryValue(route, 'version')
+  if (!raw || !/^\d+$/.test(raw)) return undefined
+  const version = Number(raw)
+  return version > 0 ? version : undefined
+}
+
+function identFromRoute(route: RouteLocationNormalizedLoaded): SaveIdent | null {
+  const game = routeParam(route, 'game').replace(/^g/, '')
+  const party = routeParam(route, 'party').replace(/^p/, '')
+  return parseSaveId(`g${game}_p${party}`)
+}
+
+function ideRouteFromVueRoute(route: RouteLocationNormalizedLoaded): IdeRoute | null {
+  const name = typeof route.name === 'string' ? route.name : ''
+  const id = (key: string): string => routeParam(route, key)
+  switch (name) {
+    case 'game-script':
+      return { screen: 'gameScript' }
+    case 'game-library-script':
+      return { screen: 'libraryScript', libraryId: id('libraryId') }
+    case 'game-library-map-script':
+      return { screen: 'libraryScript', libraryId: id('libraryId'), mapId: id('mapId') }
+    case 'game-maps-list':
+      return { screen: 'list', list: 'maps' }
+    case 'game-map': {
+      const rawView = queryValue(route, 'view')
       return {
-        screen: 'characterLayer',
-        setId: rest[2],
-        folder: rest[3],
-        file: rest[4],
+        screen: 'map',
+        mapId: id('mapId'),
+        view: isMapDocumentView(rawView) ? rawView : 'design',
       }
     }
-    return null
+    case 'game-characters-list':
+      return { screen: 'list', list: 'characters' }
+    case 'game-character':
+      return { screen: 'character', list: 'characters', id: id('id') }
+    case 'game-mobs-list':
+      return { screen: 'list', list: 'mobs' }
+    case 'game-mob':
+      return { screen: 'character', list: 'mobs', id: id('id') }
+    case 'game-items-list':
+      return { screen: 'list', list: 'items' }
+    case 'game-item':
+      return { screen: 'item', itemId: id('itemId') }
+    case 'game-music-list':
+      return { screen: 'list', list: 'music' }
+    case 'game-sound':
+      return { screen: 'sound', assetId: id('assetId') }
+    case 'game-images-list':
+      return { screen: 'list', list: 'images' }
+    case 'game-character-layer':
+      return {
+        screen: 'characterLayer',
+        setId: id('setId'),
+        folder: id('folder'),
+        file: id('file'),
+      }
+    case 'game-image':
+      return { screen: 'image', assetId: id('assetId') }
+    case 'game-effects-list':
+      return { screen: 'list', list: 'effects' }
+    case 'game-effect':
+      return { screen: 'effect', effectId: id('effectId') }
+    case 'game-playground-list':
+      return { screen: 'list', list: 'playground' }
+    case 'game-admin-list':
+      return { screen: 'list', list: 'admin' }
+    default:
+      return null
   }
-  if (rest.length === 1 && IDE_LIST_SCREENS.includes(first as IdeListScreen)) {
-    return { screen: 'list', list: first as IdeListScreen }
-  }
-  return null
 }
 
-function isMapDocumentView(value: string | null): value is MapDocumentView {
-  return value === 'design' || value === 'code' || value === 'test'
+export function appRouteFromVueRoute(route: RouteLocationNormalized): AppRoute {
+  const name = typeof route.name === 'string' ? route.name : ''
+  if (name === 'menu-welcome') return { kind: 'menu', screen: 'welcome' }
+  if (name === 'menu-play') return { kind: 'menu', screen: 'play' }
+  if (name === 'menu-code') return { kind: 'menu', screen: 'code' }
+  if (name === 'deltastore') return { kind: 'deltastore' }
+  if (name.startsWith('game-')) {
+    const ident = identFromRoute(route)
+    if (ident) {
+      const version = versionFromQuery(route)
+      return {
+        kind: 'game',
+        ident,
+        ide: ideRouteFromVueRoute(route),
+        ...(version === undefined ? {} : { version }),
+      }
+    }
+  }
+  return { kind: 'menu', screen: 'welcome' }
 }
+
+const GameMenu = () => import('@/components/GameMenu.vue')
+const GameScreen = () => import('@/components/GameScreen.vue')
+const DeltaStoreTest = () => import('@/deltastore/DeltaStoreTest.vue')
+
+function gameScreenProps(route: RouteLocationNormalizedLoaded) {
+  const ident = identFromRoute(route)
+  const version = versionFromQuery(route)
+  return {
+    saveId: ident?.saveId,
+    gameId: ident?.gameId,
+    version,
+  }
+}
+
+const GAME = '/:game(g\\d+)/:party(p\\d+)'
+const CODE = `${GAME}/code`
+
+export const appRoutes: RouteRecordRaw[] = [
+  { path: '/', name: 'menu-welcome', component: GameMenu },
+  { path: '/play', name: 'menu-play', component: GameMenu },
+  { path: '/code', name: 'menu-code', component: GameMenu },
+  { path: '/deltastore', name: 'deltastore', component: DeltaStoreTest },
+  { path: GAME, name: 'game-play', component: GameScreen, props: gameScreenProps },
+  { path: CODE, name: 'game-script', component: GameScreen, props: gameScreenProps },
+  {
+    path: `${CODE}/libraries/:libraryId`,
+    name: 'game-library-script',
+    component: GameScreen,
+    props: gameScreenProps,
+  },
+  {
+    path: `${CODE}/libraries/:libraryId/maps/:mapId`,
+    name: 'game-library-map-script',
+    component: GameScreen,
+    props: gameScreenProps,
+  },
+  { path: `${CODE}/maps`, name: 'game-maps-list', component: GameScreen, props: gameScreenProps },
+  { path: `${CODE}/maps/:mapId`, name: 'game-map', component: GameScreen, props: gameScreenProps },
+  { path: `${CODE}/characters`, name: 'game-characters-list', component: GameScreen, props: gameScreenProps },
+  { path: `${CODE}/characters/:id`, name: 'game-character', component: GameScreen, props: gameScreenProps },
+  { path: `${CODE}/mobs`, name: 'game-mobs-list', component: GameScreen, props: gameScreenProps },
+  { path: `${CODE}/mobs/:id`, name: 'game-mob', component: GameScreen, props: gameScreenProps },
+  { path: `${CODE}/items`, name: 'game-items-list', component: GameScreen, props: gameScreenProps },
+  { path: `${CODE}/items/:itemId`, name: 'game-item', component: GameScreen, props: gameScreenProps },
+  { path: `${CODE}/music`, name: 'game-music-list', component: GameScreen, props: gameScreenProps },
+  { path: `${CODE}/music/:assetId`, name: 'game-sound', component: GameScreen, props: gameScreenProps },
+  { path: `${CODE}/images`, name: 'game-images-list', component: GameScreen, props: gameScreenProps },
+  {
+    path: `${CODE}/images/charset/:setId/:folder/:file`,
+    name: 'game-character-layer',
+    component: GameScreen,
+    props: gameScreenProps,
+  },
+  { path: `${CODE}/images/:assetId`, name: 'game-image', component: GameScreen, props: gameScreenProps },
+  { path: `${CODE}/effects`, name: 'game-effects-list', component: GameScreen, props: gameScreenProps },
+  { path: `${CODE}/effects/:effectId`, name: 'game-effect', component: GameScreen, props: gameScreenProps },
+  { path: `${CODE}/playground`, name: 'game-playground-list', component: GameScreen, props: gameScreenProps },
+  { path: `${CODE}/admin`, name: 'game-admin-list', component: GameScreen, props: gameScreenProps },
+  { path: '/:pathMatch(.*)*', redirect: '/' },
+]
+
+export const router = createRouter({
+  history: typeof window === 'undefined'
+    ? createMemoryHistory()
+    : createWebHistory(import.meta.env.BASE_URL),
+  routes: appRoutes,
+  scrollBehavior: () => ({ top: 0 }),
+})
+
+export const currentRoute = computed<AppRoute>(() => appRouteFromVueRoute(router.currentRoute.value))
 
 /** Filter query parameters belong to the list page that owns their namespace. */
 function filterNamespaceFor(ide: IdeRoute | null): string | null {
@@ -170,8 +320,10 @@ function filterNamespaceFor(ide: IdeRoute | null): string | null {
 function idePageKey(ide: IdeRoute | null): string {
   if (!ide) return 'game'
   switch (ide.screen) {
-    case 'workspace':
-      return 'workspace'
+    case 'gameScript':
+      return 'gameScript'
+    case 'libraryScript':
+      return `libraryScript:${ide.libraryId}:${ide.mapId ?? 'game'}`
     case 'list':
       return `list:${ide.list}`
     case 'character':
@@ -195,127 +347,51 @@ function pageKeyForRoute(route: AppRoute): string {
   return route.kind === 'game' ? idePageKey(route.ide) : route.kind
 }
 
-function withPageFilters(
-  url: string,
-  ide: IdeRoute | null,
-  search: string,
-  preserveFilters: boolean,
-): string {
-  if (!preserveFilters) return url
-  const namespace = filterNamespaceFor(ide)
-  if (!namespace) return url
-  const source = new URLSearchParams(search)
+function preservedFilterQuery(namespace: string): Record<string, string | string[]> {
+  if (typeof window === 'undefined') return {}
+  const search = new URLSearchParams(window.location.search)
   const prefix = `${QUERY_FILTER_PREFIX}${namespace}.`
-  const target = new URL(url, 'http://codefun.local')
-  for (const [key, value] of source) {
-    if (!key.startsWith(prefix) || target.searchParams.has(key)) continue
-    target.searchParams.append(key, value)
+  const query: Record<string, string | string[]> = {}
+  for (const [key, value] of search) {
+    if (!key.startsWith(prefix)) continue
+    const current = query[key]
+    if (current === undefined) query[key] = value
+    else if (Array.isArray(current)) current.push(value)
+    else query[key] = [current, value]
   }
-  return `${target.pathname}${target.search}${target.hash}`
+  return query
 }
 
-function parseLocation(pathname: string, search = ''): { route: AppRoute; canonicalUrl: string | null } {
-  const parts = pathname.split('/').filter(Boolean).map(decodeSegment)
-  const params = new URLSearchParams(search)
-  const rawVersion = params.get('version')
-  const version = rawVersion && /^\d+$/.test(rawVersion) && Number(rawVersion) > 0
-    ? Number(rawVersion)
-    : undefined
-  if (parts.length === 1 && parts[0] === 'deltastore') {
-    return { route: { kind: 'deltastore' }, canonicalUrl: null }
-  }
-  if (parts.length === 1 && (parts[0] === 'play' || parts[0] === 'code')) {
-    return {
-      route: { kind: 'menu', screen: parts[0] },
-      canonicalUrl: null,
-    }
-  }
-  if (parts.length < 2) return { route: { kind: 'menu', screen: 'welcome' }, canonicalUrl: null }
-
-  let ident: SaveIdent | null = null
-  if (GAME_SEGMENT.test(parts[0]!) && PARTY_SEGMENT.test(parts[1]!)) {
-    const game = GAME_SEGMENT.exec(parts[0]!)?.[1]
-    const party = PARTY_SEGMENT.exec(parts[1]!)?.[1]
-    if (game && party) {
-      ident = {
-        gameId: `g${game}`,
-        partyNumber: Number(party),
-        saveId: `g${game}_p${party}`,
+function navigationLocation(route: AppRoute, preserveFilters: boolean): RouteLocationRaw {
+  const location = appRouteLocation(route)
+  if (preserveFilters && route.kind === 'game') {
+    const namespace = filterNamespaceFor(route.ide)
+    if (namespace) {
+      location.query = {
+        ...preservedFilterQuery(namespace),
+        ...location.query,
       }
     }
   }
-
-  if (!ident) return { route: { kind: 'menu', screen: 'welcome' }, canonicalUrl: null }
-
-  const remainder = parts.slice(2)
-  let ide: IdeRoute | null = null
-  if (remainder.length > 0) {
-    if (remainder[0] !== 'code') return { route: { kind: 'menu', screen: 'welcome' }, canonicalUrl: null }
-    const parsed = parseIdeRoute(remainder.slice(1))
-    if (!parsed) return { route: { kind: 'menu', screen: 'welcome' }, canonicalUrl: null }
-    const rawView = params.get('view')
-    ide = parsed.screen === 'map'
-      ? { ...parsed, view: isMapDocumentView(rawView) ? rawView : 'design' }
-      : parsed
-  }
-
-  const route: AppRoute = { kind: 'game', ident, ide, ...(version === undefined ? {} : { version }) }
-  const canonicalUrl = withPageFilters(buildAppUrl(route), route.ide, search, true)
-  const currentUrl = `${pathname}${search}`
-  return {
-    route,
-    canonicalUrl: canonicalUrl !== currentUrl ? canonicalUrl : null,
-  }
-}
-
-function syncFromLocation(): void {
-  const parsed = parseLocation(window.location.pathname, window.location.search)
-  if (parsed.canonicalUrl) {
-    const target = `${parsed.canonicalUrl}${window.location.hash}`
-    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
-    if (target !== current) {
-      window.history.replaceState(
-        window.history.state,
-        '',
-        target,
-      )
-    }
-  }
-  currentRoute.value = parsed.route
-}
-
-let initialized = false
-
-export function initRouter(): void {
-  if (initialized) return
-  initialized = true
-  syncFromLocation()
-  window.addEventListener('popstate', syncFromLocation)
+  return location
 }
 
 export function navigate(route: AppRoute, options: { replace?: boolean } = {}): void {
-  const target = buildAppUrl(route)
-  const url =
-    route.kind === 'game'
-      ? withPageFilters(
-        target,
-        route.ide,
-        window.location.search,
-        pageKeyForRoute(route) === pageKeyForRoute(currentRoute.value),
-      )
-      : target
-  const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
-  if (url !== current) {
-    if (options.replace) window.history.replaceState(window.history.state, '', url)
-    else window.history.pushState(window.history.state, '', url)
-  }
-  currentRoute.value = route
+  const current = currentRoute.value
+  const preserveFilters = pageKeyForRoute(route) === pageKeyForRoute(current)
+  const location = navigationLocation(route, preserveFilters)
+  const resolved = router.resolve(location)
+  if (resolved.fullPath === router.currentRoute.value.fullPath) return
+  if (options.replace) void router.replace(location)
+  else void router.push(location)
 }
 
 export function ideViewKey(route: IdeRoute): string {
   switch (route.screen) {
-    case 'workspace':
-      return 'workspace'
+    case 'gameScript':
+      return 'gameScript'
+    case 'libraryScript':
+      return `libraryScript:${route.libraryId}:${route.mapId ?? 'game'}`
     case 'list':
       return `list:${route.list}`
     case 'character':

@@ -131,8 +131,8 @@ function isEffectIdeRoute(route: IdeRoute | null): boolean {
   return route?.screen === 'effect' || (route?.screen === 'list' && route.list === 'effects')
 }
 
-function isWorkspaceIdeRoute(route: IdeRoute | null): boolean {
-  return route?.screen === 'workspace'
+function isScriptIdeRoute(route: IdeRoute | null): boolean {
+  return route?.screen === 'gameScript' || route?.screen === 'libraryScript'
 }
 
 function isHeadlessIdeRoute(route: IdeRoute | null): boolean {
@@ -143,7 +143,7 @@ function isHeadlessIdeRoute(route: IdeRoute | null): boolean {
     isItemIdeRoute(route) ||
     isAudioIdeRoute(route) ||
     isEffectIdeRoute(route) ||
-    isWorkspaceIdeRoute(route)
+    isScriptIdeRoute(route)
   )
 }
 
@@ -196,7 +196,7 @@ function syncHeadlessImageCache(): void {
 }
 
 function currentIdeLocationRoute(): IdeRoute | null {
-  return ideOpen.value ? ideRoute.value ?? { screen: 'workspace' } : null
+  return ideOpen.value ? ideRoute.value ?? { screen: 'gameScript' } : null
 }
 
 function currentAppRoute(): AppRoute {
@@ -351,7 +351,7 @@ provideGameData(gameData)
 const pageGameName = computed(() => gameData.value?.manifest?.name?.trim() || gameId.value)
 const pageTitle = computed(() => {
   if (ideOpen.value) {
-    const route: IdeRoute = ideRoute.value ?? { screen: 'workspace' }
+    const route: IdeRoute = ideRoute.value ?? { screen: 'gameScript' }
     const mapName = route.screen === 'map'
       ? codeMaps.value.find((entry) => entry.id === route.mapId)?.name ?? ''
       : ''
@@ -2061,7 +2061,7 @@ function onIdeViewChange(route: IdeRoute): void {
       void ensureHeadlessAudioEffects(route)
       return
     }
-    if (isWorkspaceIdeRoute(route)) {
+    if (isScriptIdeRoute(route)) {
       if (!game && gameData.value) {
         game = createHeadlessEditorGame(gameData.value)
       }
@@ -2086,7 +2086,8 @@ function onIdeViewChange(route: IdeRoute): void {
 
 async function openIdeOnCurrentMap(): Promise<void> {
   if (!game) return
-  await openIdeForRoute({ screen: 'workspace' }, { sync: true })
+  const mapId = runtimeGame?.getCurrentMap() ?? codeMap.value
+  await openIdeForRoute({ screen: 'map', mapId, view: 'design' }, { sync: true })
 }
 
 /** Applies the game route currently present in the browser URL. */
@@ -2117,15 +2118,52 @@ async function applyLocationRoute(ide: IdeRoute | null): Promise<void> {
   }
 }
 
-function onBrowserPopState(): void {
+function sameIdeLocation(left: IdeRoute | null, right: IdeRoute | null): boolean {
+  if (left === right) return true
+  if (!left || !right || left.screen !== right.screen) return false
+  switch (left.screen) {
+    case 'gameScript':
+      return true
+    case 'libraryScript':
+      return right.screen === 'libraryScript' &&
+        left.libraryId === right.libraryId && left.mapId === right.mapId
+    case 'list':
+      return right.screen === 'list' && left.list === right.list
+    case 'character':
+      return right.screen === 'character' &&
+        left.list === right.list && left.id === right.id
+    case 'item':
+      return right.screen === 'item' && left.itemId === right.itemId
+    case 'sound':
+      return right.screen === 'sound' && left.assetId === right.assetId
+    case 'characterLayer':
+      return right.screen === 'characterLayer' &&
+        left.setId === right.setId &&
+        left.folder === right.folder &&
+        left.file === right.file
+    case 'map':
+      return right.screen === 'map' &&
+        left.mapId === right.mapId &&
+        (left.view ?? 'design') === (right.view ?? 'design')
+    case 'image':
+      return right.screen === 'image' && left.assetId === right.assetId
+    case 'effect':
+      return right.screen === 'effect' && left.effectId === right.effectId
+  }
+}
+
+function onRouteLocationChange(): void {
   const route = currentRoute.value
   if (route.kind !== 'game' || route.ident.saveId !== props.saveId) return
+  if (sameIdeLocation(route.ide, ideRoute.value)) return
   if (headlessIde.value) {
     window.location.reload()
     return
   }
   void applyLocationRoute(route.ide)
 }
+
+watch(() => currentRoute.value, onRouteLocationChange)
 
 async function createRuntimeGame(
   hostEl: HTMLElement,
@@ -2207,7 +2245,7 @@ async function bootHeadlessIde(route: IdeRoute): Promise<void> {
     codeTitleTiles.value = []
     codeTitle.value = ''
     codeMapSpawn.value = null
-    if (isMapIdeRoute(route) || isWorkspaceIdeRoute(route)) {
+    if (isMapIdeRoute(route) || isScriptIdeRoute(route)) {
       game = createHeadlessEditorGame(store)
       const mapId = route.screen === 'map' ? route.mapId : store.maps[0]?.id
       const document = mapId ? await ensureEditorDocument(mapId) : null
@@ -2215,7 +2253,7 @@ async function bootHeadlessIde(route: IdeRoute): Promise<void> {
         await loadHeadlessScriptCatalogs()
         codeMap.value = document.id
         refreshGameAssets()
-        if (route.screen === 'map' || route.screen === 'workspace') {
+        if (route.screen === 'map' || isScriptIdeRoute(route)) {
           const spawn = document.getMapSpawn()
           loadTile({ x: spawn.x, y: spawn.y })
           loadPaintPalette()
@@ -2351,7 +2389,6 @@ onMounted(async () => {
     window.location.replace('/')
     return
   }
-  window.addEventListener('popstate', onBrowserPopState)
   window.addEventListener('pagehide', onPageHide)
   window.addEventListener('pointermove', onPaintPointerMove)
   window.addEventListener('pointerup', onPaintPointerUp)
@@ -2481,6 +2518,9 @@ async function openIde(_initialScreen = 'workspace'): Promise<void> {
     window.alert('Unable to load this map.')
     return
   }
+  if (!ideRoute.value) {
+    ideRoute.value = { screen: 'map', mapId: editorMapId, view: 'design' }
+  }
   const wasEditing = assetEditorOpen.value
   assetEditorOpen.value = false
   assetEditorTarget.value = null
@@ -2502,6 +2542,7 @@ async function openIde(_initialScreen = 'workspace'): Promise<void> {
   })
   await nextTick()
   if (!ideOpen.value) return
+  syncLocationUrl()
   restoreIdeFocus()
 }
 
@@ -4377,7 +4418,6 @@ if (import.meta.hot) {
 
 onBeforeUnmount(() => {
   unmounting = true
-  window.removeEventListener('popstate', onBrowserPopState)
   window.removeEventListener('pagehide', onPageHide)
   window.removeEventListener('pointermove', onPaintPointerMove)
   window.removeEventListener('pointerup', onPaintPointerUp)
