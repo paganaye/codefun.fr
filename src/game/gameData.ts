@@ -39,6 +39,7 @@ import {
   saveGame as saveGameApi,
   saveGameLibraries,
   saveGameScript,
+  saveGameScriptDraft as saveGameScriptDraftApi,
   saveItem as saveItemApi,
   saveMap as saveGameMap,
   saveMapThumbnail,
@@ -698,6 +699,18 @@ export class GameData {
     playervars: Record<string, unknown>
   }): Promise<GameMeta | null> {
     return saveGameScript(this.gameId, input as Parameters<typeof saveGameScript>[1])
+  }
+
+  /** Persists an invalid Game editor source so a refresh does not lose it. */
+  async saveGameScriptDraft(code: string): Promise<boolean> {
+    const draft = code.split('\n')
+    const saved = await saveGameScriptDraftApi(this.gameId, draft)
+    if (!saved) return false
+    if (this.manifest) {
+      if (draft.length) this.manifest.scriptDraft = draft
+      else delete this.manifest.scriptDraft
+    }
+    return true
   }
 
   async saveGameSettings(input: Parameters<typeof saveGameApi>[1]): Promise<GameMeta | null> {

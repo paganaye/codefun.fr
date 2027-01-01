@@ -1022,7 +1022,7 @@ function loadTile(tile: { x: number; y: number }): void {
   codeMapError.value = null
   codeGlobal.value = game.getGameScript()
   codeUser.value = game.getUserSource()
-  codeGlobalError.value = null
+  codeGlobalError.value = game.validateGameSource(codeGlobal.value)
   codeUserError.value = null
   codeSourceTiles.value = game.getSourceTiles()
   codeTitle.value = game.getTileTitle(tile)
@@ -1264,8 +1264,9 @@ async function deleteMapDocument(mapId: string): Promise<boolean> {
 function changeGlobal(code: string): void {
   codeGlobal.value = code
   codeGlobalError.value = game?.validateGameSource(code) ?? null
-  if (codeGlobalError.value) return
-  game?.setGameScript(code)
+  // Invalid sources are still persisted as drafts. Only the live runtime
+  // script is left on the last valid version until the source compiles.
+  if (!codeGlobalError.value) game?.setGameScript(code)
   if (globalSaveTimer) clearTimeout(globalSaveTimer)
   globalSaveTimer = setTimeout(() => {
     globalSaveTimer = undefined

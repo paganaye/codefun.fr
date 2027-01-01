@@ -1378,6 +1378,23 @@ export class GameStore {
 
   async saveGameScript(id, input) {
     assert(input && typeof input === 'object' && !Array.isArray(input), 'game script: object expected')
+    const draftOnly = input.script === undefined && input.draft !== undefined
+    if (draftOnly) {
+      assert(
+        Array.isArray(input.draft) && input.draft.every((line) => typeof line === 'string'),
+        'game script: draft must be an array of lines',
+      )
+      const game = await this.readGame(id)
+      if (isDeepStrictEqual(game.scriptDraft ?? [], input.draft)) return { game }
+      const updated = {
+        ...game,
+        updatedAt: new Date().toISOString(),
+      }
+      if (input.draft.length) updated.scriptDraft = input.draft
+      else delete updated.scriptDraft
+      await this.writeContent(this.gameRelative(id, 'game.json'), updated)
+      return { game: updated }
+    }
     assert(Array.isArray(input.script) && input.script.every((line) => typeof line === 'string'), 'game script: array of lines expected')
     for (const field of ['gamevars', 'playervars']) {
       const values = input[field]
@@ -1391,7 +1408,8 @@ export class GameStore {
     if (
       isDeepStrictEqual(game.script ?? [], input.script) &&
       isDeepStrictEqual(game.gamevars ?? {}, input.gamevars) &&
-      isDeepStrictEqual(game.playervars ?? {}, input.playervars)
+      isDeepStrictEqual(game.playervars ?? {}, input.playervars) &&
+      game.scriptDraft === undefined
     ) {
       return { game }
     }
@@ -1403,6 +1421,7 @@ export class GameStore {
       updatedAt: new Date().toISOString(),
       version: (Number.isInteger(game.version) ? game.version : 0) + 1,
     }
+    delete updated.scriptDraft
     await this.writeContent(this.gameRelative(id, 'game.json'), updated)
     return { game: updated }
   }

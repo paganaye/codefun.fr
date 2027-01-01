@@ -49,6 +49,8 @@ export interface GameMeta {
   playervars: VarRecord
   /** Editor-only schema for game-specific custom data. */
   customVars?: CustomVars
+  /** Raw Game editor source kept when the current script is invalid. */
+  scriptDraft?: string[]
   gameConsts?: Record<string, any>
   /** Effet jeu joué sur la case cliquée en mode jeu. */
   tileClickedEffect?: string
@@ -588,6 +590,28 @@ export async function saveGameScript(
     {
       refused: '[api] sauvegarde du script jeu refusée',
       failed: '[api] sauvegarde du script jeu impossible',
+    },
+  )
+  return body?.game ?? null
+}
+
+/** Stores an invalid editor source as a draft without changing the live script. */
+export async function saveGameScriptDraft(
+  id: string,
+  draft: string[],
+): Promise<GameMeta | null> {
+  const payload = JSON.stringify({ draft })
+  const body = await sendJson<{ game?: GameMeta }>(
+    `/api/games/${encodeURIComponent(id)}/script`,
+    {
+      method: 'PUT',
+      headers: authHeaders({ 'content-type': 'application/json' }),
+      body: payload,
+      keepalive: canKeepAlive(payload),
+    },
+    {
+      refused: '[api] sauvegarde du brouillon de script refusée',
+      failed: '[api] sauvegarde du brouillon de script impossible',
     },
   )
   return body?.game ?? null

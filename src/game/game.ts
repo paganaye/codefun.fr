@@ -6280,7 +6280,9 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
       screen.canvas.focus()
     },
     getGameScript(): string {
-      return gameCode
+      return gameData.manifest?.scriptDraft?.length
+        ? gameData.manifest.scriptDraft.join('\n')
+        : gameCode
     },
     setGameScript(code: string): void {
       gameCode = code
@@ -6289,20 +6291,24 @@ export async function createGame(host: HTMLElement, options: GameOptions = {}): 
     },
     async saveGameScript(code: string): Promise<boolean> {
       const parsed = parseGameSource(code, { player: playerVars, map: mapVars })
-      if (parsed.error || !parsed.value) return false
+      if (parsed.error || !parsed.value) {
+        return gameData.saveGameScriptDraft(code)
+      }
       const payload = {
         script: parsed.value.script ? parsed.value.script.split('\n') : [],
         gamevars: parsed.value.gamevars,
         playervars: gameData.manifest?.playervars ?? {},
       }
       const fingerprint = canonicalJson(payload)
-      if (fingerprint === lastScriptSaveFingerprint) return true
+      const hasDraft = Boolean(gameData.manifest?.scriptDraft?.length)
+      if (!hasDraft && fingerprint === lastScriptSaveFingerprint) return true
       const saved = await GameData.saveGameScriptFor(map.data.game, payload)
       if (!saved) return false
       lastScriptSaveFingerprint = fingerprint
       if (gameData.manifest) {
         gameData.manifest.gamevars = parsed.value.gamevars
         gameData.manifest.script = payload.script
+        delete gameData.manifest.scriptDraft
       }
       for (const [name, value] of Object.entries(parsed.value.gamevars)) {
         if (!Object.prototype.hasOwnProperty.call(gameVars, name)) {

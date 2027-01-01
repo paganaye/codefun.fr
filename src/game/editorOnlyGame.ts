@@ -96,10 +96,12 @@ export function createEditorOnlyGame(
     if (!remoteMap) return false
     return Boolean(await store.saveMapData(apply(remoteMap)))
   }
-  let gameSource = buildGameSource(
-    store.manifest?.gamevars ?? {},
-    store.manifest?.script?.join('\n') ?? '',
-  )
+  let gameSource = store.manifest?.scriptDraft?.length
+    ? store.manifest.scriptDraft.join('\n')
+    : buildGameSource(
+        store.manifest?.gamevars ?? {},
+        store.manifest?.script?.join('\n') ?? '',
+      )
   let userSource = buildUserSource(store.manifest?.playervars ?? {})
   const sortedNames = (record: Record<string, unknown>): string[] =>
     Object.keys(record).sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }))
@@ -209,7 +211,12 @@ export function createEditorOnlyGame(
       player: store.manifest?.playervars ?? {},
       map: {},
     })
-    if (parsed.error || !parsed.value) return false
+    if (parsed.error || !parsed.value) {
+      const saved = await store.saveGameScriptDraft(code)
+      if (!saved) return false
+      gameSource = code
+      return true
+    }
     const payload = {
       script: parsed.value.script ? parsed.value.script.split('\n') : [],
       gamevars: parsed.value.gamevars,
@@ -220,6 +227,7 @@ export function createEditorOnlyGame(
     if (store.manifest) {
       store.manifest.gamevars = parsed.value.gamevars
       store.manifest.script = payload.script
+      delete store.manifest.scriptDraft
     }
     gameSource = buildGameSource(parsed.value.gamevars, payload.script.join('\n'))
     return true
