@@ -855,15 +855,22 @@ function attachGameplay(host: HTMLElement | null): void {
 async function startMapPlayground(host: HTMLElement): Promise<void> {
   if (headlessIde.value) await ensureGameRuntime()
   const runtime = runtimeGame
-  if (!runtime || mapPlaygroundHostElement !== host || !host.isConnected) return
+  const target = mapPlaygroundHostElement ?? host
+  if (!runtime || !target.isConnected) return
+  // Attach before loading/switching the map: the runtime releases scripts
+  // waiting on the IDE as soon as setGameplayHost is called, and a slow switch
+  // must not leave the playground blank.
+  runtime.setGameplayHost(target)
   let document = editorDocument
   if (!document && codeMap.value) document = await ensureEditorDocument(codeMap.value)
   if (document && runtime.getCurrentMap() !== document.id) {
     const spawn = document.getMapSpawn()
     await runtime.teleportToMap(document.id, spawn.x, spawn.y, spawn.floor)
   }
-  if (mapPlaygroundHostElement !== host || !host.isConnected) return
-  runtime.setGameplayHost(host)
+  const currentTarget = mapPlaygroundHostElement
+  if (currentTarget && currentTarget !== target && currentTarget.isConnected) {
+    runtime.setGameplayHost(currentTarget)
+  }
 }
 
 function attachMapPlayground(host: HTMLElement | null): void {
@@ -2325,7 +2332,9 @@ async function ensureGameRuntime(): Promise<void> {
       refreshGameAssets()
       loadPaintPalette()
       if (gameplayHostElement) started.setGameplayHost(gameplayHostElement)
-      else started.setIdeOpen(ideOpen.value)
+      else if (mapPlaygroundHostElement?.isConnected) {
+        started.setGameplayHost(mapPlaygroundHostElement)
+      } else started.setIdeOpen(ideOpen.value)
       headlessIde.value = false
     } catch (reason) {
       console.error('[ide] unable to start the game runtime', reason)

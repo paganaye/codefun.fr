@@ -575,12 +575,15 @@ export async function saveGameScript(
   id: string,
   input: { script: string[]; gamevars: VarRecord; playervars: VarRecord },
 ): Promise<GameMeta | null> {
+  const payload = JSON.stringify(input)
   const body = await sendJson<{ game?: GameMeta }>(
     `/api/games/${encodeURIComponent(id)}/script`,
     {
       method: 'PUT',
       headers: authHeaders({ 'content-type': 'application/json' }),
-      body: JSON.stringify(input),
+      body: payload,
+      // Let a save started by pagehide finish after the page closes.
+      keepalive: canKeepAlive(payload),
     },
     {
       refused: '[api] sauvegarde du script jeu refusée',

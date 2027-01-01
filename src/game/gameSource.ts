@@ -24,7 +24,7 @@ export interface UserSourceResult {
   error?: string
 }
 
-function parseFunctions(cleaned: string): { script?: string; error?: string } {
+function parseFunctions(cleaned: string, keepComments = false): { script?: string; error?: string } {
   let file: FileNode
   try {
     file = parseJsStrict(cleaned)
@@ -39,9 +39,13 @@ function parseFunctions(cleaned: string): { script?: string; error?: string } {
 
   const root: Statement[] = []
   for (const statement of file.statements) {
-    if (statement.kind === 'DirectiveComment') continue
+    if (statement.kind === 'DirectiveComment' || statement.kind === 'BlankLine') continue
     const printed = printJs({ kind: 'File', language: 'js', statements: [statement] }).trim()
     if (!printed) continue
+    if (statement.kind === 'BlockComment') {
+      if (keepComments) root.push(statement)
+      continue
+    }
     if (statement.kind !== 'FunctionDeclaration') {
       const line = statement.span ? lineAt(cleaned, statement.span.start) : 1
       return { error: `Line ${line}: top-level code is not allowed: ${printed}` }
@@ -59,7 +63,7 @@ export function parseGameSource(source: string, reserved?: RootNames): GameSourc
   if (constant) return { error: `Line ${constant.line}: const is not supported in the Game editor.` }
   const collision = rootCollision(extracted.declarations, reserved, { player: 'player', map: 'map' })
   if (collision) return { error: collision }
-  const parsed = parseFunctions(extracted.source)
+  const parsed = parseFunctions(extracted.source, true)
   if (parsed.error) return { error: parsed.error }
   return { value: { gamevars: extracted.vars, script: parsed.script ?? '' } }
 }

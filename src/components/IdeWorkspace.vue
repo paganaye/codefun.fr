@@ -811,19 +811,33 @@ interface ScriptTab {
 const showInitialMapTab = !props.headless || props.ideRoute?.screen === 'workspace'
 const initialMapId = showInitialMapTab ? (props.maps[0]?.id ?? props.map) : ''
 const initialMapTabId = initialMapId ? `map:${initialMapId}` : ''
-const openScriptTabs = ref<ScriptTab[]>(
-  initialMapTabId
-    ? [
-        {
-          id: initialMapTabId,
-          kind: 'map',
-          mapId: initialMapId,
-          label: props.maps.find((entry) => entry.id === initialMapId)?.name ?? initialMapId,
-        },
-      ]
-    : [],
-)
-const activeScriptTabId = ref<string | null>(initialMapTabId || null)
+const workspaceTabStorageKey = `codefun.ide.workspaceTab.${props.saveId ?? props.gameId}`
+
+function workspaceTabFromId(id: string | null): ScriptTab | null {
+  if (id === 'game') return { id, kind: 'game', label: 'Game script' }
+  if (!id?.startsWith('map:')) return null
+  const mapId = id.slice(4)
+  if (!props.maps.some((entry) => entry.id === mapId)) return null
+  return {
+    id,
+    kind: 'map',
+    mapId,
+    label: props.maps.find((entry) => entry.id === mapId)?.name ?? mapId,
+  }
+}
+
+const restoredWorkspaceTab = (() => {
+  if (!props.headless || props.ideRoute?.screen !== 'workspace') return null
+  try {
+    return workspaceTabFromId(localStorage.getItem(workspaceTabStorageKey))
+  } catch {
+    return null
+  }
+})()
+const initialWorkspaceTab = restoredWorkspaceTab ?? workspaceTabFromId(initialMapTabId)
+const initialWorkspaceTabId = initialWorkspaceTab?.id ?? ''
+const openScriptTabs = ref<ScriptTab[]>(initialWorkspaceTab ? [initialWorkspaceTab] : [])
+const activeScriptTabId = ref<string | null>(initialWorkspaceTabId || null)
 const activeScriptLanguage = ref<'js' | 'python'>('js')
 const scriptTabCursorOffsets = reactive<Record<string, number>>({})
 type ScriptDockPanel =
@@ -1059,9 +1073,21 @@ const LEFT_SCREEN_IDE_LISTS: Partial<Record<LeftScreenTabId, IdeListScreen>> = {
 
 const scriptSlots = reactive<ScriptWorkspaceSlot[]>([
   { tabs: [], activeId: null },
-  { tabs: initialMapTabId ? [initialMapTabId] : [], activeId: initialMapTabId || null },
+  { tabs: initialWorkspaceTabId ? [initialWorkspaceTabId] : [], activeId: initialWorkspaceTabId || null },
   { tabs: [], activeId: null },
 ])
+watch(
+  () => scriptSlots[1]?.activeId,
+  (tabId) => {
+    if (!tabId || (tabId !== 'game' && !tabId.startsWith('map:'))) return
+    try {
+      localStorage.setItem(workspaceTabStorageKey, tabId)
+    } catch {
+      // localStorage unavailable: the tab simply falls back to its default.
+    }
+  },
+  { immediate: true },
+)
 const leftSidebarOpen = ref(false)
 const floatingScriptTabs = reactive<ScriptFloatingWindow[]>([])
 let nextFloatingZ = 1500
